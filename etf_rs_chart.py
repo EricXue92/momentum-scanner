@@ -303,7 +303,7 @@ h1 { font-size: 20px; font-weight: 650; margin: 0; }
 button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
 
 /* two tables side by side, each scrolling inside its own card */
-.grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+.grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); gap: 16px; align-items: start; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
 .chead { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--grid); }
