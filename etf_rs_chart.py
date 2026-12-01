@@ -1,4 +1,4 @@
-"""Trend page for the daily ETF RS ranking (``etf_rs``): 3M + 12M windows.
+"""Trend page for the daily ETF RS ranking (``etf_rs``): 3M + 6M + 12M windows.
 
 The dated ``TV/US/<date>_ETF_rs_3m.txt`` snapshots age out after 5 days and carry
 no scores, so they cannot show how the ranking evolved. This module instead
@@ -21,9 +21,13 @@ History is recomputed with *today's* ticker list and split/dividend-adjusted
 closes, so a past day can sit a place or two off that day's ``.txt``; the last
 day matches today's ranking exactly (same klines, same algorithm).
 
-Two windows on one page: the **3M** ladder of the ``.txt`` and a **12M**
-ladder (``WEIGHTS_12M_BARS`` — the IBD quarters of ``us_rs_12m``, 253 bars
-minimum), plus a "3M vs 12M rank difference" view (3M ahead of 12M = gaining).
+Three windows on one page: the **3M** ladder of the ``.txt``, a **6M**
+ladder (``WEIGHTS_6M_BARS`` — the 3M weights on two-month steps, 127 bars
+minimum; page-only, added 2026-12-01 → decisions) and a **12M** ladder
+(``WEIGHTS_12M_BARS`` — the IBD quarters of ``us_rs_12m``, 253 bars
+minimum), plus a rank-difference view between any two of them (short window
+ahead of the long one = gaining; pair picked on the page, 3M vs 12M by
+default).
 The 12M window replaced the 1M weekly ladder on 2026-11-24 (→ decisions).
 
 Soft-fail by design: ``run_etf_rs`` wraps the call, a failure only warns.
@@ -58,6 +62,14 @@ _DATA_SLOT = "__ETF_RS_DATA__"
 WEIGHTS_12M_BARS: list[tuple[int, float]] = [
     (q * us_rs_12m.BARS_PER_QUARTER, w) for q, w in us_rs_12m.WEIGHTS_12M]
 
+#: 6M ladder: 0.4·R42 + 0.3·R84 + 0.3·R126 — the 3M weights (0.4 / 0.3 / 0.3)
+#: on two-month steps instead of one-month ones, 127 bars minimum. Exists on
+#: this page only (user decision 2026-12-01): no cloud table, no gate, no
+#: ``.txt`` uses it. Its weights are its own constant — a later change to
+#: ``us_rs_3m.WEIGHTS_3M`` does not move it.
+WEIGHTS_6M: list[tuple[int, float]] = [(2, 0.4), (4, 0.3), (6, 0.3)]
+WEIGHTS_6M_BARS: list[tuple[int, float]] = us_rs_3m._months_to_bars(WEIGHTS_6M)
+
 
 def _ticker_scores(df: pd.DataFrame | None,
                    weights_bars: list[tuple[int, float]] | None = None) -> pd.Series:
@@ -65,8 +77,9 @@ def _ticker_scores(df: pd.DataFrame | None,
 
     Same arithmetic as ``us_rs_3m._score_from_kline_bars`` applied to the
     kline truncated at each bar: offsets count the ticker's **own** rows, NaN
-    before the (max lag + 1)th bar (64 for the default 3M ladder, 253 for
-    ``WEIGHTS_12M_BARS``) and wherever a close involved is non-positive."""
+    before the (max lag + 1)th bar (64 for the default 3M ladder, 127 for
+    ``WEIGHTS_6M_BARS``, 253 for ``WEIGHTS_12M_BARS``) and wherever a close
+    involved is non-positive."""
     if weights_bars is None:
         weights_bars = us_rs_3m._months_to_bars(us_rs_3m.WEIGHTS_3M)
     if df is None or df.empty:
@@ -100,11 +113,12 @@ def score_history(
     """Benchmark-relative score per trading day (index) and ticker (columns,
     in ``tickers`` order) — each row is what ``etf_rs.rank_etfs`` would have
     scored on klines truncated to that day. ``weights_bars`` None = the 3M
-    ladder; ``WEIGHTS_12M_BARS`` = the 12M quarter ladder.
+    ladder; ``WEIGHTS_6M_BARS`` / ``WEIGHTS_12M_BARS`` = the 6M two-month
+    ladder / the 12M quarter ladder.
 
     The calendar is the benchmark's scorable days. A ticker with no bar on a
     day carries its latest earlier bar (the daily run scores whatever its last
-    row is); days before its 64th bar are NaN. Tickers that are never scorable
+    row is); days before its first scorable bar (the 64th on 3M) are NaN. Tickers that are never scorable
     are left out. A missing/unscorable benchmark falls back to absolute scores
     on the union calendar, like the daily ranking."""
     cols = {t: _ticker_scores(klines[t], weights_bars) for t in tickers if t in klines}
@@ -132,6 +146,18 @@ def percentile_history(history: pd.DataFrame) -> pd.DataFrame:
     return pct.round().astype("Int64")
 
 
+def _aligned_window(hist: pd.DataFrame | None,
+                    like: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(scores, percentiles) of another window's history on ``like``'s
+    calendar and columns. The percentile is taken over that window's own
+    scored set before aligning; no history → all-NaN frames."""
+    if hist is None or hist.empty:
+        empty = pd.DataFrame(index=like.index, columns=like.columns, dtype=float)
+        return empty, empty
+    return (hist.reindex(index=like.index, columns=like.columns),
+            percentile_history(hist).reindex(index=like.index, columns=like.columns))
+
+
 def render_html(
     history: pd.DataFrame,
     names: dict[str, str],
@@ -141,23 +167,21 @@ def render_html(
     top_n: int = 20,
     history_12m: pd.DataFrame | None = None,
     extras: dict[str, str] | None = None,
+    history_6m: pd.DataFrame | None = None,
 ) -> str:
     """The self-contained page. Series keep ``history``'s column order (the
     caller passes today's ranking order, strongest first); per day it embeds
     the 0-99 RS percentile (``p``) and the raw relative score in percent
-    (``s``) of the 3M ladder, plus the same for the 12M ladder (``p12`` /
-    ``s12``, from ``history_12m`` aligned to ``history``'s calendar and
-    columns), unscored days as null. ``extras`` is the per-ETF
+    (``s``) of the 3M ladder, plus the same for the 6M ladder (``p6`` /
+    ``s6``, from ``history_6m``) and the 12M ladder (``p12`` / ``s12``, from
+    ``history_12m``), both aligned to ``history``'s calendar and columns,
+    unscored days as null. ``extras`` is the per-ETF
     ``3M强: A > B …`` line of the ``.txt`` (``etf_holdings_rs``), embedded
     verbatim as ``strong`` ("" when absent) and shown under the holdings
     in the ranking list."""
     pct = percentile_history(history)
-    if history_12m is None or history_12m.empty:
-        h12 = pd.DataFrame(index=history.index, columns=history.columns, dtype=float)
-        p12 = h12
-    else:
-        p12 = percentile_history(history_12m).reindex(index=history.index, columns=history.columns)
-        h12 = history_12m.reindex(index=history.index, columns=history.columns)
+    h6, p6 = _aligned_window(history_6m, history)
+    h12, p12 = _aligned_window(history_12m, history)
     payload = {
         "generated": today.isoformat(),
         "benchmark": benchmark,
@@ -171,6 +195,8 @@ def render_html(
                 "strong": (extras or {}).get(t, ""),
                 "s": [None if pd.isna(v) else round(float(v) * 100, 2) for v in history[t]],
                 "p": [None if pd.isna(v) else int(v) for v in pct[t]],
+                "s6": [None if pd.isna(v) else round(float(v) * 100, 2) for v in h6[t]],
+                "p6": [None if pd.isna(v) else int(v) for v in p6[t]],
                 "s12": [None if pd.isna(v) else round(float(v) * 100, 2) for v in h12[t]],
                 "p12": [None if pd.isna(v) else int(v) for v in p12[t]],
             }
@@ -194,13 +220,14 @@ def write_trend_chart(
     extras: dict[str, str] | None = None,
 ) -> Path | None:
     """Write ``Reports/ETF/etf_rs_trend.html`` (overwritten every run) for
-    ``tickers`` in the given order — 3M history plus the 12M ladder's on
-    the same calendar. The page starts on the first day the 12M ladder is
+    ``tickers`` in the given order — 3M history plus the 6M and 12M ladders'
+    on the same calendar. The page starts on the first day the 12M ladder is
     scorable (the benchmark's 253rd bar), so both windows cover the same
     span; with too little history for any 12M score it falls back to the
     whole 3M calendar and the 12M values are null. A ticker with 64-252
-    bars keeps its 3M line with null 12M values. No 3M history → no file,
-    None."""
+    bars keeps its 3M line with null 12M values; likewise the 6M values are
+    null before a ticker's (and the benchmark's) 127th bar — the 6M window
+    never moves the page's start. No 3M history → no file, None."""
     history = score_history(klines, tickers, benchmark)
     if history.empty:
         logger.warning(f"[{_LABEL}] no score history; trend chart not written")
@@ -211,11 +238,12 @@ def write_trend_chart(
         if not trimmed.empty:
             history = trimmed
     history_12m = history_12m.reindex(index=history.index, columns=history.columns)
+    history_6m = score_history(klines, tickers, benchmark, weights_bars=WEIGHTS_6M_BARS)
     target = output_dir / _SUBDIR
     target.mkdir(parents=True, exist_ok=True)
     out = target / _FILENAME
     out.write_text(render_html(history, names, holdings, benchmark, today, top_n, history_12m,
-                               extras=extras),
+                               extras=extras, history_6m=history_6m),
                    encoding="utf-8")
     logger.info(
         f"[{_LABEL}] trend chart: {len(history.columns)} ETFs x {len(history)} days "
@@ -229,7 +257,7 @@ _TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ETF RS 走势(3 个月 / 12 个月)</title>
+<title>ETF RS 走势(3 个月 / 6 个月 / 12 个月)</title>
 <style>
 :root {
   color-scheme: light;
@@ -306,7 +334,7 @@ button:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
 .ln.top { stroke: var(--top); stroke-width: 2.25; opacity: 0.5; }
 .ln.pin { stroke-width: 2.75; }
 .ln.hov { stroke-width: 3.5; }
-/* diff mode: unpinned lines tinted by today's 3M-vs-12M sign (green = 3M ahead = gaining) */
+/* diff mode: unpinned lines tinted by today's short-vs-long sign (green = short window ahead = gaining) */
 .ln.gain { stroke: var(--up); }
 .ln.mend { stroke: var(--mend); }
 .ln.loss { stroke: var(--down); }
@@ -380,13 +408,13 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
 </head>
 <body>
 <div class="wrap">
-  <h1>ETF 相对强度走势(3 个月 / 12 个月 RS)</h1>
+  <h1>ETF 相对强度走势(3 个月 / 6 个月 / 12 个月 RS)</h1>
   <p class="sub" id="sub"></p>
   <div class="filters">
     <div class="fg">
       <div class="lbl">RS 计算周期</div>
       <span class="seg" id="win"></span>
-      <div class="fh">评分回看多长时间:3 个月 = 0.4·R21 + 0.3·R42 + 0.3·R63;12 个月 = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252,看长期趋势</div>
+      <div class="fh">评分回看多长时间:3 个月 = 0.4·R21 + 0.3·R42 + 0.3·R63;6 个月 = 0.4·R42 + 0.3·R84 + 0.3·R126,看中期趋势;12 个月 = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252,看长期趋势</div>
     </div>
     <div class="fg">
       <div class="lbl">图表显示跨度</div>
@@ -396,7 +424,12 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     <div class="fg">
       <div class="lbl">纵轴画什么</div>
       <span class="seg" id="mode"></span>
-      <div class="fh">RS 评分 = 名单内 0–99 百分位;名次 = 1 最强;超额收益 = 相对 SPY 的原始分数;名次差 = 12 个月名次 − 3 个月名次,看谁在近 3 个月上升</div>
+      <div class="fh">RS 评分 = 名单内 0–99 百分位;名次 = 1 最强;超额收益 = 相对 SPY 的原始分数;名次差 = 长周期名次 − 短周期名次,看谁在近期上升</div>
+    </div>
+    <div class="fg">
+      <div class="lbl">名次差比较哪两个周期</div>
+      <span class="seg" id="pair"></span>
+      <div class="fh">短周期名次领先长周期 = 走强;决定名次差视图、按名次差排序和列表每行末尾的 ▲▼</div>
     </div>
     <div class="fg">
       <div class="lbl">&nbsp;</div>
@@ -427,10 +460,11 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
   const TOP = Math.min(D.top_n, N);
   const SLOTS = 8, NS = 'http://www.w3.org/2000/svg';
   const HINT = '点击线条或右侧列表可固定颜色(最多 ' + SLOTS + ' 只);悬停查看持仓';
-  const WINS = [['3 个月 RS', '3m'], ['12 个月 RS', '12m']];
-  // the two spans match the two RS windows; 252 is clamped to the days the page carries (~250)
-  const RANGES = [['近 3 月', 63], ['近 12 月', 252]];
-  const MODES = [['RS 评分', 'rs'], ['名次', 'rank'], ['超额收益 %', 'score'], ['3 个月 vs 12 个月 名次差', 'diff']];
+  const WINS = [['3 个月 RS', '3m'], ['6 个月 RS', '6m'], ['12 个月 RS', '12m']];
+  // one span per RS window; 252 is clamped to the days the page carries (~250)
+  const RANGES = [['近 3 月', 63], ['近 6 月', 126], ['近 12 月', 252]];
+  const MODES = [['RS 评分', 'rs'], ['名次', 'rank'], ['超额收益 %', 'score'], ['名次差', 'diff']];
+  const PAIRS = [['3 个月 vs 6 个月', '3m-6m'], ['3 个月 vs 12 个月', '3m-12m'], ['6 个月 vs 12 个月', '6m-12m']];
   const SORTS = [['按名次', 'rank'], ['按名次差', 'diff']];
   const RS_LINE = 90;
   const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -447,7 +481,19 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     }
     return R;
   }
-  const ranks3 = rankTable('s'), ranks12 = rankTable('s12');
+  const ranks3 = rankTable('s'), ranks6 = rankTable('s6'), ranks12 = rankTable('s12');
+  // RS windows: score key, percentile key, rank table, label.
+  const WIN = {
+    '3m': { sk: 's', pk: 'p', ranks: ranks3, label: '3 个月' },
+    '6m': { sk: 's6', pk: 'p6', ranks: ranks6, label: '6 个月' },
+    '12m': { sk: 's12', pk: 'p12', ranks: ranks12, label: '12 个月' },
+  };
+  // 名次差 pairs, each [short window, long window]
+  const PAIR = {
+    '3m-6m': [WIN['3m'], WIN['6m']],
+    '3m-12m': [WIN['3m'], WIN['12m']],
+    '6m-12m': [WIN['6m'], WIN['12m']],
+  };
 
   const store = {
     get(key, dflt) {
@@ -468,9 +514,10 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     return pins;
   }
   const state = {
-    win: ['3m', '12m'].includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m',
+    win: Object.keys(WIN).includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m',
     sort: ['rank', 'diff'].includes(store.get('sort', 'rank')) ? store.get('sort', 'rank') : 'rank',
-    range: [63, 252].includes(store.get('range', 63)) ? store.get('range', 63) : 63,
+    range: RANGES.some(r => r[1] === store.get('range', 63)) ? store.get('range', 63) : 63,
+    pair: Object.keys(PAIR).includes(store.get('pair', '3m-12m')) ? store.get('pair', '3m-12m') : '3m-12m',
     mode: ['rs', 'rank', 'score', 'diff'].includes(store.get('mode', 'rs')) ? store.get('mode', 'rs') : 'rs',
     clip: store.get('clip', true) !== false,   // score mode: keep one runaway ETF from flattening the rest
     pins: loadPins(),   // slot index = color; a slot stays with its ETF until unpinned
@@ -497,16 +544,19 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
   const colorOf = k => { const s = slotOf(k); return s < 0 ? null : 'var(--s' + (s + 1) + ')'; };
   const fmtScore = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + '%';
   // active window accessors: score key, percentile key, rank table, label
-  const SK = () => state.win === '12m' ? 's12' : 's';
-  const PK = () => state.win === '12m' ? 'p12' : 'p';
-  const R = () => state.win === '12m' ? ranks12 : ranks3;
-  const WL = () => state.win === '12m' ? '12 个月' : '3 个月';
-  // 12M rank − 3M rank: positive = the 3M ladder ranks it higher than the 12M one = gaining
-  const diffOf = (k, i) => (ranks12[k][i] == null || ranks3[k][i] == null) ? null : ranks12[k][i] - ranks3[k][i];
+  const SK = () => WIN[state.win].sk;
+  const PK = () => WIN[state.win].pk;
+  const R = () => WIN[state.win].ranks;
+  const WL = () => WIN[state.win].label;
+  // the compared pair's short / long window
+  const SH = () => PAIR[state.pair][0];
+  const LG = () => PAIR[state.pair][1];
+  // long rank − short rank: positive = the short ladder ranks it higher than the long one = gaining
+  const diffOf = (k, i) => (LG().ranks[k][i] == null || SH().ranks[k][i] == null) ? null : LG().ranks[k][i] - SH().ranks[k][i];
   const fmtDiff = v => v == null ? '–' : v > 0 ? '▲' + v : v < 0 ? '▼' + (-v) : '=';
-  // diff group on day i: 0 走强 (3M ahead of 12M AND beating the benchmark on 3M),
-  // 1 止跌 (ahead of 12M but still trailing the benchmark on 3M — "less bad", not strong),
-  // 2 持平, 3 走弱, 4 only one window scored
+  // diff group on day i: 0 走强 (short ahead of long AND beating the benchmark on the short window),
+  // 1 止跌 (ahead of long but still trailing the benchmark on the short window — "less bad", not strong),
+  // 2 持平, 3 走弱, 4 not scored on both windows
   const GROUPS = ['gain', 'mend', 'flat', 'loss', null];
   const GROUP_WORD = ['走强', '止跌', '', '走弱', ''];
   function diffGroup(k, i) {
@@ -514,15 +564,15 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     if (d == null) return 4;
     if (d === 0) return 2;
     if (d < 0) return 3;
-    return S[k].s[i] > 0 ? 0 : 1;
+    return S[k][SH().sk][i] > 0 ? 0 : 1;
   }
   const diffCls = (k, i) => ({ gain: 'up', mend: 'mend', flat: 'flat', loss: 'down' })[GROUPS[diffGroup(k, i)]] || 'flat';
   // today's top band (thick lines, end labels): the active window's top TOP,
-  // or in diff mode the TOP largest 3M-vs-12M differences (same order as the
+  // or in diff mode the TOP largest short-vs-long differences (same order as the
   // list's diff sort), so the chart highlights the same names the list leads with
-  // 走强 first, then 止跌 / 持平 / 走弱; within a group by the difference, then 3M rank
+  // 走强 first, then 止跌 / 持平 / 走弱; within a group by the difference, then the short window's rank
   const byDiff = (a, b) => (diffGroup(a, n - 1) - diffGroup(b, n - 1))
-    || (diffOf(b, n - 1) - diffOf(a, n - 1)) || (ranks3[a][n - 1] - ranks3[b][n - 1]) || (a - b);
+    || (diffOf(b, n - 1) - diffOf(a, n - 1)) || (SH().ranks[a][n - 1] - SH().ranks[b][n - 1]) || (a - b);
   let topSet = new Set();
   function computeTop() {
     topSet = new Set();
@@ -565,7 +615,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     });
   }
   function syncControls() {
-    for (const [host, key] of [[$('win'), 'win'], [$('range'), 'range'], [$('mode'), 'mode'], [$('sort'), 'sort']]) {
+    for (const [host, key] of [[$('win'), 'win'], [$('range'), 'range'], [$('mode'), 'mode'], [$('pair'), 'pair'], [$('sort'), 'sort']]) {
       host.querySelectorAll('button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.value === String(state[key])));
       });
@@ -576,7 +626,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     $('chart-title').textContent = state.mode === 'rs'
       ? wl + ' RS 评分走势(名单内 0–99 百分位;横线 = RS ' + RS_LINE + thick
       : state.mode === 'rank' ? wl + ' RS 名次走势(1 = 最强' + thick
-      : state.mode === 'diff' ? '名次差走势(12 个月 RS 名次 − 3 个月 RS 名次;上 = 走强组,下 = 止跌组,按当日分组;粗线 = 当日前 ' + TOP + ';走弱 / 持平只在列表里)'
+      : state.mode === 'diff' ? '名次差走势(' + LG().label + ' RS 名次 − ' + SH().label + ' RS 名次;上 = 走强组,下 = 止跌组,按当日分组;粗线 = 当日前 ' + TOP + ';走弱 / 持平只在列表里)'
       : wl + ' 加权超额收益(相对 ' + D.benchmark + ',%;RS 评分的原始分数' + thick;
   }
   let hintTimer = 0;
@@ -639,12 +689,12 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
       // Two panels split by today's group: 走强 (focus, top) over 止跌
       // (context, bottom), each with its own scale; 持平 / 走弱 / single-window
       // lines are not drawn here (the list still shows them).
-      const grp = k => diffGroup(k, n - 1);
+      const grp = k => diffGroup(k, n - 1), sh = SH().label, lg = LG().label;
       drawn = k => grp(k) <= 1;
       const gapH = 30, topH = Math.round(ph * 0.62);
       const panels = [
-        { g: 0, y: m.t + 14, h: topH - 14, title: '走强:3 个月 RS 名次领先 12 个月,且 3 个月跑赢 ' + D.benchmark },
-        { g: 1, y: m.t + topH + gapH, h: ph - topH - gapH, title: '止跌:3 个月名次领先 12 个月,但 3 个月仍落后 ' + D.benchmark + '(跌得少了,还不算强)' },
+        { g: 0, y: m.t + 14, h: topH - 14, title: '走强:' + sh + ' RS 名次领先 ' + lg + ',且 ' + sh + '跑赢 ' + D.benchmark },
+        { g: 1, y: m.t + topH + gapH, h: ph - topH - gapH, title: '止跌:' + sh + '名次领先 ' + lg + ',但 ' + sh + '仍落后 ' + D.benchmark + '(跌得少了,还不算强)' },
       ];
       panels.forEach(p => {
         let lo = 0, hi = 0, cnt = 0;
@@ -714,7 +764,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
         el('line', { class: v === 0 ? 'zero' : 'gridl', x1: m.l, x2: m.l + pw, y1: Y(v), y2: Y(v) }, svg);
         el('text', { class: 'tick', x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v;
       });
-      note = { x: m.l + 6, y: Y(0) - 5, text: diffMode ? '0 = 两窗口名次相同;上方 = 3M 领先 12M(走强)' : '0 = ' + D.benchmark };
+      note = { x: m.l + 6, y: Y(0) - 5, text: '0 = ' + D.benchmark };
     }
 
     // x ticks: weeks for short ranges, months otherwise
@@ -866,7 +916,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
       key.style.marginRight = '6px';
       who.appendChild(document.createTextNode(S[k].t));
       if (S[k].name) h('span', 'n', S[k].name, who);
-      for (const [wl, sk, pk, RR] of [['3 个月', 's', 'p', ranks3], ['12 个月', 's12', 'p12', ranks12]]) {
+      for (const { label: wl, sk, pk, ranks: RR } of Object.values(WIN)) {
         const valEl = h('div', 'val', null, main);
         h('span', 't', wl + ' ', valEl).style.color = 'var(--muted)';
         if (S[k][sk][i] == null) { h('span', 'flat', '无评分(历史不足)', valEl); continue; }
@@ -879,7 +929,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
       const dv = diffOf(k, i);
       if (dv != null) {
         const dEl = h('div', 'val', null, main);
-        dEl.appendChild(document.createTextNode('名次差(12 个月 − 3 个月)'));
+        dEl.appendChild(document.createTextNode('名次差(' + LG().label + ' − ' + SH().label + ')'));
         const w = GROUP_WORD[diffGroup(k, i)];
         h('b', diffCls(k, i), fmtDiff(dv) + (w ? ' ' + w : ''), dEl);
       }
@@ -922,7 +972,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     rowsEl.replaceChildren();
     const last = n - 1, RR = R(), sk = SK(), pk = PK(), diffSort = state.sort === 'diff';
     $('list-title').textContent = diffSort
-      ? '名次差 · ' + dates[last] + '(12 个月名次 − 3 个月名次;差值大 = 近 3 个月上升快)'
+      ? '名次差 · ' + dates[last] + '(' + LG().label + '名次 − ' + SH().label + '名次;差值大 = 近 ' + SH().label + '上升快)'
       : WL() + ' RS 当日排名 · ' + dates[last] + '(RS / 超额)';
     const byRank = (a, b) => (RR[a][last] == null) - (RR[b][last] == null) || (RR[a][last] - RR[b][last]) || (a - b);
     const order = S.map((_, k) => k).sort(diffSort ? byDiff : byRank);
@@ -934,10 +984,11 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
         const ph = diffGroup(k, last);
         if (ph !== phase) {
           phase = ph;
-          split(['走强:3 个月 RS 名次领先 12 个月,且 3 个月跑赢 ' + D.benchmark + '(差值越大上升越快)',
-                 '止跌:3 个月名次领先 12 个月,但 3 个月仍落后 ' + D.benchmark + '(跌得少了,还不算强)',
-                 '两个周期名次相同', '走弱:3 个月名次落后 12 个月',
-                 '仅 3 个月有评分(历史不足 12 个月)'][ph]);
+          const sh = SH().label, lg = LG().label;
+          split(['走强:' + sh + ' RS 名次领先 ' + lg + ',且 ' + sh + '跑赢 ' + D.benchmark + '(差值越大上升越快)',
+                 '止跌:' + sh + '名次领先 ' + lg + ',但 ' + sh + '仍落后 ' + D.benchmark + '(跌得少了,还不算强)',
+                 '两个周期名次相同', '走弱:' + sh + '名次落后 ' + lg,
+                 '无法比较:' + sh + ' 或 ' + lg + ' 没有评分(历史不足)'][ph]);
         }
       } else {
         if (phase < 0 && pos > 0 && !(S[k][pk][last] >= RS_LINE)) { phase = 0; split('RS ' + RS_LINE + ' 以下'); }
@@ -960,8 +1011,10 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
       h('b', '', S[k][pk][last] == null ? '–' : S[k][pk][last], sc);
       sc.appendChild(document.createTextNode(fmtScore(S[k][sk][last])));
       const df = h('span', 'df', null, row);
-      const r3 = ranks3[k][last], r12 = ranks12[k][last], dv = diffOf(k, last);
-      df.appendChild(document.createTextNode('3 个月 第 ' + (r3 == null ? '–' : r3) + ' 名 · 12 个月 第 ' + (r12 == null ? '–' : r12) + ' 名 · '));
+      const dv = diffOf(k, last);
+      // one line under the name: every window's rank today, then the selected pair's difference
+      df.appendChild(document.createTextNode('名次 ' + Object.entries(WIN).map(([w, d]) =>
+        w.toUpperCase() + ' ' + (d.ranks[k][last] == null ? '–' : d.ranks[k][last])).join(' · ') + ' · '));
       const gw = GROUP_WORD[diffGroup(k, last)];
       h('b', diffCls(k, last), fmtDiff(dv) + (gw ? ' ' + gw : ''), df);
       if (S[k].holdings) h('span', 'hd', S[k].holdings, row);
@@ -978,11 +1031,13 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
   // ---------- boot ----------
   $('sub').textContent = '数据截至 ' + dates[n - 1] + ' · 相对 ' + D.benchmark + ' · ' + N + ' 只 ETF · '
     + n + ' 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = 0.4·R21 + 0.3·R42 + 0.3·R63,'
+    + '6 个月 RS = 0.4·R42 + 0.3·R84 + 0.3·R126(看中期趋势),'
     + '12 个月 RS = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252(看长期趋势)· 生成于 ' + D.generated;
   $('hint').textContent = HINT;
   segmented($('win'), WINS, 'win');
   segmented($('range'), RANGES, 'range');
   segmented($('mode'), MODES, 'mode');
+  segmented($('pair'), PAIRS, 'pair');
   segmented($('sort'), SORTS, 'sort');
   $('clip').addEventListener('change', ev => {
     state.clip = ev.target.checked; store.set('clip', state.clip); render();

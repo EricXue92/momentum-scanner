@@ -486,3 +486,25 @@ locally computed score (new weights) is ranked against an old-weight
 `raw_score` distribution — a one-run mismatch, accepted. The first ETF
 `.txt` after the change shows rank-change markers that mix the formula
 change with real movement. — RS gating, ETF section.
+
+### 2026-12-01 — ETF trend page: 6M RS window
+User decision: a 6-month window on the trend page, between 3M and 12M —
+`RS_6M = 0.4·R42 + 0.3·R84 + 0.3·R126` (the 3M weights 0.4 / 0.3 / 0.3 on
+two-month steps; `etf_rs_chart.WEIGHTS_6M` / `WEIGHTS_6M_BARS`, 127 bars
+minimum), scored like the other two: weighted return minus SPY's, percentile
+within the ETF set. **Page-only**, as asked: the ranking `.txt`, the `3M强:`
+line, the leaders watchlist and the stock-universe cloud tables are
+untouched — no 6M file, gate or column exists. No extra download (the `2y`
+klines already cover it); the page still starts on the first 12M-scorable
+day, so all three windows span the same ~250 days. Second request, same
+day: 6M also joins the two controls first left alone. The rank-diff view
+compares a **pair picked on the page** — 3M vs 6M, 3M vs 12M (default, the
+old behaviour) or 6M vs 12M — as long-window rank − short-window rank; 走强
+needs the short window ahead **and** a positive excess on the short window,
+else 止跌 (the pair selector, three pairs rather than one fixed new one, is
+my reading of "add 6M to the diff view"). The span control gets 近 6 月
+(126) back, one span per RS window; this lifts the 2026-11-24 "no 6M span"
+for 6M only — 1M and "all" stay retired. The side list's per-row rank line
+was shortened to `名次 3M n · 6M n · 12M n · <diff of the picked pair>` to
+keep three windows on one line. The 6M weights are their own constant: a
+later change to `WEIGHTS_3M` does not move them. — ETF section.

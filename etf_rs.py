@@ -32,11 +32,12 @@ unaffected.
 
 The 1M companion (``<date>_ETF_rs_1m.txt``, the ``1M强:`` line, the 1M
 window of the trend page) was retired on 2026-11-24 (→ decisions): the
-``.txt`` is 3M only, and the trend page pairs 3M with a 12M window instead.
+``.txt`` is 3M only, and the trend page pairs 3M with a 12M window instead
+(plus a page-only 6M window since 2026-12-01).
 Leftover ``_1m`` files age out with the ``TV/US`` 5-day rule.
 
 The same klines also feed the trend page ``Reports/ETF/etf_rs_trend.html``
-(``etf_rs_chart``: per-day 3M + 12M rank / score history recomputed from closes, top
+(``etf_rs_chart``: per-day 3M + 6M + 12M rank / score history recomputed from closes, top
 ``chart_top_n`` drawn thick) — a soft step after the ranking is written.
 
 Soft-fail by design: runs as a side-step of us-eod; any failure logs a
@@ -67,7 +68,7 @@ def _fetch_klines(tickers: list[str]) -> dict[str, pd.DataFrame]:
     """2y daily closes via the shared retrying yfinance fetcher. The ranking
     itself only needs the last 64 bars; the rest is the trend chart's
     history (``etf_rs_chart``: its 12M ladder needs 253 bars per scored day,
-    so 2y gives ~250 days on which both windows are scorable). A latest row with a NaN
+    so 2y gives ~250 days on which every window is scorable). A latest row with a NaN
     Close (Yahoo lag) is filled from intraday bars rather than dropped, so
     the ranking is not silently a day stale. Monkeypatched in tests."""
     return us_rs_3m.fetch_us_klines_yf(tickers, period="2y", fill_last_close=True)

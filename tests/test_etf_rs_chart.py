@@ -175,6 +175,7 @@ def test_render_embeds_series_in_given_order_with_names_holdings_and_percent_sco
         "t": "AAA", "name": "甲", "holdings": "X、Y",
         "s": [round(v * 100, 2) for v in hist["AAA"]],
         "p": [int(v) for v in etf_rs_chart.percentile_history(hist)["AAA"]],
+        "s6": [None] * len(hist), "p6": [None] * len(hist),    # no 6M history given
         "s12": [None] * len(hist), "p12": [None] * len(hist),  # no 12M history given
         "strong": "",  # no extras given
     }
@@ -341,19 +342,111 @@ def test_page_has_a_12m_window_and_nothing_left_of_the_1m_one():
     html = etf_rs_chart.render_html(
         etf_rs_chart.score_history(_klines(), ["AAA", "BBB"], "SPY"), {}, {}, "SPY", date(2026, 9, 12))
     for series in _payload(html)["series"]:
-        assert set(series) == {"t", "name", "holdings", "strong", "s", "p", "s12", "p12"}
-    for there in ("['12 个月 RS', '12m']", "3 个月 vs 12 个月 名次差", "0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252"):
+        assert set(series) == {"t", "name", "holdings", "strong", "s", "p", "s6", "p6", "s12", "p12"}
+    for there in ("['12 个月 RS', '12m']", "['3 个月 vs 12 个月', '3m-12m']", "0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252"):
         assert there in html, there
     for gone in ("1 个月", "1M", "'1m'", "ranks1[", ".s1[", ".p1[", "R5 "):
         assert gone not in html.replace("12 个月", "").replace("12M", ""), gone
 
 
-def test_diff_view_reads_3m_ahead_of_12m_as_gaining():
-    # rank difference = 12M rank − 3M rank (positive = the 3M ladder ranks it
-    # higher); the 走强 group additionally needs a positive 3M excess.
+def test_diff_view_reads_the_short_window_ahead_of_the_long_one_as_gaining():
+    # rank difference = long-window rank − short-window rank (positive = the
+    # short ladder ranks it higher); the 走强 group additionally needs a
+    # positive excess on the short window.
     html = etf_rs_chart._TEMPLATE
-    assert "ranks12[k][i] - ranks3[k][i]" in html
-    assert "return S[k].s[i] > 0 ? 0 : 1;" in html
+    assert "LG().ranks[k][i] - SH().ranks[k][i]" in html
+    assert "return S[k][SH().sk][i] > 0 ? 0 : 1;" in html
+
+
+def test_diff_view_compares_any_two_windows_and_defaults_to_3m_vs_12m():
+    html = etf_rs_chart._TEMPLATE
+    assert ("const PAIRS = [['3 个月 vs 6 个月', '3m-6m'], ['3 个月 vs 12 个月', '3m-12m'], "
+            "['6 个月 vs 12 个月', '6m-12m']];") in html
+    # every pair is [short, long]; a saved pair is validated, anything else → 3M vs 12M
+    for pair in ("'3m-6m': [WIN['3m'], WIN['6m']]", "'3m-12m': [WIN['3m'], WIN['12m']]",
+                 "'6m-12m': [WIN['6m'], WIN['12m']]"):
+        assert pair in html, pair
+    assert "Object.keys(PAIR).includes(store.get('pair', '3m-12m')) ? store.get('pair', '3m-12m') : '3m-12m'" in html
+    assert 'id="pair"' in html and "segmented($('pair'), PAIRS, 'pair');" in html
+    # no diff text is left hardwired to the 3M / 12M pair
+    for gone in ("ranks12[k][i] - ranks3[k][i]", "12 个月名次 − 3 个月名次", "12 个月 RS 名次 − 3 个月 RS 名次",
+                 "名次差(12 个月 − 3 个月)", "3 个月名次领先 12 个月", "3 个月 RS 名次领先 12 个月"):
+        assert gone not in html, gone
+
+
+# --- 6M window between 3M and 12M (2026-12-01) ---
+
+
+def test_6m_ladder_is_the_3m_weights_on_two_month_steps():
+    assert etf_rs_chart.WEIGHTS_6M == [(2, 0.4), (4, 0.3), (6, 0.3)]
+    assert etf_rs_chart.WEIGHTS_6M_BARS == [(42, 0.4), (84, 0.3), (126, 0.3)]
+
+
+def test_history_6m_is_scorable_from_bar_127_and_matches_the_ranking_arithmetic():
+    klines = {"AAA": _walk(1, n=300), "SPY": _walk(9, n=300)}
+    h6 = etf_rs_chart.score_history(klines, ["AAA"], "SPY", weights_bars=etf_rs_chart.WEIGHTS_6M_BARS)
+    assert len(h6) == 300 - 126
+    day = h6.index[-1]
+    expected = etf_rs.rank_etfs(_truncate(klines, day), ["AAA"], "SPY",
+                                weights_bars=etf_rs_chart.WEIGHTS_6M_BARS).loc["AAA", "raw_score"]
+    assert math.isclose(h6.loc[day, "AAA"], expected)
+    # hand check on the last day: 0.4·R42 + 0.3·R84 + 0.3·R126, minus SPY's
+    def score(df):
+        c = df["close"].to_numpy()
+        return 0.4 * (c[-1] / c[-43] - 1) + 0.3 * (c[-1] / c[-85] - 1) + 0.3 * (c[-1] / c[-127] - 1)
+    assert math.isclose(h6.loc[day, "AAA"], score(klines["AAA"]) - score(klines["SPY"]))
+
+
+def test_render_embeds_6m_series_aligned_to_the_3m_calendar():
+    klines = {"AAA": _walk(1, n=300), "BBB": _walk(2, n=300), "SPY": _walk(9, n=300)}
+    h3 = etf_rs_chart.score_history(klines, ["AAA", "BBB"], "SPY")
+    h6 = etf_rs_chart.score_history(klines, ["AAA", "BBB"], "SPY",
+                                    weights_bars=etf_rs_chart.WEIGHTS_6M_BARS)
+    data = _payload(etf_rs_chart.render_html(h3, {}, {}, "SPY", date(2026, 9, 12), history_6m=h6))
+    aaa = data["series"][0]
+    assert len(aaa["s6"]) == len(data["dates"]) == len(h3)
+    assert aaa["s6"][0] is None                       # 3M calendar starts 63 days before 6M does
+    assert aaa["s6"][-1] == round(float(h6["AAA"].iloc[-1]) * 100, 2)
+    assert aaa["p6"][-1] == int(etf_rs_chart.percentile_history(h6)["AAA"].iloc[-1])
+    assert all(v is None for v in aaa["s12"])         # 12M not passed: untouched by the 6M one
+
+
+def test_write_trend_chart_fills_6m_on_the_page_calendar(tmp_path):
+    klines = {"AAA": _walk(1, n=300), "BBB": _walk(2, n=300), "SPY": _walk(9, n=300)}
+    klines["MID"] = _walk(4, n=150)   # 150 bars: 6M scorable on its last 24 days, 12M never
+    klines["NEW"] = _walk(5, n=100)   # 100 bars: 3M only
+    out = etf_rs_chart.write_trend_chart(
+        klines, ["AAA", "BBB", "MID", "NEW"], "SPY", {}, {}, tmp_path, date(2026, 9, 12))
+    data = _payload(out.read_text())
+    assert len(data["dates"]) == 300 - 252            # the page still starts where 12M does
+    aaa, _, mid, new = data["series"]
+    assert None not in aaa["s6"] and None not in aaa["p6"]
+    assert [v is not None for v in mid["s6"]] == [False] * 24 + [True] * 24
+    assert all(v is None for v in mid["s12"])
+    assert new["s"][-1] is not None and all(v is None for v in new["s6"])
+    h6 = etf_rs_chart.score_history(klines, ["AAA", "BBB", "MID", "NEW"], "SPY",
+                                    weights_bars=etf_rs_chart.WEIGHTS_6M_BARS)
+    assert aaa["s6"][-1] == round(float(h6["AAA"].iloc[-1]) * 100, 2)
+    assert aaa["p6"][-1] == int(etf_rs_chart.percentile_history(h6)["AAA"].iloc[-1])
+
+
+def test_write_trend_chart_on_the_3m_fallback_calendar_still_carries_6m(tmp_path):
+    # 200 bars: no 12M at all → whole 3M calendar; 6M fills its last 74 days
+    klines = {"AAA": _walk(1, n=200), "BBB": _walk(2, n=200), "SPY": _walk(9, n=200)}
+    out = etf_rs_chart.write_trend_chart(klines, ["AAA", "BBB"], "SPY", {}, {}, tmp_path, date(2026, 9, 12))
+    data = _payload(out.read_text())
+    assert len(data["dates"]) == 200 - 63
+    aaa = data["series"][0]
+    assert [v is not None for v in aaa["s6"]] == [False] * 63 + [True] * 74
+    assert all(v is None for v in aaa["s12"])
+
+
+def test_page_has_a_6m_window():
+    html = etf_rs_chart._TEMPLATE
+    for there in ("['6 个月 RS', '6m']", "0.4·R42 + 0.3·R84 + 0.3·R126", "rankTable('s6')"):
+        assert there in html, there
+    # a saved window is validated against the window table, so '6m' survives a reload
+    assert "Object.keys(WIN).includes(store.get('win', '3m'))" in html
 
 
 def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
@@ -368,9 +461,10 @@ def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     assert [s["t"] for s in _payload(chart.read_text())["series"]] == ranked
 
 
-def test_range_control_offers_only_the_3m_and_12m_spans():
+def test_range_control_offers_the_3m_6m_and_12m_spans():
+    # one span per RS window (6M added 2026-12-01); 1M / all stay retired
     html = etf_rs_chart._TEMPLATE
-    assert "const RANGES = [['近 3 月', 63], ['近 12 月', 252]];" in html
-    assert "[63, 252].includes(store.get('range', 63))" in html   # a saved 21 / 126 / 0 falls back to 3M
-    for gone in ("近 1 月", "近 6 月", "全部历史"):
+    assert "const RANGES = [['近 3 月', 63], ['近 6 月', 126], ['近 12 月', 252]];" in html
+    assert "RANGES.some(r => r[1] === store.get('range', 63))" in html   # a saved 21 / 0 falls back to 3M
+    for gone in ("近 1 月", "全部历史"):
         assert gone not in html, gone
