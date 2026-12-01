@@ -449,6 +449,30 @@ def test_page_has_a_6m_window():
     assert "Object.keys(WIN).includes(store.get('win', '3m'))" in html
 
 
+# --- 持续走强 list: days with 3M and 6M both inside the top 10 (2026-12-01) ---
+
+
+def test_list_has_a_persistence_sort_over_the_last_126_days():
+    html = etf_rs_chart._TEMPLATE
+    assert "const SORTS = [['按名次', 'rank'], ['按名次差', 'diff'], ['按持续走强', 'persist']];" in html
+    assert "SORTS.some(s => s[1] === store.get('sort', 'rank'))" in html   # a saved 'persist' survives a reload
+    assert "const PERSIST_DAYS = 126, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;" in html
+    # a day counts only when BOTH the 3M and the 6M rank are inside the band,
+    # whatever RS window / pair is selected (fixed rank tables, not R() / SH() / LG())
+    assert "if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;" in html
+    assert "const inBand = r => r != null && r <= PERSIST_TOP;" in html
+
+
+def test_persistence_rows_say_where_the_name_stands_today():
+    # still inside the band on both windows → 领先中; out of it → 回升中 / 回落中
+    # when the 3M rank moved at least TURN_MIN places over the last TURN_DAYS
+    # sessions, else 走平; a name that never had a day inside the band carries no tag
+    html = etf_rs_chart._TEMPLATE
+    assert "if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];" in html
+    assert "if (!persist[k]) return ['', 'flat'];" in html
+    assert "return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];" in html
+
+
 def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     klines = _klines()
     klines["NEW"] = _walk(4, n=40)   # below the 3M ladder's 64 bars: no line on either window

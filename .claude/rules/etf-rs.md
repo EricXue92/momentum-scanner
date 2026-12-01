@@ -168,6 +168,16 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   (63) / 近 6 月 (126) / 近 12 月 (252, clamped to the page's days), one per
   RS window — 6M re-added by user decision 2026-12-01; 1M / all stay
   retired (2026-11-24), do not re-add them.
+  The side list's third sort, **持续走强** (`persist`, computed in the page
+  from the embedded ranks — no payload field): days of the last
+  `PERSIST_DAYS` (126) on which the 3M **and** the 6M rank were both ≤
+  `PERSIST_TOP` (10) — always these two windows, whatever the RS-window /
+  pair controls say; ties by today's 3M + 6M rank. Each row shows the day
+  count, today's two ranks, the 3M rank's change over `TURN_DAYS` (10) and a
+  state: 领先中 (inside the band on both today), else 回升中 / 回落中 when that
+  change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit under
+  their own split with no tag. List-only: it does not change the chart's
+  thick lines, the `.txt` or the leaders step (→ decisions 2026-12-01).
   The holdings line is embedded verbatim as `strong` per series (`extras=`) and rendered
   under the holdings row of the side list (tooltip untouched). Soft inside
   `run_etf_rs`: a render failure never costs the `.txt`.

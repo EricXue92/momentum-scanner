@@ -27,7 +27,10 @@ minimum; page-only, added 2026-12-01 → decisions) and a **12M** ladder
 (``WEIGHTS_12M_BARS`` — the IBD quarters of ``us_rs_12m``, 253 bars
 minimum), plus a rank-difference view between any two of them (short window
 ahead of the long one = gaining; pair picked on the page, 3M vs 12M by
-default).
+default). The side list can also be sorted by **persistence** (持续走强): the
+number of the last 126 trading days on which an ETF ranked inside the top 10
+on both the 3M and the 6M window — a name that led for months and dipped
+last week still leads this list, where today's ranking has already dropped it.
 The 12M window replaced the 1M weekly ladder on 2026-11-24 (→ decisions).
 
 Soft-fail by design: ``run_etf_rs`` wraps the call, a failure only warns.
@@ -465,7 +468,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
   const RANGES = [['近 3 月', 63], ['近 6 月', 126], ['近 12 月', 252]];
   const MODES = [['RS 评分', 'rs'], ['名次', 'rank'], ['超额收益 %', 'score'], ['名次差', 'diff']];
   const PAIRS = [['3 个月 vs 6 个月', '3m-6m'], ['3 个月 vs 12 个月', '3m-12m'], ['6 个月 vs 12 个月', '6m-12m']];
-  const SORTS = [['按名次', 'rank'], ['按名次差', 'diff']];
+  const SORTS = [['按名次', 'rank'], ['按名次差', 'diff'], ['按持续走强', 'persist']];
   const RS_LINE = 90;
   const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -494,6 +497,34 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     '3m-12m': [WIN['3m'], WIN['12m']],
     '6m-12m': [WIN['6m'], WIN['12m']],
   };
+  // 持续走强: days of the last PERSIST_DAYS on which a series ranked inside the top
+  // PERSIST_TOP on BOTH the 3M and the 6M window. Always these two windows — the
+  // RS window and pair controls do not change it.
+  const PERSIST_DAYS = 126, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;
+  const inBand = r => r != null && r <= PERSIST_TOP;
+  const pSpan = Math.min(PERSIST_DAYS, n);
+  const persist = S.map((_, k) => {
+    let c = 0;
+    for (let i = n - pSpan; i < n; i++) if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;
+    return c;
+  });
+  // 3M rank change over the last TURN_DAYS sessions (positive = moved up)
+  const turnOf = k => {
+    const a = ranks3[k][Math.max(0, n - 1 - TURN_DAYS)], b = ranks3[k][n - 1];
+    return (a == null || b == null) ? null : a - b;
+  };
+  // where a persistent name stands today: still inside the band on both windows,
+  // or out of it and climbing / sliding on the 3M window (a move under TURN_MIN
+  // places either way is noise: 走平)
+  function persistState(k) {
+    if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];
+    if (!persist[k]) return ['', 'flat'];
+    const t = turnOf(k);
+    return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];
+  }
+  // most days first; ties by today's 3M + 6M rank
+  const rankSum = k => (ranks3[k][n - 1] == null ? 999 : ranks3[k][n - 1]) + (ranks6[k][n - 1] == null ? 999 : ranks6[k][n - 1]);
+  const byPersist = (a, b) => (persist[b] - persist[a]) || (rankSum(a) - rankSum(b)) || (a - b);
 
   const store = {
     get(key, dflt) {
@@ -515,7 +546,7 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
   }
   const state = {
     win: Object.keys(WIN).includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m',
-    sort: ['rank', 'diff'].includes(store.get('sort', 'rank')) ? store.get('sort', 'rank') : 'rank',
+    sort: SORTS.some(s => s[1] === store.get('sort', 'rank')) ? store.get('sort', 'rank') : 'rank',
     range: RANGES.some(r => r[1] === store.get('range', 63)) ? store.get('range', 63) : 63,
     pair: Object.keys(PAIR).includes(store.get('pair', '3m-12m')) ? store.get('pair', '3m-12m') : '3m-12m',
     mode: ['rs', 'rank', 'score', 'diff'].includes(store.get('mode', 'rs')) ? store.get('mode', 'rs') : 'rs',
@@ -971,11 +1002,15 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
     const rowsEl = $('rows');
     rowsEl.replaceChildren();
     const last = n - 1, RR = R(), sk = SK(), pk = PK(), diffSort = state.sort === 'diff';
+    const persistSort = state.sort === 'persist';
     $('list-title').textContent = diffSort
       ? '名次差 · ' + dates[last] + '(' + LG().label + '名次 − ' + SH().label + '名次;差值大 = 近 ' + SH().label + '上升快)'
+      : persistSort
+      ? '持续走强 · ' + dates[last] + '(近 ' + pSpan + ' 个交易日里,3 个月和 6 个月 RS 名次同时在前 ' + PERSIST_TOP
+        + ' 的天数;' + TURN_DAYS + ' 日 ▲▼ = 3 个月名次近 ' + TURN_DAYS + ' 日变化)'
       : WL() + ' RS 当日排名 · ' + dates[last] + '(RS / 超额)';
     const byRank = (a, b) => (RR[a][last] == null) - (RR[b][last] == null) || (RR[a][last] - RR[b][last]) || (a - b);
-    const order = S.map((_, k) => k).sort(diffSort ? byDiff : byRank);
+    const order = S.map((_, k) => k).sort(diffSort ? byDiff : persistSort ? byPersist : byRank);
     let phase = -1;
     const split = text => h('div', 'split', text, rowsEl);
     order.forEach((k, pos) => {
@@ -990,17 +1025,22 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
                  '两个周期名次相同', '走弱:' + sh + '名次落后 ' + lg,
                  '无法比较:' + sh + ' 或 ' + lg + ' 没有评分(历史不足)'][ph]);
         }
+      } else if (persistSort) {
+        if (pos === TOP && N > TOP && persist[k]) split('第 ' + (TOP + 1) + ' 名之后');
+        if (phase < 0 && !persist[k]) { phase = 0; split('近 ' + pSpan + ' 个交易日从未同时进入前 ' + PERSIST_TOP); }
       } else {
         if (phase < 0 && pos > 0 && !(S[k][pk][last] >= RS_LINE)) { phase = 0; split('RS ' + RS_LINE + ' 以下'); }
         if (pos === TOP && N > TOP) split('第 ' + (TOP + 1) + ' 名之后(图中为细线)');
       }
       const c = colorOf(k);
-      const row = h('button', 'row' + (c ? ' is-pin' : '') + (isTop(k) ? '' : ' rest'), null, rowsEl);
+      // bold = the chart's thick lines, or in the persistence sort that list's own first TOP
+      const lead = persistSort ? (pos < TOP && persist[k] > 0) : isTop(k);
+      const row = h('button', 'row' + (c ? ' is-pin' : '') + (lead ? '' : ' rest'), null, rowsEl);
       row.type = 'button';
       row.dataset.k = k;
       row.setAttribute('aria-pressed', String(!!c));
-      h('span', 'rk', RR[k][last] == null ? '–' : RR[k][last], row);
-      const [txt, cls] = delta(k, last);
+      h('span', 'rk', persistSort ? (persist[k] ? pos + 1 : '–') : RR[k][last] == null ? '–' : RR[k][last], row);
+      const [txt, cls] = persistSort ? ['', 'flat'] : delta(k, last);
       h('span', 'dl ' + cls, txt, row);
       const key = h('span', 'key', null, row);
       if (c) key.style.background = c;
@@ -1008,15 +1048,25 @@ svg.dim .lab:not(.is-hover) { opacity: 0.4; }
       h('span', 'tk', S[k].t, who);
       if (S[k].name) h('span', 'nm', S[k].name, who);
       const sc = h('span', 'sc', null, row);
-      h('b', '', S[k][pk][last] == null ? '–' : S[k][pk][last], sc);
-      sc.appendChild(document.createTextNode(fmtScore(S[k][sk][last])));
       const df = h('span', 'df', null, row);
-      const dv = diffOf(k, last);
-      // one line under the name: every window's rank today, then the selected pair's difference
-      df.appendChild(document.createTextNode('名次 ' + Object.entries(WIN).map(([w, d]) =>
-        w.toUpperCase() + ' ' + (d.ranks[k][last] == null ? '–' : d.ranks[k][last])).join(' · ') + ' · '));
-      const gw = GROUP_WORD[diffGroup(k, last)];
-      h('b', diffCls(k, last), fmtDiff(dv) + (gw ? ' ' + gw : ''), df);
+      if (persistSort) {
+        // days inside the band, then today's two ranks, the 3M rank's recent turn and the state
+        h('b', '', persist[k], sc);
+        sc.appendChild(document.createTextNode('天'));
+        const r3 = ranks3[k][last], r6 = ranks6[k][last], [word, wcls] = persistState(k);
+        df.appendChild(document.createTextNode('今天 3M ' + (r3 == null ? '–' : r3) + ' · 6M ' + (r6 == null ? '–' : r6)
+          + ' · ' + TURN_DAYS + ' 日 ' + fmtDiff(turnOf(k)) + (word ? ' · ' : '')));
+        if (word) h('b', wcls, word, df);
+      } else {
+        h('b', '', S[k][pk][last] == null ? '–' : S[k][pk][last], sc);
+        sc.appendChild(document.createTextNode(fmtScore(S[k][sk][last])));
+        const dv = diffOf(k, last);
+        // one line under the name: every window's rank today, then the selected pair's difference
+        df.appendChild(document.createTextNode('名次 ' + Object.entries(WIN).map(([w, d]) =>
+          w.toUpperCase() + ' ' + (d.ranks[k][last] == null ? '–' : d.ranks[k][last])).join(' · ') + ' · '));
+        const gw = GROUP_WORD[diffGroup(k, last)];
+        h('b', diffCls(k, last), fmtDiff(dv) + (gw ? ' ' + gw : ''), df);
+      }
       if (S[k].holdings) h('span', 'hd', S[k].holdings, row);
       // per-ETF strongest US constituents on the 3M ladder (etf_holdings_rs), same text as the .txt
       if (S[k].strong) h('span', 'st', S[k].strong, row);

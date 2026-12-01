@@ -508,3 +508,26 @@ for 6M only — 1M and "all" stay retired. The side list's per-row rank line
 was shortened to `名次 3M n · 6M n · 12M n · <diff of the picked pair>` to
 keep three windows on one line. The 6M weights are their own constant: a
 later change to `WEIGHTS_3M` does not move them. — ETF section.
+
+### 2026-12-01 — ETF trend page: 持续走强 (persistence) list
+The user watches 3M and 6M strength and wants the ETFs that have been strong
+*for a while*, and named cybersecurity as a theme the page was missing. CIBR
+on the live page that day: 6M rank 1-3 and 3M rank 3-5 from September to
+early November, a sharp drop mid-November (3M rank 31), then +6.5% in 10
+sessions (best of the 55, SPY −2.8%) — but still only 3M 16 / 6M 12 "today",
+so outside RS ≥ 90, outside the 3M top 10, and its constituents outside the
+leaders watchlist. Every view on the page ranked on today's snapshot. Three
+summaries were tried on that data: today's 3M + 6M rank sum put CIBR 13th
+(led by the defensives that had just rotated in); days of the last 63 with
+both ranks in the top 10 put it 6th; the same over 126 days put it 2nd. →
+The side list gets a third sort, 持续走强 = days of the last 126 sessions with
+the 3M and 6M rank both ≤ 10 (user picked 126). Because a day count lags —
+software (IGV) was 5th while sitting at 3M 27 / 6M 24 — each row carries
+today's two ranks, the 3M rank's 10-session change and a state: 领先中 (still
+inside the band on both), else 回升中 / 回落中 when that change is at least 3
+places, else 走平 (the 3-place floor is mine: a ±1 move at rank 40 is noise).
+Computed in the page from the embedded ranks; constants are in the template,
+not in config. **List-only:** the chart's thick lines, the `.txt` and the
+leaders watchlist (still today's 3M top 10) are unchanged — feeding
+persistent ETFs' constituents into the watchlist was raised and left for a
+separate decision. — ETF section.
