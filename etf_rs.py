@@ -36,9 +36,10 @@ window of the trend page) was retired on 2026-11-24 (→ decisions): the
 (plus a page-only 6M window since 2026-12-01).
 Leftover ``_1m`` files age out with the ``TV/US`` 5-day rule.
 
-The same klines also feed the trend page ``Reports/ETF/etf_rs_trend.html``
-(``etf_rs_chart``: per-day 3M + 6M + 12M rank / score history recomputed from closes, top
-``chart_top_n`` drawn thick) — a soft step after the ranking is written.
+The same klines also feed the RS tables page ``Reports/ETF/etf_rs_trend.html``
+(``etf_rs_chart``: per-day 3M + 6M + 12M rank / score history recomputed from closes,
+shown as a persistence table and a daily-ranking table) — a soft step after the
+ranking is written.
 
 Soft-fail by design: runs as a side-step of us-eod; any failure logs a
 warning and leaves the EOD exit code untouched.

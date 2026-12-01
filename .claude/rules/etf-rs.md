@@ -7,7 +7,7 @@ paths:
   - "tests/test_build_etf_rs_page.py"
 ---
 
-# ETF RS ranking (3M file, holdings line, leaders watchlist, trend page + Pages)
+# ETF RS ranking (3M file, holdings line, leaders watchlist, RS tables page + Pages)
 
 Loaded only when working with the files above (moved out of the root
 `CLAUDE.md` on 2026-11-02 to keep it out of unrelated sessions). The root
@@ -47,7 +47,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   page's 1M window, the cloud `rs_percentile_1m` column, `WEIGHTS_1M_BARS` —
   was retired on 2026-11-24 (user decision, → decisions 2026-11-24); do not
   bring any of it back piecemeal. The `.txt`, the holdings line and the
-  leaders step are **3M only**; the trend page pairs 3M with a **6M** and a
+  leaders step are **3M only**; the RS tables page adds a **6M** and a
   **12M** window (below). Leftover `_1m` files
   age out with the `TV/US` 5-day rule and are never read (stems are matched
   exactly). The bar-based scoring API stays as the generic mechanism:
@@ -55,7 +55,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   `compute_us_rs_3m_table(weights_bars=)` selects a ladder, and the
   month-based `_score_from_kline` / `WEIGHTS_3M` API is a thin front
   (`BARS_PER_MONTH` = 21). Ladders in use: 3M everywhere, plus
-  `etf_rs_chart.WEIGHTS_6M_BARS` and `WEIGHTS_12M_BARS` on the trend page.
+  `etf_rs_chart.WEIGHTS_6M_BARS` and `WEIGHTS_12M_BARS` on the RS tables page.
 - **Per-ETF strongest-holdings line** (`etf_holdings_rs.py`,
   `[etf_rs.holdings_rs]`): under every ETF row one
   3-space-indented continuation line `   3M强: A > B > C > D > E`
@@ -134,52 +134,50 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   the entry-only gates.
   Test files that run `run_etf_rs` stub `etf_rs_leaders._fetch_daily_bars`
   (autouse) or the step goes online.
-- **Trend page** (`etf_rs_chart.py`): the same run writes
-  `output/Reports/ETF/etf_rs_trend.html` — **undated, overwritten** (it
-  carries its own history; no `_RETENTION_RULES` entry matches it, by
-  design). History is **recomputed from the run's klines** (`_fetch_klines`
-  pulls `2y` — the 12M ladder needs 253 bars per scored day), not read from
-  old `.txt`. Each day's score = `rank_etfs` on
-  klines truncated to that day (tests pin this), with today's ticker list +
-  adjusted closes, so a past day may sit a place off that day's `.txt`.
-  Y = 0-99 percentile (within the ETF set → RS ≥ 90 is always ~5 of 55) /
-  rank / raw excess return; top `chart_top_n` (20) thick. **Three windows, 3M + 6M + 12M**:
-  `write_trend_chart` computes all three histories (`score_history(weights_bars=
-  WEIGHTS_12M_BARS)` for 12M: `0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252`,
-  the quarter weights of `us_rs_12m`, scored like the 3M ladder — weighted
-  return minus SPY's, in-set percentile, **253 bars minimum**, no
-  measured-from-first-bar shortcut; `WEIGHTS_6M_BARS` for 6M:
-  `0.4·R42 + 0.3·R84 + 0.3·R126`, the 3M weights on two-month steps, its
-  own constant `WEIGHTS_6M`, **127 bars minimum**) and embeds them as
-  `s`/`p` (3M), `s6`/`p6` (6M) and `s12`/`p12` (12M) per series. **6M is
-  page-only** (user decision 2026-12-01, → decisions): no `.txt`, holdings
-  line, leaders gate or cloud column uses it — do not wire it anywhere else
-  without a new decision. It never moves the page's start; the JS window
-  table is `WIN` (a saved window is validated against its keys). The page starts on the first 12M-scorable
-  day (~250 days with `2y`), so all windows cover the same span; with no
-  12M history at all it falls back to the whole 3M calendar. An ETF with
-  64-252 bars keeps its 3M line with null 12M (null 6M below 127); `run_etf_rs` passes the
-  ranked tickers only. The diff view is **long-window rank − short-window
-  rank** for a pair picked on the page (`PAIRS` / `PAIR`, each `[short,
-  long]`: 3M vs 6M, 3M vs 12M — the default — and 6M vs 12M; `SH()` /
-  `LG()`): positive = the short window ahead = 走强, which also needs a
-  positive excess **on the short window**; else 止跌. No diff text may be
-  hardwired to one pair (a test checks). The span control offers 近 3 月
-  (63) / 近 6 月 (126) / 近 12 月 (252, clamped to the page's days), one per
-  RS window — 6M re-added by user decision 2026-12-01; 1M / all stay
-  retired (2026-11-24), do not re-add them.
-  The side list's third sort, **持续走强** (`persist`, computed in the page
-  from the embedded ranks — no payload field): days of the last
+- **RS tables page** (`etf_rs_chart.py`; file and module names are
+  historical): the same run writes `output/Reports/ETF/etf_rs_trend.html` —
+  **undated, overwritten** (it carries its own history; no
+  `_RETENTION_RULES` entry matches it, by design). **Two tables side by
+  side, no chart**: the line chart, its span / Y-axis controls, the 名次差
+  view with its pair control and sort, and pinning were all removed on
+  2026-12-01 (user decision, → decisions) — do not bring any of it back
+  piecemeal. History is still **recomputed from the run's klines**
+  (`_fetch_klines` pulls `2y` — the 12M ladder needs 253 bars per scored
+  day) and embedded in full, because both tables are computed in the page
+  from it. Each day's score = `rank_etfs` on klines truncated to that day
+  (tests pin this), with today's ticker list + adjusted closes, so a past
+  day may sit a place off that day's `.txt`. Percentile is within the ETF
+  set (RS ≥ 90 is always ~5 of 55). **Three windows, 3M + 6M + 12M**:
+  `write_trend_chart` computes all three histories (`WEIGHTS_12M_BARS`:
+  `0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252`, the quarter weights of
+  `us_rs_12m`, scored like the 3M ladder — weighted return minus SPY's,
+  in-set percentile, **253 bars minimum**, no measured-from-first-bar
+  shortcut; `WEIGHTS_6M_BARS`: `0.4·R42 + 0.3·R84 + 0.3·R126`, the 3M
+  weights on two-month steps, its own constant `WEIGHTS_6M`, **127 bars
+  minimum**) and embeds them as `s`/`p` (3M), `s6`/`p6` (6M) and
+  `s12`/`p12` (12M) per series. **6M is page-only** (user decision
+  2026-12-01): no `.txt`, holdings line, leaders gate or cloud column uses
+  it — do not wire it anywhere else without a new decision. The page's
+  calendar starts on the first 12M-scorable day (~250 days with `2y`); with
+  no 12M history at all it falls back to the whole 3M calendar. An ETF with
+  64-252 bars keeps its 3M values with null 12M (null 6M below 127);
+  `run_etf_rs` passes the ranked tickers only.
+  **持续走强 table** (left; `renderPersist`): days of the last
   `PERSIST_DAYS` (126) on which the 3M **and** the 6M rank were both ≤
-  `PERSIST_TOP` (10) — always these two windows, whatever the RS-window /
-  pair controls say; ties by today's 3M + 6M rank. Each row shows the day
-  count, today's two ranks, the 3M rank's change over `TURN_DAYS` (10) and a
-  state: 领先中 (inside the band on both today), else 回升中 / 回落中 when that
-  change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit under
-  their own split with no tag. List-only: it does not change the chart's
-  thick lines, the `.txt` or the leaders step (→ decisions 2026-12-01).
-  The holdings line is embedded verbatim as `strong` per series (`extras=`) and rendered
-  under the holdings row of the side list (tooltip untouched). Soft inside
+  `PERSIST_TOP` (10) — always these two windows, never the window control;
+  ties by today's 3M + 6M rank. Six columns, one line per ETF: 排名 | ETF |
+  天数 | 今天 3M / 6M | 近 10 日 3M | 状态, **no holdings / `3M强:` lines**
+  (user decision). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
+  状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
+  that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
+  under their own split with no state.
+  **当日排名 table** (right; `renderRank`): today's ranking on the window
+  picked by the page's one control (`WIN`, saved, validated against its
+  keys) — 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M, then each
+  ETF's holdings and its `3M强:` line (embedded verbatim as `strong`,
+  `extras=`), with splits at RS 90 and after `chart_top_n` (20; the key name
+  is historical — it only sets that split and the bold rows now). The
+  constants above live in the template, not in config. Soft inside
   `run_etf_rs`: a render failure never costs the `.txt`.
 - **GitHub Pages** (https://ericxue92.github.io/momentum-scanner/):
   `.github/workflows/etf_rs_page.yml` rebuilds the page in the cloud

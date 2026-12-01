@@ -1,4 +1,4 @@
-"""Tests for etf_rs_chart — per-day 3M RS score history + the trend HTML.
+"""Tests for etf_rs_chart — per-day RS score history + the RS tables page.
 
 yfinance is never hit: klines are synthetic, the fetch layer is monkeypatched.
 """
@@ -343,35 +343,10 @@ def test_page_has_a_12m_window_and_nothing_left_of_the_1m_one():
         etf_rs_chart.score_history(_klines(), ["AAA", "BBB"], "SPY"), {}, {}, "SPY", date(2026, 9, 12))
     for series in _payload(html)["series"]:
         assert set(series) == {"t", "name", "holdings", "strong", "s", "p", "s6", "p6", "s12", "p12"}
-    for there in ("['12 个月 RS', '12m']", "['3 个月 vs 12 个月', '3m-12m']", "0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252"):
+    for there in ("['12 个月 RS', '12m']", "0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252"):
         assert there in html, there
     for gone in ("1 个月", "1M", "'1m'", "ranks1[", ".s1[", ".p1[", "R5 "):
         assert gone not in html.replace("12 个月", "").replace("12M", ""), gone
-
-
-def test_diff_view_reads_the_short_window_ahead_of_the_long_one_as_gaining():
-    # rank difference = long-window rank − short-window rank (positive = the
-    # short ladder ranks it higher); the 走强 group additionally needs a
-    # positive excess on the short window.
-    html = etf_rs_chart._TEMPLATE
-    assert "LG().ranks[k][i] - SH().ranks[k][i]" in html
-    assert "return S[k][SH().sk][i] > 0 ? 0 : 1;" in html
-
-
-def test_diff_view_compares_any_two_windows_and_defaults_to_3m_vs_12m():
-    html = etf_rs_chart._TEMPLATE
-    assert ("const PAIRS = [['3 个月 vs 6 个月', '3m-6m'], ['3 个月 vs 12 个月', '3m-12m'], "
-            "['6 个月 vs 12 个月', '6m-12m']];") in html
-    # every pair is [short, long]; a saved pair is validated, anything else → 3M vs 12M
-    for pair in ("'3m-6m': [WIN['3m'], WIN['6m']]", "'3m-12m': [WIN['3m'], WIN['12m']]",
-                 "'6m-12m': [WIN['6m'], WIN['12m']]"):
-        assert pair in html, pair
-    assert "Object.keys(PAIR).includes(store.get('pair', '3m-12m')) ? store.get('pair', '3m-12m') : '3m-12m'" in html
-    assert 'id="pair"' in html and "segmented($('pair'), PAIRS, 'pair');" in html
-    # no diff text is left hardwired to the 3M / 12M pair
-    for gone in ("ranks12[k][i] - ranks3[k][i]", "12 个月名次 − 3 个月名次", "12 个月 RS 名次 − 3 个月 RS 名次",
-                 "名次差(12 个月 − 3 个月)", "3 个月名次领先 12 个月", "3 个月 RS 名次领先 12 个月"):
-        assert gone not in html, gone
 
 
 # --- 6M window between 3M and 12M (2026-12-01) ---
@@ -449,18 +424,41 @@ def test_page_has_a_6m_window():
     assert "Object.keys(WIN).includes(store.get('win', '3m'))" in html
 
 
-# --- 持续走强 list: days with 3M and 6M both inside the top 10 (2026-12-01) ---
+# --- the page: two tables, no chart (2026-12-01) ---
 
 
-def test_list_has_a_persistence_sort_over_the_last_126_days():
+def test_page_is_two_tables_side_by_side_and_the_chart_is_gone():
     html = etf_rs_chart._TEMPLATE
-    assert "const SORTS = [['按名次', 'rank'], ['按名次差', 'diff'], ['按持续走强', 'persist']];" in html
-    assert "SORTS.some(s => s[1] === store.get('sort', 'rank'))" in html   # a saved 'persist' survives a reload
+    for there in ('id="persist-rows"', 'id="rank-rows"', "renderPersist();", "renderRank();"):
+        assert there in html, there
+    # no line chart, and none of the controls that only served it
+    for gone in ("<svg", "createElementNS", "RANGES", "MODES", "SORTS", "PAIRS", "togglePin", "pins",
+                 "名次差", "图表显示跨度", "纵轴画什么", "清除选中", "裁剪极端值", 'id="chart"', 'id="tip"'):
+        assert gone not in html, gone
+    # the one control left picks the window of the 当日排名 table, and is remembered
+    assert "Object.keys(WIN).includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m'" in html
+    assert "b.addEventListener('click', () => { state.win = value; store.set('win', value); renderRank(); });" in html
+
+
+def test_persistence_table_counts_days_inside_both_top_bands_over_126_days():
+    html = etf_rs_chart._TEMPLATE
     assert "const PERSIST_DAYS = 126, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;" in html
-    # a day counts only when BOTH the 3M and the 6M rank are inside the band,
-    # whatever RS window / pair is selected (fixed rank tables, not R() / SH() / LG())
+    # a day counts only when BOTH the 3M and the 6M rank are inside the band —
+    # fixed rank tables, so the other table's window control cannot change it
     assert "if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;" in html
     assert "const inBand = r => r != null && r <= PERSIST_TOP;" in html
+    persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]
+    assert "state.win" not in persist_fn and "WIN[" not in persist_fn
+
+
+def test_persistence_table_has_six_columns_and_no_holdings_lines():
+    html = etf_rs_chart._TEMPLATE
+    # 排名 | ETF | 天数 | 今天 3M / 6M | 近 10 日 3M | 状态 — header cells share the rows' grid (.pt)
+    assert ("header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天\\n3M / 6M'], "
+            "['近 ' + TURN_DAYS + ' 日\\n3M'], ['状态']]);") in html
+    assert '<div class="thead pt" id="persist-head"></div>' in html and "'row pt'" in html
+    persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]
+    assert "holdings" not in persist_fn and "strong" not in persist_fn
 
 
 def test_persistence_rows_say_where_the_name_stands_today():
@@ -473,6 +471,16 @@ def test_persistence_rows_say_where_the_name_stands_today():
     assert "return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];" in html
 
 
+def test_rank_table_shows_all_three_window_ranks_and_keeps_the_detail_lines():
+    html = etf_rs_chart._TEMPLATE
+    # 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M
+    assert ("header($('rank-head'), [['排名'], ['较前日'], ['ETF', true], ['RS'], ['超额'], "
+            "['名次\\n3M / 6M / 12M']]);") in html
+    rank_fn = html[html.index("function renderRank()"):html.index("// ---------- boot")]
+    assert "Object.values(WIN).map(w => show(w.ranks[k][last])).join(' / ')" in rank_fn
+    assert "S[k].holdings" in rank_fn and "S[k].strong" in rank_fn
+
+
 def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     klines = _klines()
     klines["NEW"] = _walk(4, n=40)   # below the 3M ladder's 64 bars: no line on either window
@@ -483,12 +491,3 @@ def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     assert "NEW" not in ranked
     chart = tmp_path / "Reports" / "ETF" / "etf_rs_trend.html"
     assert [s["t"] for s in _payload(chart.read_text())["series"]] == ranked
-
-
-def test_range_control_offers_the_3m_6m_and_12m_spans():
-    # one span per RS window (6M added 2026-12-01); 1M / all stay retired
-    html = etf_rs_chart._TEMPLATE
-    assert "const RANGES = [['近 3 月', 63], ['近 6 月', 126], ['近 12 月', 252]];" in html
-    assert "RANGES.some(r => r[1] === store.get('range', 63))" in html   # a saved 21 / 0 falls back to 3M
-    for gone in ("近 1 月", "全部历史"):
-        assert gone not in html, gone

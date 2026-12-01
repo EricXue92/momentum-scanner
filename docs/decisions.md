@@ -531,3 +531,22 @@ not in config. **List-only:** the chart's thick lines, the `.txt` and the
 leaders watchlist (still today's 3M top 10) are unchanged — feeding
 persistent ETFs' constituents into the watchlist was raised and left for a
 separate decision. — ETF section.
+
+### 2026-12-01 — ETF page: line chart removed, two tables left
+Same day, after seeing the persistence list live (user decisions, in three
+messages): the 持续走强 list becomes a compact six-column table — 排名 | ETF |
+天数 | 今天 3M / 6M | 近 10 日 3M | 状态 — without the holdings and `3M强:`
+lines; the 按名次差 sort goes; then "the line chart on the left can be
+deleted — what matters is the 持续走强 table and the 按名次 table". → The page
+is two tables side by side: 持续走强 (left) and 当日排名 (right, window picked
+by the one control left: 3M / 6M / 12M; each row keeps the holdings and the
+`3M强:` line and now shows the rank on all three windows). Removed with the
+chart, because they only served it: the span control (so the 6M span added
+that morning is gone again), the Y-axis modes, the 名次差 view with its pair
+control and per-row ▲▼ (my call — the user named only the sort and the
+chart), pinning, the hover tooltip and the outlier clip. Unchanged: the
+payload (full history per window — both tables are computed in the page
+from it), the scoring, the file name `etf_rs_trend.html`, the module name
+`etf_rs_chart` and the config key `chart_top_n` (now only the bold rows and
+the split after rank 20). The chart version is the page as of commit
+322d772. — ETF section.
