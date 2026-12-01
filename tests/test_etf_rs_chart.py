@@ -453,8 +453,9 @@ def test_persistence_table_counts_days_inside_both_top_bands_over_126_days():
 
 def test_persistence_table_has_six_columns_and_no_holdings_lines():
     html = etf_rs_chart._TEMPLATE
-    # 排名 | ETF | 天数 | 今天 3M / 6M | 近 10 日 3M | 状态 — header cells share the rows' grid (.pt)
-    assert ("header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天\\n3M / 6M'], "
+    # 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态 — header cells share the rows' grid (.pt);
+    # "名次" is spelled out: the 3M / 6M cell holds ranks, not RS scores
+    assert ("header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天名次\\n3M / 6M'], "
             "['近 ' + TURN_DAYS + ' 日\\n3M'], ['状态']]);") in html
     assert '<div class="thead pt" id="persist-head"></div>' in html and "'row pt'" in html
     persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]

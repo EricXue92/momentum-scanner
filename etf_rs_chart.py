@@ -481,7 +481,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     markSelected(true);
   }
 
-  // ---------- 持续走强 table: 排名 | ETF | 天数 | 今天 3M / 6M | 近 10 日 3M | 状态 ----------
+  // ---------- 持续走强 table: 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态 ----------
   function renderPersist() {
     const rowsEl = $('persist-rows');
     rowsEl.replaceChildren();
@@ -552,7 +552,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     + n + ' 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = 0.4·R21 + 0.3·R42 + 0.3·R63,'
     + '6 个月 RS = 0.4·R42 + 0.3·R84 + 0.3·R126(看中期趋势),'
     + '12 个月 RS = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252(看长期趋势)· 生成于 ' + D.generated;
-  header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天\n3M / 6M'], ['近 ' + TURN_DAYS + ' 日\n3M'], ['状态']]);
+  header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天名次\n3M / 6M'], ['近 ' + TURN_DAYS + ' 日\n3M'], ['状态']]);
   header($('rank-head'), [['排名'], ['较前日'], ['ETF', true], ['RS'], ['超额'], ['名次\n3M / 6M / 12M']]);
   WINS.forEach(([label, value]) => {
     const b = h('button', '', label, $('win'));

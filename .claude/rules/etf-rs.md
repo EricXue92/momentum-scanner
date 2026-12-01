@@ -166,7 +166,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   `PERSIST_DAYS` (126) on which the 3M **and** the 6M rank were both ≤
   `PERSIST_TOP` (10) — always these two windows, never the window control;
   ties by today's 3M + 6M rank. Six columns, one line per ETF: 排名 | ETF |
-  天数 | 今天 3M / 6M | 近 10 日 3M | 状态, **no holdings / `3M强:` lines**
+  天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态, **no holdings / `3M强:` lines**
   (user decision). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
   状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
   that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
