@@ -549,4 +549,7 @@ payload (full history per window — both tables are computed in the page
 from it), the scoring, the file name `etf_rs_trend.html`, the module name
 `etf_rs_chart` and the config key `chart_top_n` (now only the bold rows and
 the split after rank 20). The chart version is the page as of commit
-322d772. — ETF section.
+322d772. Follow-ups the same day (user): the two tables are 6:4 (persistence
+wider), and clicking a 持续走强 row highlights that ETF in both tables and
+jumps the 当日排名 table to it, whichever window that table shows — the
+selection is the ETF, so it follows a window switch. — ETF section.

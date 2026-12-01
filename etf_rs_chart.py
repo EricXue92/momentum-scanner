@@ -15,7 +15,8 @@ names are historical):
   an ETF ranked inside the top 10 on both the 3M and the 6M window, with
   today's two ranks, the 3M rank's 10-session change and a state — a name
   that led for months and dipped last week still leads this table, where
-  today's ranking has already dropped it.
+  today's ranking has already dropped it. Clicking a row highlights that
+  ETF in the other table and jumps to it, whatever window is shown there.
 * **当日排名**: today's ranking on the window picked on the page (3M / 6M /
   12M) — rank, day-over-day move, RS percentile, excess return, the rank on
   all three windows, each ETF's 前十大持仓 and its ``3M强:`` line.
@@ -273,7 +274,7 @@ _TEMPLATE = r"""<!doctype html>
   --page: #f9f9f7; --surface: #fcfcfb; --band: #f3f2ee;
   --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
   --grid: #e1e0d9; --border: rgba(11,11,11,0.10);
-  --up: #006300; --down: #c22f2f; --mend: #8fae7c;
+  --up: #006300; --down: #c22f2f; --mend: #8fae7c; --hl: #fdf1bf;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -281,7 +282,7 @@ _TEMPLATE = r"""<!doctype html>
     --page: #0d0d0d; --surface: #1a1a19; --band: #141413;
     --ink: #ffffff; --ink2: #c3c2b7; --muted: #898781;
     --grid: #2c2c2a; --border: rgba(255,255,255,0.10);
-    --up: #0ca30c; --down: #e66767; --mend: #5f7d52;
+    --up: #0ca30c; --down: #e66767; --mend: #5f7d52; --hl: #3d3610;
   }
 }
 * { box-sizing: border-box; }
@@ -323,6 +324,10 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
 .thead .l { text-align: left; }
 .row { display: grid; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid var(--grid); }
 .row:hover { background: var(--band); }
+/* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */
+button.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+  border: 0; border-bottom: 1px solid var(--grid); cursor: pointer; }
+.row.sel { background: var(--hl); box-shadow: inset 3px 0 0 var(--ink); }
 .row .rk { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .tk { font-weight: 650; }
@@ -394,9 +399,11 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
     },
     set(key, v) { try { localStorage.setItem('etfrs.' + key, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   };
-  // the only control left: which window the 当日排名 table ranks on
+  // the only control left: which window the 当日排名 table ranks on; sel = the
+  // series picked by clicking a 持续走强 row (index into S, null = none)
   const state = {
     win: Object.keys(WIN).includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m',
+    sel: null,
   };
 
   const $ = id => document.getElementById(id);
@@ -445,6 +452,35 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
   const rankSum = k => (ranks3[k][n - 1] == null ? 999 : ranks3[k][n - 1]) + (ranks6[k][n - 1] == null ? 999 : ranks6[k][n - 1]);
   const byPersist = (a, b) => (persist[b] - persist[a]) || (rankSum(a) - rankSum(b)) || (a - b);
 
+  // ---------- selection: a 持续走强 row picks its ETF in the 当日排名 table ----------
+  // Bring a row to the middle of its card's visible part (below the sticky
+  // header). The cards scroll on their own on a wide screen; stacked on a
+  // narrow one they do not, and the page scrolls instead.
+  function reveal(row) {
+    const card = row.closest('.card');
+    if (card.scrollHeight > card.clientHeight + 1) {
+      const head = card.querySelector('.chead').offsetHeight;
+      const top = row.offsetTop - head - (card.clientHeight - head - row.offsetHeight) / 2;
+      card.scrollTop = Math.max(0, top);   // a jump, not a glide: the far end of the table is ~4000px away
+    } else row.scrollIntoView({ block: 'center' });
+  }
+  // Mark the selected series in both tables; scroll = also bring its 当日排名
+  // row into view. The selection is a series, not a row: whatever window the
+  // rank table shows, the same ETF stays picked.
+  function markSelected(scroll) {
+    document.querySelectorAll('.row.sel').forEach(r => r.classList.remove('sel'));
+    $('persist-rows').querySelectorAll('.row').forEach(r => r.setAttribute('aria-pressed', String(Number(r.dataset.k) === state.sel)));
+    if (state.sel == null) return;
+    const pick = host => host.querySelector('.row[data-k="' + state.sel + '"]');
+    const left = pick($('persist-rows')), right = pick($('rank-rows'));
+    if (left) left.classList.add('sel');
+    if (right) { right.classList.add('sel'); if (scroll) reveal(right); }
+  }
+  function select(k) {
+    state.sel = k;
+    markSelected(true);
+  }
+
   // ---------- 持续走强 table: 排名 | ETF | 天数 | 今天 3M / 6M | 近 10 日 3M | 状态 ----------
   function renderPersist() {
     const rowsEl = $('persist-rows');
@@ -455,9 +491,11 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
     S.map((_, k) => k).sort(byPersist).forEach((k, pos) => {
       if (pos === TOP && N > TOP && persist[k]) h('div', 'split', '第 ' + (TOP + 1) + ' 名之后', rowsEl);
       if (!never && !persist[k]) { never = true; h('div', 'split', '近 ' + pSpan + ' 个交易日从未同时进入前 ' + PERSIST_TOP, rowsEl); }
-      const row = h('div', 'row pt' + (pos < TOP && persist[k] > 0 ? '' : ' rest'), null, rowsEl);
+      const row = h('button', 'row pt' + (pos < TOP && persist[k] > 0 ? '' : ' rest'), null, rowsEl);
+      row.type = 'button';
       row.dataset.k = k;
-      if (S[k].name) row.title = S[k].t + ' ' + S[k].name;
+      row.title = S[k].t + (S[k].name ? ' ' + S[k].name : '') + ' · 点击在右侧表格中定位';
+      row.addEventListener('click', () => select(k));
       h('span', 'rk', persist[k] ? pos + 1 : '–', row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
@@ -506,6 +544,7 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
       // per-ETF strongest US constituents on the 3M ladder (etf_holdings_rs), same text as the .txt
       if (S[k].strong) h('span', 'st', S[k].strong, row);
     });
+    markSelected(true);
   }
 
   // ---------- boot ----------

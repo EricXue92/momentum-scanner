@@ -481,6 +481,21 @@ def test_rank_table_shows_all_three_window_ranks_and_keeps_the_detail_lines():
     assert "S[k].holdings" in rank_fn and "S[k].strong" in rank_fn
 
 
+def test_clicking_a_persistence_row_selects_that_etf_in_the_rank_table():
+    html = etf_rs_chart._TEMPLATE
+    # left rows are buttons; a click stores the series and brings its row in the
+    # right table into view, highlighted
+    assert "const row = h('button', 'row pt'" in html
+    assert "row.addEventListener('click', () => select(k));" in html
+    select_fn = html[html.index("function select(k)"):html.index("// ---------- 持续走强 table")]
+    assert "state.sel = k;" in select_fn and "markSelected(true);" in select_fn
+    # the selection is by series, not by window: re-rendering the rank table on
+    # a window switch keeps the highlight and scrolls to the row's new place
+    rank_fn = html[html.index("function renderRank()"):html.index("// ---------- boot")]
+    assert rank_fn.rstrip().endswith("markSelected(true);\n  }")
+    assert ".row.sel {" in html
+
+
 def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     klines = _klines()
     klines["NEW"] = _walk(4, n=40)   # below the 3M ladder's 64 bars: no line on either window

@@ -177,7 +177,11 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   ETF's holdings and its `3M强:` line (embedded verbatim as `strong`,
   `extras=`), with splits at RS 90 and after `chart_top_n` (20; the key name
   is historical — it only sets that split and the bold rows now). The
-  constants above live in the template, not in config. Soft inside
+  constants above live in the template, not in config. **Clicking a
+  持续走强 row** (`select` → `markSelected`) highlights that ETF in both
+  tables and jumps the 当日排名 card to its row; the selection is the series
+  (`state.sel`), so it survives a window switch — `renderRank` ends with
+  `markSelected(true)`. Not saved across reloads. Soft inside
   `run_etf_rs`: a render failure never costs the `.txt`.
 - **GitHub Pages** (https://ericxue92.github.io/momentum-scanner/):
   `.github/workflows/etf_rs_page.yml` rebuilds the page in the cloud
