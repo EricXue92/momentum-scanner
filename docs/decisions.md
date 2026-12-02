@@ -553,3 +553,17 @@ the split after rank 20). The chart version is the page as of commit
 wider), and clicking a 持续走强 row highlights that ETF in both tables and
 jumps the 当日排名 table to it, whichever window that table shows — the
 selection is the ETF, so it follows a window switch. — ETF section.
+
+### 2026-12-02 — ETF list: CIBR → BUG
+User decision: the cybersecurity row is BUG (Global X Cybersecurity), not
+CIBR (First Trust Nasdaq Cybersecurity) — one cybersecurity ETF, not both,
+so the list stays at 55. Same 中文名 "网络安全", same slot in
+`[etf_rs.tickers]`; `[etf_rs.holdings]` carries BUG's top 10 (yfinance
+`top_holdings`, 2026-12-02). BUG is the pure-play basket (OKTA, CRWD, PANW,
+QLYS, NTSK, TENB …) — CIBR's CSCO / AVGO weight is gone, so its ranks will
+not match the CIBR figures quoted under 2026-12-01. The page's history is
+recomputed from klines, so BUG has a full 3M / 6M / 12M history from the
+first build; only the `.txt` shows `新` once (no BUG row in the previous
+snapshot). The leaders master is not touched: names that came in through
+CIBR stay until the floors or the first-break prune remove them. — ETF
+section.
