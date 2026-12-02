@@ -35,25 +35,13 @@ PROJECT=/Users/xue/momentum-scanner
 
 # Hard wall-clock cap — HK pulls ~2,400 tickers from yfinance + Futu snapshots,
 # any of which can hang on a half-closed socket (see run_eod.sh comment). HK
-# legitimately takes longer than US so the default ceiling is higher. macOS
-# has no `timeout`; `set -m` puts the job in its own pgrp so the watchdog can
-# kill uv's python grandchild along with the parent.
+# legitimately takes longer than US so the default ceiling is higher. The
+# process-group kill, the `[ERROR] [watchdog]` log line and the ntfy push on
+# a kill live in scripts/lib/eod_watchdog.sh (sets EOD_STATUS).
 EOD_TIMEOUT=${EOD_TIMEOUT:-2700}
-set +e
-set -m
-"$UV" run --directory "$PROJECT" main.py --mode hk-eod &
-EOD_PID=$!
-set +m
-( sleep "$EOD_TIMEOUT" \
-    && echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] [watchdog] hk-eod exceeded EOD_TIMEOUT=${EOD_TIMEOUT}s — sending SIGTERM to process group $EOD_PID" \
-    && kill -TERM "-$EOD_PID" 2>/dev/null \
-    && sleep 15 && kill -KILL "-$EOD_PID" 2>/dev/null ) &
-WATCHDOG_PID=$!
-wait "$EOD_PID"
-EOD_STATUS=$?
-kill "$WATCHDOG_PID" 2>/dev/null
-wait "$WATCHDOG_PID" 2>/dev/null
-set -e
+# shellcheck source=lib/eod_watchdog.sh
+source /Users/xue/momentum-scanner/scripts/lib/eod_watchdog.sh
+run_with_watchdog hk-eod "$EOD_TIMEOUT" "$UV" run --directory "$PROJECT" main.py --mode hk-eod
 
 # No CANSLIM report for HK (US-only since 2026-09-09; run
 # `main.py --mode report --market hk` by hand if one is ever needed).

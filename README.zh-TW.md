@@ -420,7 +420,7 @@ macOS launchd + pmset;時間均為 HKT。plist 放在 `~/Library/LaunchAgents/`(
 | ntfy 訂閱器      | 常駐(KeepAlive)                       | ntfy → 通知中心                 | `ntfy-subscriber.plist`         |
 | 喚醒重排         | 週日 18:00(root LaunchDaemon)         | `schedule_morning_gap_wakes.py` | `schedule-wakes.plist`          |
 
-- 每個 EOD wrapper 先跑 EOD 掃描(watchdog:美股 150 分鐘——要覆蓋 12M 表最長 120 分鐘的新鮮度等待加一次完整運行——/ 港股 45 分鐘;watchdog 殺進程時會寫一行 `[ERROR] [watchdog]` 日誌),再以 soft 步驟跑 `--dry-run` rs-line 審計;退出碼只反映 EOD 掃描。
+- 每個 EOD wrapper 先跑 EOD 掃描(watchdog:美股 150 分鐘——要覆蓋 12M 表最長 120 分鐘的新鮮度等待加一次完整運行——/ 港股 45 分鐘;watchdog 殺進程時會寫一行 `[ERROR] [watchdog]` 日誌,並推一條高優先級 ntfy),再以 soft 步驟跑 `--dry-run` rs-line 審計;退出碼只反映 EOD 掃描。
 - Morning Gap **每次觸發都自檢時間窗口,窗口外乾淨退出**,所以多觸發或漏喚醒都無害。
 - 運行開始前有一道網絡閘,等待(最多 300 秒)該模式實際要用的主機:morning-gap 只探測 Yahoo,`hk-eod` 探測 GitHub raw + Yahoo,`us-eod` 再加 finviz.com——Finviz 抖一下不會再連累港股運行或缺口掃描窗口。
 - RS 觸發器在每次 EOD 之前(美股 08:45、港股 18:45)主動觸發雲端 workflow,因為 GitHub 的定時 cron 可能晚幾小時甚至直接不跑;workflow 的 commit 步驟冪等,重複觸發無害。運行失敗會推 ntfy 告警,EOD 回退到前一天的表。

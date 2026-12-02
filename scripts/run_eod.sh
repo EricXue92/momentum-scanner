@@ -56,26 +56,13 @@ PROJECT=/Users/xue/momentum-scanner
 # (2026-05-12: 50+ min; 2026-06-16: 12 min, pushed Leaders past the watchdog
 # with no .txt written) is bounded in-process by `finviz_timeout.py` (socket
 # timeout + capped retries) — this wrapper timer remains as defense-in-depth
-# for anything else that might hang. macOS ships no `timeout`, so `set -m`
-# puts the backgrounded job in its own process group, then a watchdog logs
-# one line and sends SIGTERM (escalates to SIGKILL) to the whole group so
-# uv's python grandchild dies with its parent instead of leaking.
+# for anything else that might hang. The process-group kill (SIGTERM, then
+# SIGKILL), the `[ERROR] [watchdog]` log line and the ntfy push on a kill
+# live in scripts/lib/eod_watchdog.sh (sets EOD_STATUS).
 EOD_TIMEOUT=${EOD_TIMEOUT:-9000}
-set +e
-set -m
-"$UV" run --directory "$PROJECT" main.py --mode us-eod &
-EOD_PID=$!
-set +m
-( sleep "$EOD_TIMEOUT" \
-    && echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] [watchdog] us-eod exceeded EOD_TIMEOUT=${EOD_TIMEOUT}s — sending SIGTERM to process group $EOD_PID" \
-    && kill -TERM "-$EOD_PID" 2>/dev/null \
-    && sleep 15 && kill -KILL "-$EOD_PID" 2>/dev/null ) &
-WATCHDOG_PID=$!
-wait "$EOD_PID"
-EOD_STATUS=$?
-kill "$WATCHDOG_PID" 2>/dev/null
-wait "$WATCHDOG_PID" 2>/dev/null
-set -e
+# shellcheck source=lib/eod_watchdog.sh
+source /Users/xue/momentum-scanner/scripts/lib/eod_watchdog.sh
+run_with_watchdog us-eod "$EOD_TIMEOUT" "$UV" run --directory "$PROJECT" main.py --mode us-eod
 
 # CANSLIM report step DISABLED 2026-09-17 (operator request: stop the daily
 # LLM report). Run `main.py --mode report --market us` by hand if one is

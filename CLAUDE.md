@@ -198,7 +198,11 @@ k-line fetch.
   above this 120-min wait plus a full run** (a test enforces wait + 30 min)
   and logs an `[ERROR] [watchdog]` line when it fires; change
   `_STALE_MAX_WAIT_SEC`, `EOD_TIMEOUT` and the trigger's US re-run budget
-  together (→ decisions 2026-10-27, 2026-11-17).
+  together (→ decisions 2026-10-27, 2026-11-17). Both EOD wrappers run the
+  scan through `scripts/lib/eod_watchdog.sh` (`run_with_watchdog`), and a
+  kill also pushes a high-priority ntfy — the launchd log is truncated by
+  the next day's run, so the log line alone is not a record
+  (→ decisions 2026-11-28).
 - **RS-line trend + `rs-line-audit` + daily strongest-RS snapshot:**
   details in `.claude/rules/rs-line.md` (path-scoped to `rs_line.py` /
   `rs_line_audit.py`). The parts that must hold everywhere: EOD only
@@ -238,7 +242,8 @@ keeps a broken single-ticker path green.
 - Every scheduled job holds a `caffeinate -i -s` assertion. Do not remove it.
 - Keep every Finviz Screener call inside `run_screener`.
 - **The ntfy topic is not in git** (public repo): `NTFY_TOPIC` in `.env`,
-  resolved by `notify._topic` and read by the two ntfy shell scripts;
+  resolved by `notify._topic` and read by the ntfy shell scripts (the
+  subscriber, the RS trigger, and the EOD watchdog via the wrappers' `.env`);
   `config.toml` keeps `ntfy_topic = ""`. Never commit a real topic
   (→ decisions 2026-11-12).
 

@@ -487,6 +487,24 @@ locally computed score (new weights) is ranked against an old-weight
 `.txt` after the change shows rank-change markers that mix the formula
 change with real movement. — RS gating, ETF section.
 
+### 2026-11-28 — hk-eod killed by the watchdog, nobody told
+2026-11-26 20:00 hk-eod never finished: OpenD had crashed that afternoon
+and was left half-dead (port open, so `_opend_reachable` and the OpenD-down
+alert both passed; the Futu SDK logged 47 `init connect fail: Abnormal event
+timeout` from 20:01 to 20:22). The wrapper's watchdog killed the run at
+2700s. No HK file for the day, no push, and the only trace — the
+`[ERROR] [watchdog]` line — was truncated by the next day's run; the cause
+was pieced together two days later from `pmset -g log` and the SDK's own
+log (`~/.com.futunn.FutuOpenD/Log/py_<date>.log`). Where the run sat between
+20:22 and the kill is unknown. → A watchdog kill pushes a high-priority
+ntfy. The kill logic moved out of the two wrappers into
+`scripts/lib/eod_watchdog.sh` (`run_with_watchdog`, behaviour unchanged);
+the push is sent by the wrapper after the job is reaped and is soft (no
+topic / failed POST only logs). **Not fixed:** the hang itself —
+`OpenQuoteContext` has no handshake timeout, so a half-dead OpenD still
+costs the whole run; only the silence is gone. — RS gating (watchdog),
+Scheduling.
+
 ### 2026-12-01 — ETF trend page: 6M RS window
 User decision: a 6-month window on the trend page, between 3M and 12M —
 `RS_6M = 0.4·R42 + 0.3·R84 + 0.3·R126` (the 3M weights 0.4 / 0.3 / 0.3 on
