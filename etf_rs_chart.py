@@ -548,7 +548,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   }
 
   // ---------- boot ----------
-  $('sub').textContent = '数据截至 ' + dates[last] + ' · 相对 ' + D.benchmark + ' · ' + N + ' 只 ETF · '
+  $('sub').textContent = '数据截至 ' + dates[last] + ' 美股收盘 · 相对 ' + D.benchmark + ' · ' + N + ' 只 ETF · '
     + n + ' 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = 0.4·R21 + 0.3·R42 + 0.3·R63,'
     + '6 个月 RS = 0.4·R42 + 0.3·R84 + 0.3·R126(看中期趋势),'
     + '12 个月 RS = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252(看长期趋势)· 生成于 ' + D.generated;
