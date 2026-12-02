@@ -170,7 +170,10 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   (user decision). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
   状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
   that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
-  under their own split with no state.
+  under their own split with no state. **领先中 rows stand out** (class
+  `lead`: a light green wash on the row, the state as a pill; user,
+  2026-12-02) — the CSS rule sits before `.row.sel`, so a selected row
+  keeps the selection colour.
   **当日排名 table** (right; `renderRank`): today's ranking on the window
   picked by the page's one control (`WIN`, saved, validated against its
   keys) — 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M, then each
@@ -183,6 +186,28 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   (`state.sel`), so it survives a window switch — `renderRank` ends with
   `markSelected(true)`. Not saved across reloads. Soft inside
   `run_etf_rs`: a render failure never costs the `.txt`.
+- **Page language: EN (default) / 简体 / 繁體** (switch at the top right,
+  `#lang`, saved as `etfrs.lang`; → decisions 2026-12-02). The script is
+  written in Simplified Chinese and **every UI string is its own message
+  key**: display text goes through `t('…', {vars})`, and `MSG` holds the
+  English and Traditional forms (a key or form missing there shows as
+  written; a test checks every `t()` key has an `en`). Do not name a local
+  `t` in a function that calls it (that broke `renderPersist` once — the
+  string tests cannot see it; check the page in a browser after touching
+  the script). Data text travels in the payload's `tr` block
+  (`translations`): `{"en" | "hant": {ticker: {name, holdings}}}`, only
+  the fields that differ from the Simplified text in `series` — the page
+  reads them through `loc(k, field)` and falls back to Simplified. English
+  = `[etf_rs.names_en]` (ticker → name) plus the `[etf_rs.terms_en]`
+  glossary applied to the **one** `[etf_rs.holdings]` table (`to_english`:
+  longest fragment first, `、` → `, `, a space before a glued `(`) — there
+  is deliberately no second holdings table to go stale. Traditional =
+  OpenCC `s2hk` (`to_hant`, dependency `opencc-python-reimplemented`;
+  soft: no library → Simplified). **A new ETF needs a `names_en` line, a
+  new Chinese fragment in a holdings line a `terms_en` line** — a test
+  reads the live `config.toml` and fails otherwise, and the run logs
+  `English view shows Chinese for: […]`. The `3M强:` line is translated in
+  the page (`strongLine`). Page only: the `.txt` files stay Chinese.
 - **GitHub Pages** (https://ericxue92.github.io/momentum-scanner/):
   `.github/workflows/etf_rs_page.yml` rebuilds the page in the cloud
   (`scripts/build_etf_rs_page.py` → `_site/index.html`, deployed as a Pages

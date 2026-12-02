@@ -40,6 +40,16 @@ page-only, added 2026-12-01 → decisions) and a **12M** ladder
 (``WEIGHTS_12M_BARS`` — the IBD quarters of ``us_rs_12m``, 253 bars minimum).
 The 12M window replaced the 1M weekly ladder on 2026-11-24 (→ decisions).
 
+**Three languages** (2026-12-02, user decision → decisions): a switch at the
+top right, English by default, 简体 / 繁體 one click away, remembered in
+``localStorage``. The page is written in Simplified Chinese — every UI string
+in the script is its own message key, with the English and Traditional forms
+in ``MSG``. Data text (ETF names, holdings) travels in the payload's ``tr``
+block: English from ``[etf_rs.names_en]`` and the ``[etf_rs.terms_en]``
+glossary applied to the one Chinese holdings table (so a holdings refresh
+never leaves a stale English copy), Traditional from OpenCC ``s2hk``. Anything
+without a translation shows in Simplified.
+
 Soft-fail by design: ``run_etf_rs`` wraps the call, a failure only warns.
 """
 
@@ -47,6 +57,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import date
 from pathlib import Path
 
@@ -168,6 +179,77 @@ def _aligned_window(hist: pd.DataFrame | None,
             percentile_history(hist).reindex(index=like.index, columns=like.columns))
 
 
+_CJK_RE = re.compile(r"[\u3400-\u9fff]")
+_hant = None   # OpenCC("s2hk") once loaded; False once loading failed
+
+
+def to_hant(text: str) -> str:
+    """Simplified → Traditional Chinese (OpenCC ``s2hk``: phrase-aware, Hong
+    Kong forms — 斗山 stays 斗山, 台湾 → 台灣). Soft: without the library, or
+    on a conversion error, the text comes back unchanged."""
+    global _hant
+    if not text or not _CJK_RE.search(text):
+        return text
+    if _hant is None:
+        try:
+            from opencc import OpenCC
+            _hant = OpenCC("s2hk")
+        except Exception as e:
+            logger.warning(f"[{_LABEL}] OpenCC unavailable, 繁體 view stays Simplified: {e}")
+            _hant = False
+    if _hant is False:
+        return text
+    try:
+        return _hant.convert(text)
+    except Exception as e:
+        logger.warning(f"[{_LABEL}] Traditional conversion failed for {text!r}: {e}")
+        return text
+
+
+def to_english(text: str, terms: dict[str, str]) -> str:
+    """A holdings string in English: every ``terms`` key (the
+    ``[etf_rs.terms_en]`` glossary, longest first, so 三星SDI wins over a
+    shorter key) replaced by its value, ``、`` → ``, `` and a space before a
+    ``(`` glued to a code — ``005930(三星电子)`` → ``005930 (Samsung
+    Electronics)``. Text the glossary does not cover stays as written."""
+    for zh in sorted(terms, key=len, reverse=True):
+        text = text.replace(zh, terms[zh])
+    text = text.replace("、", ", ")
+    return re.sub(r"(?<=[^\s(])\(", " (", text)
+
+
+def translations(
+    tickers: list[str],
+    names: dict[str, str],
+    holdings: dict[str, str],
+    names_en: dict[str, str] | None = None,
+    terms_en: dict[str, str] | None = None,
+) -> dict[str, dict[str, dict[str, str]]]:
+    """The payload's ``tr`` block: ``{"en" | "hant": {ticker: {"name": …,
+    "holdings": …}}}`` — only the fields that differ from the Simplified
+    text, so the page falls back to that for whatever is absent. Logs the
+    ETFs whose English view still shows Chinese (no ``names_en`` entry, or a
+    holdings fragment the glossary lacks)."""
+    names_en, terms_en = names_en or {}, terms_en or {}
+    en: dict[str, dict[str, str]] = {}
+    hant: dict[str, dict[str, str]] = {}
+    untranslated: list[str] = []
+    for t in tickers:
+        zh = {"name": names.get(t, ""), "holdings": holdings.get(t, "")}
+        e = {"name": names_en.get(t, ""), "holdings": to_english(zh["holdings"], terms_en)}
+        h = {f: to_hant(v) for f, v in zh.items()}
+        if (_CJK_RE.search(zh["name"]) and not e["name"]) or _CJK_RE.search(e["holdings"]):
+            untranslated.append(t)
+        for out, tr in ((en, e), (hant, h)):
+            diff = {f: v for f, v in tr.items() if v and v != zh[f]}
+            if diff:
+                out[t] = diff
+    if untranslated:
+        logger.info(f"[{_LABEL}] English view shows Chinese for (add to [etf_rs.names_en] / "
+                    f"[etf_rs.terms_en]): {untranslated}")
+    return {"en": en, "hant": hant}
+
+
 def render_html(
     history: pd.DataFrame,
     names: dict[str, str],
@@ -178,6 +260,8 @@ def render_html(
     history_12m: pd.DataFrame | None = None,
     extras: dict[str, str] | None = None,
     history_6m: pd.DataFrame | None = None,
+    names_en: dict[str, str] | None = None,
+    terms_en: dict[str, str] | None = None,
 ) -> str:
     """The self-contained page. Series keep ``history``'s column order (the
     caller passes today's ranking order, strongest first); per day it embeds
@@ -188,7 +272,9 @@ def render_html(
     unscored days as null. ``extras`` is the per-ETF
     ``3M强: A > B …`` line of the ``.txt`` (``etf_holdings_rs``), embedded
     verbatim as ``strong`` ("" when absent) and shown under the holdings
-    in the 当日排名 table."""
+    in the 当日排名 table. ``names_en`` / ``terms_en`` feed the English side
+    of the ``tr`` block (``translations``); the series themselves stay in
+    Simplified Chinese."""
     pct = percentile_history(history)
     h6, p6 = _aligned_window(history_6m, history)
     h12, p12 = _aligned_window(history_12m, history)
@@ -197,6 +283,7 @@ def render_html(
         "benchmark": benchmark,
         "top_n": top_n,
         "dates": [d.strftime("%Y-%m-%d") for d in history.index],
+        "tr": translations(list(history.columns), names, holdings, names_en, terms_en),
         "series": [
             {
                 "t": t,
@@ -228,6 +315,8 @@ def write_trend_chart(
     today: date,
     top_n: int = 20,
     extras: dict[str, str] | None = None,
+    names_en: dict[str, str] | None = None,
+    terms_en: dict[str, str] | None = None,
 ) -> Path | None:
     """Write ``Reports/ETF/etf_rs_trend.html`` (overwritten every run) for
     ``tickers`` in the given order — 3M history plus the 6M and 12M ladders'
@@ -253,7 +342,8 @@ def write_trend_chart(
     target.mkdir(parents=True, exist_ok=True)
     out = target / _FILENAME
     out.write_text(render_html(history, names, holdings, benchmark, today, top_n, history_12m,
-                               extras=extras, history_6m=history_6m),
+                               extras=extras, history_6m=history_6m,
+                               names_en=names_en, terms_en=terms_en),
                    encoding="utf-8")
     logger.info(
         f"[{_LABEL}] trend chart: {len(history.columns)} ETFs x {len(history)} days "
@@ -263,11 +353,11 @@ def write_trend_chart(
 
 
 _TEMPLATE = r"""<!doctype html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ETF 相对强度:持续走强 / 当日排名</title>
+<title>ETF Relative Strength: Persistent Leaders / Daily Ranking</title>
 <style>
 :root {
   color-scheme: light;
@@ -275,6 +365,7 @@ _TEMPLATE = r"""<!doctype html>
   --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
   --grid: #e1e0d9; --border: rgba(11,11,11,0.10);
   --up: #006300; --down: #c22f2f; --mend: #8fae7c; --hl: #fdf1bf;
+  --lead: rgba(0,99,0,0.055); --lead-on: rgba(0,99,0,0.13);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -283,6 +374,7 @@ _TEMPLATE = r"""<!doctype html>
     --ink: #ffffff; --ink2: #c3c2b7; --muted: #898781;
     --grid: #2c2c2a; --border: rgba(255,255,255,0.10);
     --up: #0ca30c; --down: #e66767; --mend: #5f7d52; --hl: #3d3610;
+    --lead: rgba(12,163,12,0.09); --lead-on: rgba(12,163,12,0.22);
   }
 }
 * { box-sizing: border-box; }
@@ -291,6 +383,8 @@ body {
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif;
 }
 .wrap { max-width: 1560px; margin: 0 auto; padding: 20px 16px 32px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.top .seg { flex: none; }
 h1 { font-size: 20px; font-weight: 650; margin: 0; }
 .sub { color: var(--ink2); margin: 2px 0 14px; font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
@@ -317,13 +411,18 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); } .mend { color: var(--mend); }
 
 /* table rows; header cells sit on the same grid as the rows of their table */
-.pt { grid-template-columns: 30px minmax(0, 1fr) 40px 70px 60px 52px; column-gap: 10px; }
+.pt { grid-template-columns: 30px minmax(0, 1fr) 40px 70px 60px 64px; column-gap: 10px; }
 .rt { grid-template-columns: 30px 40px minmax(0, 1fr) 34px 60px 96px; column-gap: 10px; }
 .thead { display: grid; align-items: end; padding: 0 14px 6px; font-size: 11px; line-height: 1.25; color: var(--muted);
   white-space: pre-line; text-align: right; }
 .thead .l { text-align: left; }
 .row { display: grid; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid var(--grid); }
 .row:hover { background: var(--band); }
+/* 领先中 (inside the top band on both windows today): a light green wash on the
+   row and the state as a pill — before .row.sel, so a selected row keeps its own colour */
+.row.lead { background: var(--lead); }
+.row.lead:hover { background: var(--lead-on); }
+.row.lead .state { justify-self: end; padding: 0 7px; border-radius: 999px; background: var(--lead-on); }
 /* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */
 button.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none;
   border: 0; border-bottom: 1px solid var(--grid); cursor: pointer; }
@@ -343,7 +442,10 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
 </head>
 <body>
 <div class="wrap">
-  <h1>ETF 相对强度:持续走强与当日排名</h1>
+  <div class="top">
+    <h1 id="title">ETF Relative Strength: Persistent Leaders &amp; Daily Ranking</h1>
+    <span class="seg" id="lang"></span>
+  </div>
   <p class="sub" id="sub"></p>
   <div class="grid">
     <section class="card">
@@ -399,12 +501,73 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     },
     set(key, v) { try { localStorage.setItem('etfrs.' + key, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   };
-  // the only control left: which window the 当日排名 table ranks on; sel = the
-  // series picked by clicking a 持续走强 row (index into S, null = none)
+  // which window the 当日排名 table ranks on; sel = the series picked by
+  // clicking a 持续走强 row (index into S, null = none)
+  // ---------- language: English (default) / 简体 / 繁體 ----------
+  // The page is written in Simplified Chinese: every UI string below is its
+  // own message key, and MSG holds its English and Traditional forms ({x} =
+  // a value t() fills in). A key or form missing from MSG shows as written.
+  const LANGS = [['EN', 'en'], ['简体', 'zh'], ['繁體', 'hant']];
+  const HTML_LANG = { en: 'en', zh: 'zh-Hans', hant: 'zh-Hant' };
+  const MSG = {
+    'ETF 相对强度:持续走强与当日排名': { en: 'ETF Relative Strength: Persistent Leaders & Daily Ranking', hant: 'ETF 相對強度:持續走強與當日排名' },
+    'ETF 相对强度:持续走强 / 当日排名': { en: 'ETF Relative Strength: Persistent Leaders / Daily Ranking', hant: 'ETF 相對強度:持續走強 / 當日排名' },
+    '数据截至 {date} 美股收盘 · 相对 {bench} · {N} 只 ETF · {n} 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = {f3},6 个月 RS = {f6}(看中期趋势),12 个月 RS = {f12}(看长期趋势)· 生成于 {gen}': {
+      en: 'Data as of the {date} US close · vs {bench} · {N} ETFs · {n} trading days · RS score = percentile within this list (not the whole market) · 3-month RS = {f3}, 6-month RS = {f6} (medium-term trend), 12-month RS = {f12} (long-term trend) · generated {gen}',
+      hant: '數據截至 {date} 美股收市 · 相對 {bench} · {N} 隻 ETF · {n} 個交易日 · RS 評分為名單內百分位(非全市場)· 3 個月 RS = {f3},6 個月 RS = {f6}(看中期趨勢),12 個月 RS = {f12}(看長期趨勢)· 生成於 {gen}',
+    },
+    '持续走强 · {date}(近 {span} 个交易日里,3 个月和 6 个月 RS 名次同时在前 {top} 的天数;{turn} 日 ▲▼ = 3 个月名次近 {turn} 日变化)': {
+      en: 'Persistent leaders · {date} (days out of the last {span} sessions with both the 3-month and the 6-month RS rank in the top {top}; {turn}d ▲▼ = change in the 3-month rank over the last {turn} sessions)',
+      hant: '持續走強 · {date}(近 {span} 個交易日內,3 個月和 6 個月 RS 名次同時在前 {top} 的天數;{turn} 日 ▲▼ = 3 個月名次近 {turn} 日變化)',
+    },
+    '{win} RS 当日排名 · {date}(RS = 名单内 0–99 百分位;超额 = 相对 {bench})': {
+      en: '{win} RS ranking · {date} (RS = 0–99 percentile within the list; excess = return vs {bench})',
+      hant: '{win} RS 當日排名 · {date}(RS = 名單內 0–99 百分位;超額 = 相對 {bench})',
+    },
+    '第 {n} 名之后': { en: 'Rank {n} and below', hant: '第 {n} 名之後' },
+    '近 {span} 个交易日从未同时进入前 {top}': { en: 'Never in the top {top} on both windows in the last {span} sessions', hant: '近 {span} 個交易日從未同時進入前 {top}' },
+    'RS {n} 以下': { en: 'RS below {n}' },
+    '{etf} · 点击在右侧表格中定位': { en: '{etf} · click to find it in the ranking table', hant: '{etf} · 點擊在右側表格中定位' },
+    '3 个月 RS': { en: '3M RS', hant: '3 個月 RS' },
+    '6 个月 RS': { en: '6M RS', hant: '6 個月 RS' },
+    '12 个月 RS': { en: '12M RS', hant: '12 個月 RS' },
+    '3 个月': { en: '3-month', hant: '3 個月' },
+    '6 个月': { en: '6-month', hant: '6 個月' },
+    '12 个月': { en: '12-month', hant: '12 個月' },
+    '排名': { en: '#' },
+    '天数': { en: 'Days', hant: '天數' },
+    '今天名次\n3M / 6M': { en: 'Rank today\n3M / 6M' },
+    '近 {n} 日\n3M': { en: '{n}d chg\n3M' },
+    '状态': { en: 'Status', hant: '狀態' },
+    '较前日': { en: 'Chg', hant: '較前日' },
+    '超额': { en: 'Excess', hant: '超額' },
+    '名次\n3M / 6M / 12M': { en: 'Rank\n3M / 6M / 12M' },
+    '领先中': { en: 'Leading', hant: '領先中' },
+    '回升中': { en: 'Rising' },
+    '回落中': { en: 'Fading' },
+    '走平': { en: 'Flat' },
+    '新': { en: 'new' },
+  };
   const state = {
     win: Object.keys(WIN).includes(store.get('win', '3m')) ? store.get('win', '3m') : '3m',
+    lang: LANGS.some(([, value]) => value === store.get('lang', 'en')) ? store.get('lang', 'en') : 'en',
     sel: null,
   };
+  function t(key, vars) {
+    const m = MSG[key];
+    const s = state.lang === 'zh' ? key : (m && m[state.lang]) || key;
+    return vars ? s.replace(/\{(\w+)\}/g, (all, name) => name in vars ? vars[name] : all) : s;
+  }
+  // an ETF's name / holdings in the page language (payload tr block: English
+  // from config, Traditional from OpenCC); Simplified when it carries none
+  const TR = D.tr || {};
+  const loc = (k, field) => {
+    const o = (TR[state.lang] || {})[S[k].t];
+    return (o && o[field]) || S[k][field];
+  };
+  // the "3M强: A > B > C" line is tickers plus two fixed bits of Chinese
+  const strongLine = s => state.lang === 'en' ? s.replace('3M强', '3M strongest').replace('(前十大)', '(top 10 holdings only)')
+    : state.lang === 'hant' ? s.replace('3M强', '3M強') : s;
 
   const $ = id => document.getElementById(id);
   function h(tag, cls, text, parent) {
@@ -420,6 +583,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   const signCls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
   // column headers: [label, left-aligned?]
   function header(host, cols) {
+    host.replaceChildren();
     cols.forEach(([label, left]) => h('span', left ? 'l' : '', label, host));
   }
 
@@ -485,27 +649,28 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   function renderPersist() {
     const rowsEl = $('persist-rows');
     rowsEl.replaceChildren();
-    $('persist-title').textContent = '持续走强 · ' + dates[last] + '(近 ' + pSpan + ' 个交易日里,3 个月和 6 个月 RS 名次同时在前 '
-      + PERSIST_TOP + ' 的天数;' + TURN_DAYS + ' 日 ▲▼ = 3 个月名次近 ' + TURN_DAYS + ' 日变化)';
+    $('persist-title').textContent = t('持续走强 · {date}(近 {span} 个交易日里,3 个月和 6 个月 RS 名次同时在前 {top} 的天数;{turn} 日 ▲▼ = 3 个月名次近 {turn} 日变化)',
+      { date: dates[last], span: pSpan, top: PERSIST_TOP, turn: TURN_DAYS });
     let never = false;
     S.map((_, k) => k).sort(byPersist).forEach((k, pos) => {
-      if (pos === TOP && N > TOP && persist[k]) h('div', 'split', '第 ' + (TOP + 1) + ' 名之后', rowsEl);
-      if (!never && !persist[k]) { never = true; h('div', 'split', '近 ' + pSpan + ' 个交易日从未同时进入前 ' + PERSIST_TOP, rowsEl); }
+      if (pos === TOP && N > TOP && persist[k]) h('div', 'split', t('第 {n} 名之后', { n: TOP + 1 }), rowsEl);
+      if (!never && !persist[k]) { never = true; h('div', 'split', t('近 {span} 个交易日从未同时进入前 {top}', { span: pSpan, top: PERSIST_TOP }), rowsEl); }
       const row = h('button', 'row pt' + (pos < TOP && persist[k] > 0 ? '' : ' rest'), null, rowsEl);
       row.type = 'button';
       row.dataset.k = k;
-      row.title = S[k].t + (S[k].name ? ' ' + S[k].name : '') + ' · 点击在右侧表格中定位';
+      row.title = t('{etf} · 点击在右侧表格中定位', { etf: S[k].t + (S[k].name ? ' ' + loc(k, 'name') : '') });
       row.addEventListener('click', () => select(k));
       h('span', 'rk', persist[k] ? pos + 1 : '–', row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
-      if (S[k].name) h('span', 'nm', S[k].name, who);
+      if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
       h('span', 'num big', persist[k], row);
       h('span', 'num', show(ranks3[k][last]) + ' / ' + show(ranks6[k][last]), row);
-      const t = turnOf(k);
-      h('span', 'num ' + signCls(t), fmtDiff(t), row);
+      const turn = turnOf(k);   // not "t": that is the translate function here
+      h('span', 'num ' + signCls(turn), fmtDiff(turn), row);
       const [word, wcls] = persistState(k);
-      h('span', 'state ' + wcls, word, row);
+      if (word === '领先中') row.classList.add('lead');
+      h('span', 'state ' + wcls, t(word), row);
     });
   }
 
@@ -514,7 +679,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   function delta(k, RR) {
     const cur = RR[k][last], prev = last > 0 ? RR[k][last - 1] : null;
     if (cur == null || last === 0) return ['', 'flat'];
-    if (prev == null) return ['新', 'flat'];
+    if (prev == null) return [t('新'), 'flat'];
     if (prev === cur) return ['–', 'flat'];
     return prev > cur ? ['▲' + (prev - cur), 'up'] : ['▼' + (cur - prev), 'down'];
   }
@@ -523,12 +688,13 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     rowsEl.replaceChildren();
     const W = WIN[state.win], RR = W.ranks;
     $('win').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === state.win)));
-    $('rank-title').textContent = W.label + ' RS 当日排名 · ' + dates[last] + '(RS = 名单内 0–99 百分位;超额 = 相对 ' + D.benchmark + ')';
+    $('rank-title').textContent = t('{win} RS 当日排名 · {date}(RS = 名单内 0–99 百分位;超额 = 相对 {bench})',
+      { win: t(W.label), date: dates[last], bench: D.benchmark });
     const byRank = (a, b) => (RR[a][last] == null) - (RR[b][last] == null) || (RR[a][last] - RR[b][last]) || (a - b);
     let below = false;
     S.map((_, k) => k).sort(byRank).forEach((k, pos) => {
-      if (!below && pos > 0 && !(S[k][W.pk][last] >= RS_LINE)) { below = true; h('div', 'split', 'RS ' + RS_LINE + ' 以下', rowsEl); }
-      if (pos === TOP && N > TOP) h('div', 'split', '第 ' + (TOP + 1) + ' 名之后', rowsEl);
+      if (!below && pos > 0 && !(S[k][W.pk][last] >= RS_LINE)) { below = true; h('div', 'split', t('RS {n} 以下', { n: RS_LINE }), rowsEl); }
+      if (pos === TOP && N > TOP) h('div', 'split', t('第 {n} 名之后', { n: TOP + 1 }), rowsEl);
       const row = h('div', 'row rt' + (RR[k][last] != null && RR[k][last] <= TOP ? '' : ' rest'), null, rowsEl);
       row.dataset.k = k;
       h('span', 'rk', show(RR[k][last]), row);
@@ -536,32 +702,49 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       h('span', 'num ' + cls, txt, row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
-      if (S[k].name) h('span', 'nm', S[k].name, who);
+      if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
       h('span', 'num big', show(S[k][W.pk][last]), row);
       h('span', 'num', fmtScore(S[k][W.sk][last]), row);
       h('span', 'num', Object.values(WIN).map(w => show(w.ranks[k][last])).join(' / '), row);
-      if (S[k].holdings) h('span', 'hd', S[k].holdings, row);
+      if (S[k].holdings) h('span', 'hd', loc(k, 'holdings'), row);
       // per-ETF strongest US constituents on the 3M ladder (etf_holdings_rs), same text as the .txt
-      if (S[k].strong) h('span', 'st', S[k].strong, row);
+      if (S[k].strong) h('span', 'st', strongLine(S[k].strong), row);
     });
     markSelected(true);
   }
 
   // ---------- boot ----------
-  $('sub').textContent = '数据截至 ' + dates[last] + ' 美股收盘 · 相对 ' + D.benchmark + ' · ' + N + ' 只 ETF · '
-    + n + ' 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = 0.4·R21 + 0.3·R42 + 0.3·R63,'
-    + '6 个月 RS = 0.4·R42 + 0.3·R84 + 0.3·R126(看中期趋势),'
-    + '12 个月 RS = 0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252(看长期趋势)· 生成于 ' + D.generated;
-  header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天名次\n3M / 6M'], ['近 ' + TURN_DAYS + ' 日\n3M'], ['状态']]);
-  header($('rank-head'), [['排名'], ['较前日'], ['ETF', true], ['RS'], ['超额'], ['名次\n3M / 6M / 12M']]);
-  WINS.forEach(([label, value]) => {
-    const b = h('button', '', label, $('win'));
+  // everything outside the two tables' rows that carries text: redone on a
+  // language switch
+  const F3 = '0.4·R21 + 0.3·R42 + 0.3·R63', F6 = '0.4·R42 + 0.3·R84 + 0.3·R126',
+    F12 = '0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252';
+  function renderChrome() {
+    document.documentElement.lang = HTML_LANG[state.lang];
+    document.title = t('ETF 相对强度:持续走强 / 当日排名');
+    $('title').textContent = t('ETF 相对强度:持续走强与当日排名');
+    $('sub').textContent = t('数据截至 {date} 美股收盘 · 相对 {bench} · {N} 只 ETF · {n} 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = {f3},6 个月 RS = {f6}(看中期趋势),12 个月 RS = {f12}(看长期趋势)· 生成于 {gen}',
+      { date: dates[last], bench: D.benchmark, N: N, n: n, f3: F3, f6: F6, f12: F12, gen: D.generated });
+    header($('persist-head'), [[t('排名')], ['ETF', true], [t('天数')], [t('今天名次\n3M / 6M')], [t('近 {n} 日\n3M', { n: TURN_DAYS })], [t('状态')]]);
+    header($('rank-head'), [[t('排名')], [t('较前日')], ['ETF', true], ['RS'], [t('超额')], [t('名次\n3M / 6M / 12M')]]);
+    $('lang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === state.lang)));
+    $('win').querySelectorAll('button').forEach(b => { b.textContent = t(b.dataset.label); });
+  }
+  function renderAll() { renderChrome(); renderPersist(); renderRank(); }
+  LANGS.forEach(([label, value]) => {
+    const b = h('button', '', label, $('lang'));
     b.type = 'button';
+    b.dataset.value = value;
+    b.lang = HTML_LANG[value];
+    b.addEventListener('click', () => { state.lang = value; store.set('lang', value); renderAll(); });
+  });
+  WINS.forEach(([label, value]) => {
+    const b = h('button', '', null, $('win'));
+    b.type = 'button';
+    b.dataset.label = label;
     b.dataset.value = value;
     b.addEventListener('click', () => { state.win = value; store.set('win', value); renderRank(); });
   });
-  renderPersist();
-  renderRank();
+  renderAll();
 })();
 </script>
 </body>

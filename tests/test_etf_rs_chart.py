@@ -455,8 +455,8 @@ def test_persistence_table_has_six_columns_and_no_holdings_lines():
     html = etf_rs_chart._TEMPLATE
     # 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态 — header cells share the rows' grid (.pt);
     # "名次" is spelled out: the 3M / 6M cell holds ranks, not RS scores
-    assert ("header($('persist-head'), [['排名'], ['ETF', true], ['天数'], ['今天名次\\n3M / 6M'], "
-            "['近 ' + TURN_DAYS + ' 日\\n3M'], ['状态']]);") in html
+    assert ("header($('persist-head'), [[t('排名')], ['ETF', true], [t('天数')], [t('今天名次\\n3M / 6M')], "
+            "[t('近 {n} 日\\n3M', { n: TURN_DAYS })], [t('状态')]]);") in html
     assert '<div class="thead pt" id="persist-head"></div>' in html and "'row pt'" in html
     persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]
     assert "holdings" not in persist_fn and "strong" not in persist_fn
@@ -472,11 +472,25 @@ def test_persistence_rows_say_where_the_name_stands_today():
     assert "return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];" in html
 
 
+def test_leading_rows_stand_out_in_the_persistence_table():
+    # 领先中 rows get a light green wash and their state as a pill (user, 2026-12-02);
+    # the rule sits before .row.sel, so the selection colour still wins on a picked row
+    html = etf_rs_chart._TEMPLATE
+    assert "if (word === '领先中') row.classList.add('lead');" in html
+    assert ".row.lead { background: var(--lead); }" in html
+    assert ".row.lead .state {" in html
+    assert html.index(".row.lead {") < html.index(".row.sel {")
+    assert html.count("--lead:") == 2 and html.count("--lead-on:") == 2   # light + dark
+    # only the persistence table carries states: the ranking table has no such rows
+    rank_fn = html[html.index("function renderRank()"):html.index("// ---------- boot")]
+    assert "'lead'" not in rank_fn
+
+
 def test_rank_table_shows_all_three_window_ranks_and_keeps_the_detail_lines():
     html = etf_rs_chart._TEMPLATE
     # 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M
-    assert ("header($('rank-head'), [['排名'], ['较前日'], ['ETF', true], ['RS'], ['超额'], "
-            "['名次\\n3M / 6M / 12M']]);") in html
+    assert ("header($('rank-head'), [[t('排名')], [t('较前日')], ['ETF', true], ['RS'], [t('超额')], "
+            "[t('名次\\n3M / 6M / 12M')]]);") in html
     rank_fn = html[html.index("function renderRank()"):html.index("// ---------- boot")]
     assert "Object.values(WIN).map(w => show(w.ranks[k][last])).join(' / ')" in rank_fn
     assert "S[k].holdings" in rank_fn and "S[k].strong" in rank_fn
@@ -507,3 +521,134 @@ def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     assert "NEW" not in ranked
     chart = tmp_path / "Reports" / "ETF" / "etf_rs_trend.html"
     assert [s["t"] for s in _payload(chart.read_text())["series"]] == ranked
+
+
+# --- language switch: English (default) / 简体 / 繁體 (2026-12-02) ---
+
+
+def _msg_keys(html: str) -> dict[str, str]:
+    """``{message key: its MSG entry}`` parsed from the template's MSG table."""
+    block = html[html.index("const MSG = {"):html.index("const state = {")]
+    return dict(re.findall(r"^    '((?:[^'\\]|\\.)*)': (\{.*?\n?.*?\}),?$", block, re.M | re.S))
+
+
+def test_page_has_a_language_switch_defaulting_to_english():
+    html = etf_rs_chart._TEMPLATE
+    # top right of the header row, three choices, English first
+    assert '<span class="seg" id="lang"></span>' in html
+    assert ".top { display: flex; justify-content: space-between;" in html
+    assert "const LANGS = [['EN', 'en'], ['简体', 'zh'], ['繁體', 'hant']];" in html
+    # English unless a valid choice was saved; a click saves it and redraws everything
+    assert ("lang: LANGS.some(([, value]) => value === store.get('lang', 'en')) "
+            "? store.get('lang', 'en') : 'en',") in html
+    assert ("b.addEventListener('click', () => { state.lang = value; store.set('lang', value); "
+            "renderAll(); });") in html
+    assert "function renderAll() { renderChrome(); renderPersist(); renderRank(); }" in html
+    # the static shell is English too, so the default view never flashes Chinese
+    assert '<html lang="en">' in html
+    assert "<title>ETF Relative Strength" in html and '<h1 id="title">ETF Relative Strength' in html
+
+
+def test_every_ui_string_has_an_english_form():
+    html = etf_rs_chart._TEMPLATE
+    msg = _msg_keys(html)
+    script = html[html.index("const state = {"):]
+    used = set(re.findall(r"\bt\('((?:[^'\\]|\\.)*)'", script))
+    # strings that reach t() through a variable: window labels and row states
+    used |= {"3 个月 RS", "6 个月 RS", "12 个月 RS", "3 个月", "6 个月", "12 个月",
+             "领先中", "回升中", "回落中", "走平"}
+    assert len(used) > 20
+    missing = sorted(k for k in used if "en: '" not in msg.get(k, ""))
+    assert not missing, missing
+
+
+def test_translations_carry_english_and_traditional_only_where_they_differ():
+    tr = etf_rs_chart.translations(
+        ["AAA", "BBB", "CCC"],
+        {"AAA": "半导体", "BBB": "ARK", "CCC": "软件"},
+        {"AAA": "NVDA、005930(三星电子)、BAE系统(英) (近似等权, 各约 5%)", "BBB": "TSLA"},
+        names_en={"AAA": "Semiconductors"},
+        terms_en={"三星电子": "Samsung Electronics", "三星": "WRONG", "BAE系统": "BAE Systems",
+                  "(英)": "(UK)", "近似等权, 各约": "near equal weight, each about"},
+    )
+    assert tr["en"]["AAA"] == {
+        "name": "Semiconductors",
+        "holdings": "NVDA, 005930 (Samsung Electronics), BAE Systems (UK) (near equal weight, each about 5%)",
+    }
+    assert tr["hant"]["AAA"] == {
+        "name": "半導體",
+        "holdings": "NVDA、005930(三星電子)、BAE系統(英) (近似等權, 各約 5%)",
+    }
+    # nothing to translate → no entry; a missing English name → no "name", the page shows 软件
+    assert "BBB" not in tr["en"] and "BBB" not in tr["hant"]
+    assert "CCC" not in tr["en"] and tr["hant"]["CCC"] == {"name": "軟件"}
+
+
+def test_traditional_conversion_is_phrase_aware_and_soft(monkeypatch):
+    assert etf_rs_chart.to_hant("斗山、发那科、台湾") == "斗山、發那科、台灣"
+    assert etf_rs_chart.to_hant("NVDA") == "NVDA" and etf_rs_chart.to_hant("") == ""
+    # no converter (library missing) → Simplified passes through, the page still renders
+    monkeypatch.setattr(etf_rs_chart, "_hant", False)
+    assert etf_rs_chart.to_hant("软件") == "软件"
+    hist = etf_rs_chart.score_history(_klines(), ["AAA"], "SPY")
+    data = _payload(etf_rs_chart.render_html(hist, {"AAA": "软件"}, {}, "SPY", date(2026, 9, 12)))
+    assert data["tr"] == {"en": {}, "hant": {}}
+
+
+def test_render_embeds_the_translations_and_the_page_reads_them():
+    hist = etf_rs_chart.score_history(_klines(), ["BBB", "AAA"], "SPY")
+    html = etf_rs_chart.render_html(
+        hist, {"AAA": "软件"}, {"AAA": "X、Y"}, "SPY", date(2026, 9, 12),
+        names_en={"AAA": "Software"}, terms_en={},
+    )
+    data = _payload(html)
+    assert data["tr"] == {
+        "en": {"AAA": {"name": "Software", "holdings": "X, Y"}},
+        "hant": {"AAA": {"name": "軟件"}},
+    }
+    assert data["series"][1]["name"] == "软件" and data["series"][1]["holdings"] == "X、Y"
+    # names and holdings go through loc(); the 3M强 line through strongLine()
+    for there in ("h('span', 'nm', loc(k, 'name'), who);", "h('span', 'hd', loc(k, 'holdings'), row);",
+                  "h('span', 'st', strongLine(S[k].strong), row);",
+                  "return (o && o[field]) || S[k][field];"):
+        assert there in html, there
+
+
+def test_write_trend_chart_passes_the_english_tables_through(tmp_path):
+    out = etf_rs_chart.write_trend_chart(
+        _klines(), ["AAA", "BBB"], "SPY", {"AAA": "甲"}, {}, tmp_path, date(2026, 9, 12),
+        names_en={"AAA": "Alpha"}, terms_en={},
+    )
+    assert _payload(out.read_text(encoding="utf-8"))["tr"]["en"] == {"AAA": {"name": "Alpha"}}
+
+
+def test_run_hands_the_config_english_tables_to_the_chart(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(etf_rs, "_fetch_klines", lambda tickers: _klines())
+    monkeypatch.setattr(etf_rs_chart, "write_trend_chart",
+                        lambda *a, **kw: seen.update(kw))
+    cfg = {"tickers": {"AAA": "甲", "BBB": "乙"}, "benchmark": "SPY",
+           "names_en": {"aaa": " Alpha ", "BBB": ""}, "terms_en": {"三星电子": "Samsung Electronics"}}
+    etf_rs.run_etf_rs(cfg, tmp_path, date(2026, 9, 12), holdings_rs=False)
+    assert seen["names_en"] == {"AAA": "Alpha"}
+    assert seen["terms_en"] == {"三星电子": "Samsung Electronics"}
+
+
+def test_live_config_is_fully_translated_for_the_english_view():
+    # the default view is English: every configured ETF needs an English name,
+    # and every Chinese fragment of the holdings table a glossary entry
+    import tomllib
+    from pathlib import Path
+    with open(Path(__file__).resolve().parents[1] / "config.toml", "rb") as f:
+        cfg = tomllib.load(f)["etf_rs"]
+    names = etf_rs._normalise(cfg["tickers"])
+    tr = etf_rs_chart.translations(
+        list(names), names, etf_rs._holdings(cfg["holdings"]),
+        etf_rs._text_table(cfg.get("names_en", {}), upper_keys=True),
+        etf_rs._text_table(cfg.get("terms_en", {})),
+    )["en"]
+    cjk = re.compile(r"[\u3400-\u9fff]")
+    no_name = [t for t in names if not tr.get(t, {}).get("name")]
+    mixed = {t: v["holdings"] for t, v in tr.items() if cjk.search(v.get("holdings", ""))}
+    assert not no_name, f"add to [etf_rs.names_en]: {no_name}"
+    assert not mixed, f"add the Chinese fragments to [etf_rs.terms_en]: {mixed}"

@@ -585,3 +585,26 @@ first build; only the `.txt` shows `新` once (no BUG row in the previous
 snapshot). The leaders master is not touched: names that came in through
 CIBR stay until the floors or the first-break prune remove them. — ETF
 section.
+
+### 2026-12-02 — ETF RS page: language switch, English by default
+User request: a language button at the top right of the Pages site, English
+by default, switchable to 简体 / 繁體 / English. → A three-way switch
+(`EN | 简体 | 繁體`), remembered in `localStorage`; the whole page follows
+it, data text included. My calls: (1) UI strings stay in the template —
+the Simplified text is the message key, `MSG` carries English and
+Traditional. (2) English ETF names are a hand-written `[etf_rs.names_en]`
+table; English holdings are **derived** from the one Chinese
+`[etf_rs.holdings]` table through a fragment glossary `[etf_rs.terms_en]`,
+not a second hand-kept table — the holdings are refreshed by hand every
+month or two and a parallel English copy would go stale on the default
+view. (3) Traditional is converted, not maintained: OpenCC `s2hk` (new
+dependency `opencc-python-reimplemented`, pure Python; phrase-aware — 斗山
+stays 斗山 where a character table gives 鬥山; Hong Kong forms, since the
+reader is in Hong Kong), soft when the library is missing. UI strings in
+Traditional are hand-written (美股收市, 隻). A missing translation shows the
+Simplified text rather than nothing. The `.txt` outputs are untouched.
+Also the same day: the subtitle date now reads "数据截至 <date> 美股收盘" —
+it is the US session, one calendar day behind HKT in the morning, and read
+as a stale page. And (user): 领先中 rows of the 持续走强 table are set off
+"a little" — a light green wash on the row plus the state as a pill, no
+bolder than that; the other states keep plain coloured text. — ETF section.

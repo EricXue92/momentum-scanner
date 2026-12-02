@@ -88,6 +88,22 @@ def _holdings(cfg_holdings) -> dict[str, str]:
     return out
 
 
+def _text_table(cfg_table, upper_keys: bool = False) -> dict[str, str]:
+    """A ``{key: text}`` config table with blanks dropped — the page's
+    English side: ``[etf_rs.names_en]`` (ticker → English name, keys
+    upper-cased) and the ``[etf_rs.terms_en]`` glossary (Chinese fragment →
+    English, keys as written)."""
+    if not isinstance(cfg_table, dict):
+        return {}
+    out: dict[str, str] = {}
+    for k, v in cfg_table.items():
+        k = str(k).strip().upper() if upper_keys else str(k)
+        v = str(v or "").strip()
+        if k and v:
+            out[k] = v
+    return out
+
+
 def _yf_symbols(cfg_map) -> dict[str, str]:
     """``{display ticker: yfinance symbol}`` from ``[etf_rs.yf_symbols]`` —
     for non-ETF instruments whose Yahoo symbol differs from the displayed one
@@ -392,6 +408,8 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
         etf_rs_chart.write_trend_chart(
             klines, list(table.index), benchmark, names, holdings, output_dir, today,
             top_n=int(cfg.get("chart_top_n", 20)), extras=extras,
+            names_en=_text_table(cfg.get("names_en", {}), upper_keys=True),
+            terms_en=_text_table(cfg.get("terms_en", {})),
         )
     except Exception as e:
         logger.warning(f"[{_LABEL}] trend chart failed, ranking unaffected: {e}")
