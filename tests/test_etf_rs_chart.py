@@ -453,10 +453,10 @@ def test_persistence_table_counts_days_inside_both_top_bands_over_63_days():
 
 def test_persistence_table_has_six_columns_and_no_holdings_lines():
     html = etf_rs_chart._TEMPLATE
-    # 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态 — header cells share the rows' grid (.pt);
-    # "名次" is spelled out: the 3M / 6M cell holds ranks, not RS scores
+    # 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日升降 3M 名次 | 状态 — header cells share the rows'
+    # grid (.pt); "名次" is spelled out: both cells hold ranks, not RS scores
     assert ("header($('persist-head'), [[t('排名')], ['ETF', true], [t('天数')], [t('今天名次\\n3M / 6M')], "
-            "[t('近 {n} 日\\n3M', { n: TURN_DAYS })], [t('状态')]]);") in html
+            "[t('近 {n} 日升降\\n3M 名次', { n: TURN_DAYS })], [t('状态')]]);") in html
     assert '<div class="thead pt" id="persist-head"></div>' in html and "'row pt'" in html
     persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]
     assert "holdings" not in persist_fn and "strong" not in persist_fn
@@ -521,6 +521,60 @@ def test_run_charts_exactly_the_ranked_tickers(tmp_path, monkeypatch):
     assert "NEW" not in ranked
     chart = tmp_path / "Reports" / "ETF" / "etf_rs_trend.html"
     assert [s["t"] for s in _payload(chart.read_text())["series"]] == ranked
+
+
+# --- plain-words redesign (2026-12-03) ---
+
+
+def test_page_opens_with_one_plain_line_and_keeps_the_formulas_in_a_closed_guide():
+    html = etf_rs_chart._TEMPLATE
+    # the intro is two short sentences; the date still reads "数据截至 <date> 美股收盘"
+    assert "t('看哪些 ETF 跑赢 {bench}，哪些一直领先。', { bench: D.benchmark })" in html
+    assert "t('数据截至 {date} 美股收盘，共 {N} 只 ETF。', { date: dates[last], N: N })" in html
+    # definitions, formulas and the four states sit in a <details> that starts closed
+    assert '<details class="guide">' in html and "<details class=\"guide\" open" not in html
+    guide_fn = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
+    for there in ("'3M = ' + F3", "'6M = ' + F6", "'12M = ' + F12", "t('领先中')", "t('回升中')",
+                  "t('回落中')", "t('走平')", "D.generated"):
+        assert there in guide_fn, there
+    # and it follows the language switch: renderChrome redraws it
+    chrome_fn = html[html.index("function renderChrome()"):html.index("function renderAll()")]
+    assert "renderGuide();" in chrome_fn
+    # the card heads are a short title plus one sentence, not a parenthesised paragraph
+    assert "$('persist-title').textContent = t('持续走强');" in html
+    assert "$('rank-title').textContent = t('当日排名');" in html
+    assert 'id="persist-note"' in html and 'id="rank-note"' in html
+
+
+def test_days_cell_carries_a_bar_of_the_count_over_the_span():
+    html = etf_rs_chart._TEMPLATE
+    persist_fn = html[html.index("function renderPersist()"):html.index("function delta(")]
+    # inside the 天数 cell (still six columns), hidden from screen readers: the number says it
+    assert "const days = h('span', 'days', null, row);" in persist_fn
+    assert "meter.setAttribute('aria-hidden', 'true');" in persist_fn
+    assert "(pSpan ? persist[k] / pSpan * 100 : 0) + '%'" in persist_fn
+    assert "h('span', 'num big', persist[k], days);" in persist_fn
+    assert ".row.lead .meter i { background: var(--up); }" in html
+
+
+def test_phone_layout_keeps_the_ticker_readable():
+    # at 390px the old fixed columns left the ETF cell ~5px ("B."): on a phone
+    # the name goes under the ticker, the bar goes, and the three-window ranks
+    # of the ranking table drop to a labelled line of their own
+    html = etf_rs_chart._TEMPLATE
+    phone = html[html.index("@media (max-width: 600px) {"):html.index("</style>")]
+    for there in (".row .nm { display: block;", ".meter { display: none; }",
+                  ".thead.rt span:nth-child(6) { display: none; }", ".row .wr { grid-column: 3 / -1;",
+                  "content: attr(data-label)"):
+        assert there in phone, there
+    assert ".dataset.label = t('名次 3M / 6M / 12M');" in html
+
+
+def test_chinese_ui_text_uses_full_width_punctuation():
+    msg = _msg_keys(etf_rs_chart._TEMPLATE)
+    assert len(msg) > 40
+    bad = [k for k in msg if re.search(r"[\u3400-\u9fff}][,;:][\u3400-\u9fff0-9A-Za-z{]", k)]
+    assert not bad, bad
 
 
 # --- language switch: English (default) / 简体 / 繁體 (2026-12-02) ---

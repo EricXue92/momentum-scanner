@@ -166,8 +166,9 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   `PERSIST_DAYS` (63, ~3 months; was 126 until 2026-12-03, → decisions) on which the 3M **and** the 6M rank were both ≤
   `PERSIST_TOP` (10) — always these two windows, never the window control;
   ties by today's 3M + 6M rank. Six columns, one line per ETF: 排名 | ETF |
-  天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态, **no holdings / `3M强:` lines**
-  (user decision). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
+  天数 | 今天名次 3M / 6M | 近 10 日升降 3M 名次 | 状态, **no holdings / `3M强:` lines**
+  (user decision). The 天数 cell also draws the count as a bar out of the
+  span (`.meter`, `aria-hidden`; still one column, not a chart). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
   状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
   that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
   under their own split with no state. **领先中 rows stand out** (class
@@ -186,6 +187,20 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   (`state.sel`), so it survives a window switch — `renderRank` ends with
   `markSelected(true)`. Not saved across reloads. Soft inside
   `run_etf_rs`: a render failure never costs the `.txt`.
+  **Words on the page are kept short** (2026-12-03 redesign, → decisions):
+  the intro is two sentences (`#sub` + `#asof`, the date still as "数据截至
+  <date> 美股收盘"), each card head is a title plus one sentence
+  (`#persist-note` / `#rank-note`), and the definitions, the three formulas,
+  the four states and the build date live in the closed-by-default
+  `<details class="guide">` (`renderGuide`, redrawn by `renderChrome`) — a
+  new explanation goes there, not back into a title. Chinese UI text uses
+  full-width punctuation (，；：; a test checks the keys). Fonts are system
+  faces only (`--ui` Avenir Next, `--fig` DIN Alternate / Bahnschrift for
+  the rank, 天数 and RS figures): the page stays self-contained, no web
+  font. **Phones** (≤ 600px): the name goes under the ticker, the bar is
+  hidden and the ranking table's 名次 3M / 6M / 12M cell (`.wr`) drops to
+  its own labelled line — the fixed columns used to squeeze the ETF cell
+  to "B.".
 - **Page language: EN (default) / 简体 / 繁體** (switch at the top right,
   `#lang`, saved as `etfrs.lang`; → decisions 2026-12-02). The script is
   written in Simplified Chinese and **every UI string is its own message

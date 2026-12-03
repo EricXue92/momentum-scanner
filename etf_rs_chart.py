@@ -50,6 +50,12 @@ glossary applied to the one Chinese holdings table (so a holdings refresh
 never leaves a stale English copy), Traditional from OpenCC ``s2hk``. Anything
 without a translation shows in Simplified.
 
+**Few words on the page** (2026-12-03 redesign → decisions): a two-sentence
+intro, card heads of a title plus one sentence, and everything else that
+explains — definitions, the three formulas, the four states, the build date —
+in a ``<details>`` that starts closed. System fonts only, so the file stays
+self-contained.
+
 Soft-fail by design: ``run_etf_rs`` wraps the call, a failure only warns.
 """
 
@@ -361,49 +367,77 @@ _TEMPLATE = r"""<!doctype html>
 <style>
 :root {
   color-scheme: light;
-  --page: #f9f9f7; --surface: #fcfcfb; --band: #f3f2ee;
-  --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
-  --grid: #e1e0d9; --border: rgba(11,11,11,0.10);
-  --up: #006300; --down: #c22f2f; --mend: #8fae7c; --hl: #fdf1bf;
-  --lead: rgba(0,99,0,0.055); --lead-on: rgba(0,99,0,0.13);
+  --page: #f1f4f1; --surface: #ffffff; --band: #e9eeea;
+  --ink: #16221c; --ink2: #47554d; --muted: #66736b;
+  --grid: #e1e7e2; --border: #d2dbd5;
+  --up: #0a6a41; --down: #b8372e; --mend: #2f7f5a; --hl: #ffeaa6;
+  --lead: rgba(10,106,65,0.06); --lead-on: rgba(10,106,65,0.14);
+  --track: #e4eae5; --fill: #a3b0a8;
+  /* text: Avenir Next where it exists; figures: a DIN face, the lettering of scoreboards */
+  --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --fig: "DIN Alternate", "Bahnschrift", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+:root:lang(zh-Hant) {
+  --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0d0d0d; --surface: #1a1a19; --band: #141413;
-    --ink: #ffffff; --ink2: #c3c2b7; --muted: #898781;
-    --grid: #2c2c2a; --border: rgba(255,255,255,0.10);
-    --up: #0ca30c; --down: #e66767; --mend: #5f7d52; --hl: #3d3610;
-    --lead: rgba(12,163,12,0.09); --lead-on: rgba(12,163,12,0.22);
+    --page: #0f1512; --surface: #171f1b; --band: #1f2924;
+    --ink: #edf2ee; --ink2: #b6c1ba; --muted: #8b978f;
+    --grid: #27312b; --border: #323e37;
+    --up: #56c593; --down: #f08276; --mend: #8fd3b0; --hl: #4d4215;
+    --lead: rgba(86,197,147,0.08); --lead-on: rgba(86,197,147,0.2);
+    --track: #2a352f; --fill: #617067;
   }
 }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--page); color: var(--ink);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  font: 14px/1.5 var(--ui);
 }
-.wrap { max-width: 1560px; margin: 0 auto; padding: 20px 16px 32px; }
-.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.top .seg { flex: none; }
-h1 { font-size: 20px; font-weight: 650; margin: 0; }
-.sub { color: var(--ink2); margin: 2px 0 14px; font-size: 13px; }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 28px 20px 40px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.top .seg { flex: none; margin-top: 4px; }
+h1 { font-size: 27px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+.sub { color: var(--ink2); margin: 8px 0 0; font-size: 15px; }
+.sub .asof { color: var(--muted); }
+
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .seg button {
-  font: inherit; font-size: 12px; color: var(--ink2); background: none; border: 0;
-  padding: 3px 9px; cursor: pointer; border-left: 1px solid var(--border);
+  font: inherit; font-size: 12.5px; color: var(--ink2); background: none; border: 0;
+  padding: 4px 11px; cursor: pointer; border-left: 1px solid var(--border);
 }
 .seg button:first-child { border-left: 0; }
 .seg button:hover { background: var(--band); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
-button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outline-offset: -2px; }
+
+/* "how to read this page": the definitions and formulas, closed until asked for */
+.guide { margin: 10px 0 18px; }
+.guide summary { display: inline-block; cursor: pointer; color: var(--up); font-weight: 600; font-size: 13.5px;
+  padding: 3px 0; list-style: none; border-radius: 4px; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide summary::before { content: "+"; display: inline-block; width: 1em; font-family: var(--fig); }
+.guide[open] summary::before { content: "\2212"; }
+.guide summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.guide .gbox { margin-top: 8px; padding: 18px 20px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.guide dl { margin: 0; columns: 300px 3; column-gap: 40px; }
+.guide dl > div { break-inside: avoid; padding-bottom: 16px; }
+.guide dt { font-weight: 600; margin-bottom: 3px; }
+.guide dd { margin: 0; color: var(--ink2); font-size: 13.5px; }
+.guide dd.f { font-variant-numeric: tabular-nums; color: var(--ink); }
+.guide dd b { font-weight: 650; margin-right: 6px; }
+.guide .built { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--grid); color: var(--muted); font-size: 12.5px; }
 
 /* two tables side by side, each scrolling inside its own card */
-.grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); gap: 16px; align-items: start; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+.grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); gap: 20px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
-.chead { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--grid); }
-.card h2 { font-size: 13px; font-weight: 600; margin: 0; padding: 12px 14px 8px; color: var(--ink2);
-  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chead { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--border); }
+.ctitle { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: 46px; padding: 16px 18px 0; }
+.card h2 { font-size: 17px; line-height: 1.25; font-weight: 600; margin: 0; }
+.cnote { margin: 4px 0 0; padding: 0 18px; color: var(--ink2); font-size: 13px; }
 @media (max-width: 1020px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .card { position: static; max-height: none; }
@@ -411,53 +445,86 @@ button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); } .mend { color: var(--mend); }
 
 /* table rows; header cells sit on the same grid as the rows of their table */
-.pt { grid-template-columns: 30px minmax(0, 1fr) 40px 70px 60px 64px; column-gap: 10px; }
-.rt { grid-template-columns: 30px 40px minmax(0, 1fr) 34px 60px 96px; column-gap: 10px; }
-.thead { display: grid; align-items: end; padding: 0 14px 6px; font-size: 11px; line-height: 1.25; color: var(--muted);
+.pt { grid-template-columns: 28px minmax(0, 1fr) 128px 68px 70px 70px; column-gap: 12px; }
+.rt { grid-template-columns: 28px 38px minmax(0, 1fr) 34px 58px 92px; column-gap: 10px; }
+.thead { display: grid; align-items: end; padding: 12px 18px 7px; font-size: 11.5px; line-height: 1.3; color: var(--muted);
   white-space: pre-line; text-align: right; }
 .thead .l { text-align: left; }
-.row { display: grid; align-items: baseline; padding: 7px 14px; border-bottom: 1px solid var(--grid); }
+.row { display: grid; align-items: baseline; padding: 7px 18px; border-bottom: 1px solid var(--grid); }
 .row:hover { background: var(--band); }
 /* 领先中 (inside the top band on both windows today): a light green wash on the
    row and the state as a pill — before .row.sel, so a selected row keeps its own colour */
 .row.lead { background: var(--lead); }
 .row.lead:hover { background: var(--lead-on); }
-.row.lead .state { justify-self: end; padding: 0 7px; border-radius: 999px; background: var(--lead-on); }
+.row.lead .state { justify-self: end; padding: 0 8px; border-radius: 999px; background: var(--lead-on); }
 /* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */
 button.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none;
   border: 0; border-bottom: 1px solid var(--grid); cursor: pointer; }
 .row.sel { background: var(--hl); box-shadow: inset 3px 0 0 var(--ink); }
-.row .rk { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.row .rk { color: var(--muted); font-family: var(--fig); font-variant-numeric: tabular-nums; text-align: right; }
 .row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .tk { font-weight: 650; }
-.row .nm { color: var(--ink2); margin-left: 6px; }
-.row .num, .row .state { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12.5px; }
-.row .big { font-size: 14px; font-weight: 650; }
+.row .tk { font-weight: 650; letter-spacing: 0.01em; }
+.row .nm { color: var(--ink2); margin-left: 7px; }
+.row .num, .row .state { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
+.row .big { font-family: var(--fig); font-size: 16px; line-height: 1.2; font-weight: 700; }
 .row .state { font-size: 12px; font-weight: 650; }
-.row .hd { grid-column: 3 / -1; color: var(--muted); font-size: 12px; margin-top: 1px; }
+/* 天数 cell: the count, and a bar of the same count out of the whole span */
+.row .days { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; }
+.row .days .big { min-width: 22px; }
+.meter { flex: 1; align-self: center; height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--fill); }
+.row.lead .meter i { background: var(--up); }
+.row.sel .meter { background: rgba(0,0,0,0.12); }
+.row .hd { grid-column: 3 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .row .st { grid-column: 3 / -1; color: var(--ink); font-size: 13.5px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--down); font-variant-numeric: tabular-nums; }
 .row.rest .tk { font-weight: 500; }
-.split { padding: 6px 14px; font-size: 11.5px; color: var(--muted); background: var(--band); border-bottom: 1px solid var(--grid); }
+.split { padding: 6px 18px; font-size: 12px; color: var(--ink2); background: var(--band); border-bottom: 1px solid var(--grid); }
+
+/* phones: the name goes under the ticker, the bar goes, and the three-window
+   ranks of the ranking table drop to a line of their own */
+@media (max-width: 600px) {
+  .wrap { padding: 18px 12px 28px; }
+  h1 { font-size: 20px; }
+  .ctitle { padding: 14px 12px 0; } .cnote { padding: 0 12px; }
+  .thead { padding: 10px 12px 6px; } .row { padding: 8px 12px; } .split { padding: 6px 12px; }
+  .pt { grid-template-columns: 20px minmax(0, 1fr) 26px 54px 40px 64px; column-gap: 7px; }
+  .rt { grid-template-columns: 20px 30px minmax(0, 1fr) 30px 54px; column-gap: 7px; }
+  .row .who { white-space: normal; }
+  .row .nm { display: block; margin-left: 0; font-size: 12px; line-height: 1.3; }
+  .meter { display: none; }
+  .thead.rt span:nth-child(6) { display: none; }
+  .row .wr { grid-column: 3 / -1; text-align: left; color: var(--ink2); font-size: 12px; margin-top: 2px; }
+  .row .wr::before { content: attr(data-label) " "; color: var(--muted); }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="title">ETF Relative Strength: Persistent Leaders &amp; Daily Ranking</h1>
+    <h1 id="title">ETF Relative Strength</h1>
     <span class="seg" id="lang"></span>
   </div>
-  <p class="sub" id="sub"></p>
+  <p class="sub"><span id="sub"></span><span class="asof" id="asof"></span></p>
+  <details class="guide">
+    <summary id="guide-sum"></summary>
+    <div class="gbox">
+      <dl id="guide-body"></dl>
+      <p class="built" id="built"></p>
+    </div>
+  </details>
   <div class="grid">
     <section class="card">
       <div class="chead">
-        <h2 id="persist-title"></h2>
+        <div class="ctitle"><h2 id="persist-title"></h2></div>
+        <p class="cnote" id="persist-note"></p>
         <div class="thead pt" id="persist-head"></div>
       </div>
       <div id="persist-rows"></div>
     </section>
     <section class="card">
       <div class="chead">
-        <h2><span id="rank-title"></span><span class="seg" id="win"></span></h2>
+        <div class="ctitle"><h2 id="rank-title"></h2><span class="seg" id="win"></span></div>
+        <p class="cnote" id="rank-note"></p>
         <div class="thead rt" id="rank-head"></div>
       </div>
       <div id="rank-rows"></div>
@@ -510,24 +577,74 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   const LANGS = [['EN', 'en'], ['简体', 'zh'], ['繁體', 'hant']];
   const HTML_LANG = { en: 'en', zh: 'zh-Hans', hant: 'zh-Hant' };
   const MSG = {
-    'ETF 相对强度:持续走强与当日排名': { en: 'ETF Relative Strength: Persistent Leaders & Daily Ranking', hant: 'ETF 相對強度:持續走強與當日排名' },
-    'ETF 相对强度:持续走强 / 当日排名': { en: 'ETF Relative Strength: Persistent Leaders / Daily Ranking', hant: 'ETF 相對強度:持續走強 / 當日排名' },
-    '数据截至 {date} 美股收盘 · 相对 {bench} · {N} 只 ETF · {n} 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = {f3},6 个月 RS = {f6}(看中期趋势),12 个月 RS = {f12}(看长期趋势)· 生成于 {gen}': {
-      en: 'Data as of the {date} US close · vs {bench} · {N} ETFs · {n} trading days · RS score = percentile within this list (not the whole market) · 3-month RS = {f3}, 6-month RS = {f6} (medium-term trend), 12-month RS = {f12} (long-term trend) · generated {gen}',
-      hant: '數據截至 {date} 美股收市 · 相對 {bench} · {N} 隻 ETF · {n} 個交易日 · RS 評分為名單內百分位(非全市場)· 3 個月 RS = {f3},6 個月 RS = {f6}(看中期趨勢),12 個月 RS = {f12}(看長期趨勢)· 生成於 {gen}',
+    'ETF 相对强度': { en: 'ETF Relative Strength', hant: 'ETF 相對強度' },
+    'ETF 相对强度：持续走强 / 当日排名': { en: 'ETF Relative Strength: Persistent Leaders / Daily Ranking', hant: 'ETF 相對強度：持續走強 / 當日排名' },
+    '看哪些 ETF 跑赢 {bench}，哪些一直领先。': {
+      en: 'See which ETFs are beating {bench}, and which have stayed ahead.',
+      hant: '看哪些 ETF 跑贏 {bench}，哪些一直領先。',
     },
-    '持续走强 · {date}(近 {span} 个交易日里,3 个月和 6 个月 RS 名次同时在前 {top} 的天数;{turn} 日 ▲▼ = 3 个月名次近 {turn} 日变化)': {
-      en: 'Persistent leaders · {date} (days out of the last {span} sessions with both the 3-month and the 6-month RS rank in the top {top}; {turn}d ▲▼ = change in the 3-month rank over the last {turn} sessions)',
-      hant: '持續走強 · {date}(近 {span} 個交易日內,3 個月和 6 個月 RS 名次同時在前 {top} 的天數;{turn} 日 ▲▼ = 3 個月名次近 {turn} 日變化)',
+    '数据截至 {date} 美股收盘，共 {N} 只 ETF。': {
+      en: 'Data as of the {date} US close, {N} ETFs.',
+      hant: '數據截至 {date} 美股收市，共 {N} 隻 ETF。',
     },
-    '{win} RS 当日排名 · {date}(RS = 名单内 0–99 百分位;超额 = 相对 {bench})': {
-      en: '{win} RS ranking · {date} (RS = 0–99 percentile within the list; excess = return vs {bench})',
-      hant: '{win} RS 當日排名 · {date}(RS = 名單內 0–99 百分位;超額 = 相對 {bench})',
+    '怎么看这个页面': { en: 'How to read this page', hant: '怎麼看這個頁面' },
+    'RS 评分': { en: 'RS score', hant: 'RS 評分' },
+    '0–99 分，99 最强。把这 {N} 只 ETF 按超额涨幅排队得出，只在这份名单内比较，不是全市场排名。': {
+      en: '0 to 99, with 99 the strongest. It ranks these {N} ETFs by excess return, within this list only, not against the whole market.',
+      hant: '0–99 分，99 最強。把這 {N} 隻 ETF 按超額漲幅排隊得出，只在這份名單內比較，不是全市場排名。',
+    },
+    'ETF 的加权涨幅减去 {bench} 的加权涨幅。正数就是跑赢 {bench}。': {
+      en: 'The ETF’s weighted return minus that of {bench}. Above zero means it beat {bench}.',
+      hant: 'ETF 的加權漲幅減去 {bench} 的加權漲幅。正數就是跑贏 {bench}。',
+    },
+    '三个周期': { en: 'Three windows', hant: '三個週期' },
+    '3 个月看短期，6 个月看中期，12 个月看长期。越近的涨幅权重越大：': {
+      en: '3 months for the short term, 6 for the medium term, 12 for the long term. Recent gains count more:',
+      hant: '3 個月看短期，6 個月看中期，12 個月看長期。越近的漲幅權重越大：',
+    },
+    'R21 是近 21 个交易日的涨幅，其余类推。': {
+      en: 'R21 is the return over the last 21 trading days, and so on.',
+      hant: 'R21 是近 21 個交易日的漲幅，其餘類推。',
+    },
+    '今天 3 个月和 6 个月名次都在前 {top}。': {
+      en: 'In the top {top} today on both 3-month and 6-month RS.',
+      hant: '今天 3 個月和 6 個月名次都在前 {top}。',
+    },
+    '未领先，3 个月名次近 {turn} 日上升至少 {min} 位。': {
+      en: 'Not leading; 3-month rank up {min} or more places in {turn} sessions.',
+      hant: '未領先，3 個月名次近 {turn} 日上升至少 {min} 位。',
+    },
+    '未领先，3 个月名次近 {turn} 日下降至少 {min} 位。': {
+      en: 'Not leading; 3-month rank down {min} or more places in {turn} sessions.',
+      hant: '未領先，3 個月名次近 {turn} 日下降至少 {min} 位。',
+    },
+    '未领先，3 个月名次近 {turn} 日变化不到 {min} 位。': {
+      en: 'Not leading; 3-month rank moved less than {min} places in {turn} sessions.',
+      hant: '未領先，3 個月名次近 {turn} 日變化不到 {min} 位。',
+    },
+    '3M强': { en: 'Strongest holdings (3M)', hant: '3M強' },
+    '每只 ETF 的主要美股持仓里，近 3 个月最强的几只，从强到弱。': {
+      en: 'The strongest of each ETF’s main US-listed holdings over 3 months, strongest first.',
+      hant: '每隻 ETF 的主要美股持倉裏，近 3 個月最強的幾隻，從強到弱。',
+    },
+    '历史回算 {n} 个交易日。页面生成于 {gen}。': {
+      en: 'History covers {n} trading days. Page built {gen}.',
+      hant: '歷史回算 {n} 個交易日。頁面生成於 {gen}。',
+    },
+    '持续走强': { en: 'Persistent leaders', hant: '持續走強' },
+    '近 {span} 个交易日里，3 个月和 6 个月名次都在前 {top} 的天数。点一行，可在当日排名里找到它。': {
+      en: 'Days out of the last {span} sessions in the top {top} on both 3-month and 6-month RS. Click a row to find it in the daily ranking.',
+      hant: '近 {span} 個交易日內，3 個月和 6 個月名次都在前 {top} 的天數。點一行，可在當日排名內找到它。',
+    },
+    '当日排名': { en: 'Daily ranking', hant: '當日排名' },
+    '按 {win} RS 从强到弱。RS 是名单内的 0–99 分；超额是比 {bench} 多涨的幅度。': {
+      en: 'Strongest first by {win} RS. RS is a 0–99 score within this list; excess is the return above {bench}.',
+      hant: '按 {win} RS 從強到弱。RS 是名單內的 0–99 分；超額是比 {bench} 多漲的幅度。',
     },
     '第 {n} 名之后': { en: 'Rank {n} and below', hant: '第 {n} 名之後' },
-    '近 {span} 个交易日从未同时进入前 {top}': { en: 'Never in the top {top} on both windows in the last {span} sessions', hant: '近 {span} 個交易日從未同時進入前 {top}' },
+    '近 {span} 个交易日没有一天同时进前 {top}': { en: 'No day in the top {top} on both in the last {span} sessions', hant: '近 {span} 個交易日沒有一天同時進前 {top}' },
     'RS {n} 以下': { en: 'RS below {n}' },
-    '{etf} · 点击在右侧表格中定位': { en: '{etf} · click to find it in the ranking table', hant: '{etf} · 點擊在右側表格中定位' },
+    '在当日排名里找到 {etf}': { en: 'Find {etf} in the daily ranking', hant: '在當日排名內找到 {etf}' },
     '3 个月 RS': { en: '3M RS', hant: '3 個月 RS' },
     '6 个月 RS': { en: '6M RS', hant: '6 個月 RS' },
     '12 个月 RS': { en: '12M RS', hant: '12 個月 RS' },
@@ -537,11 +654,12 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     '排名': { en: '#' },
     '天数': { en: 'Days', hant: '天數' },
     '今天名次\n3M / 6M': { en: 'Rank today\n3M / 6M' },
-    '近 {n} 日\n3M': { en: '{n}d chg\n3M' },
+    '近 {n} 日升降\n3M 名次': { en: '{n}-day move\n3M rank' },
     '状态': { en: 'Status', hant: '狀態' },
-    '较前日': { en: 'Chg', hant: '較前日' },
+    '较前日': { en: '1-day\nmove', hant: '較前日' },
     '超额': { en: 'Excess', hant: '超額' },
     '名次\n3M / 6M / 12M': { en: 'Rank\n3M / 6M / 12M' },
+    '名次 3M / 6M / 12M': { en: 'Rank 3M / 6M / 12M' },
     '领先中': { en: 'Leading', hant: '領先中' },
     '回升中': { en: 'Rising' },
     '回落中': { en: 'Fading' },
@@ -566,8 +684,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     return (o && o[field]) || S[k][field];
   };
   // the "3M强: A > B > C" line is tickers plus two fixed bits of Chinese
-  const strongLine = s => state.lang === 'en' ? s.replace('3M强', '3M strongest').replace('(前十大)', '(top 10 holdings only)')
-    : state.lang === 'hant' ? s.replace('3M强', '3M強') : s;
+  const strongLine = s => s.replace('3M强', t('3M强')).replace('(前十大)', state.lang === 'en' ? '(top 10 holdings only)' : '(前十大)');
 
   const $ = id => document.getElementById(id);
   function h(tag, cls, text, parent) {
@@ -649,22 +766,28 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   function renderPersist() {
     const rowsEl = $('persist-rows');
     rowsEl.replaceChildren();
-    $('persist-title').textContent = t('持续走强 · {date}(近 {span} 个交易日里,3 个月和 6 个月 RS 名次同时在前 {top} 的天数;{turn} 日 ▲▼ = 3 个月名次近 {turn} 日变化)',
-      { date: dates[last], span: pSpan, top: PERSIST_TOP, turn: TURN_DAYS });
+    $('persist-title').textContent = t('持续走强');
+    $('persist-note').textContent = t('近 {span} 个交易日里，3 个月和 6 个月名次都在前 {top} 的天数。点一行，可在当日排名里找到它。',
+      { span: pSpan, top: PERSIST_TOP });
     let never = false;
     S.map((_, k) => k).sort(byPersist).forEach((k, pos) => {
       if (pos === TOP && N > TOP && persist[k]) h('div', 'split', t('第 {n} 名之后', { n: TOP + 1 }), rowsEl);
-      if (!never && !persist[k]) { never = true; h('div', 'split', t('近 {span} 个交易日从未同时进入前 {top}', { span: pSpan, top: PERSIST_TOP }), rowsEl); }
+      if (!never && !persist[k]) { never = true; h('div', 'split', t('近 {span} 个交易日没有一天同时进前 {top}', { span: pSpan, top: PERSIST_TOP }), rowsEl); }
       const row = h('button', 'row pt' + (pos < TOP && persist[k] > 0 ? '' : ' rest'), null, rowsEl);
       row.type = 'button';
       row.dataset.k = k;
-      row.title = t('{etf} · 点击在右侧表格中定位', { etf: S[k].t + (S[k].name ? ' ' + loc(k, 'name') : '') });
+      row.title = t('在当日排名里找到 {etf}', { etf: S[k].t + (S[k].name ? ' ' + loc(k, 'name') : '') });
       row.addEventListener('click', () => select(k));
       h('span', 'rk', persist[k] ? pos + 1 : '–', row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
       if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
-      h('span', 'num big', persist[k], row);
+      // the count, and a bar of it out of the whole span (decoration: the number says it)
+      const days = h('span', 'days', null, row);
+      const meter = h('span', 'meter', null, days);
+      meter.setAttribute('aria-hidden', 'true');
+      h('i', '', null, meter).style.width = (pSpan ? persist[k] / pSpan * 100 : 0) + '%';
+      h('span', 'num big', persist[k], days);
       h('span', 'num', show(ranks3[k][last]) + ' / ' + show(ranks6[k][last]), row);
       const turn = turnOf(k);   // not "t": that is the translate function here
       h('span', 'num ' + signCls(turn), fmtDiff(turn), row);
@@ -688,8 +811,9 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     rowsEl.replaceChildren();
     const W = WIN[state.win], RR = W.ranks;
     $('win').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === state.win)));
-    $('rank-title').textContent = t('{win} RS 当日排名 · {date}(RS = 名单内 0–99 百分位;超额 = 相对 {bench})',
-      { win: t(W.label), date: dates[last], bench: D.benchmark });
+    $('rank-title').textContent = t('当日排名');
+    $('rank-note').textContent = t('按 {win} RS 从强到弱。RS 是名单内的 0–99 分；超额是比 {bench} 多涨的幅度。',
+      { win: t(W.label), bench: D.benchmark });
     const byRank = (a, b) => (RR[a][last] == null) - (RR[b][last] == null) || (RR[a][last] - RR[b][last]) || (a - b);
     let below = false;
     S.map((_, k) => k).sort(byRank).forEach((k, pos) => {
@@ -705,7 +829,9 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
       h('span', 'num big', show(S[k][W.pk][last]), row);
       h('span', 'num', fmtScore(S[k][W.sk][last]), row);
-      h('span', 'num', Object.values(WIN).map(w => show(w.ranks[k][last])).join(' / '), row);
+      // .wr: on a phone this cell drops to its own line and carries its header as a label
+      h('span', 'num wr', Object.values(WIN).map(w => show(w.ranks[k][last])).join(' / '), row)
+        .dataset.label = t('名次 3M / 6M / 12M');
       if (S[k].holdings) h('span', 'hd', loc(k, 'holdings'), row);
       // per-ETF strongest US constituents on the 3M ladder (etf_holdings_rs), same text as the .txt
       if (S[k].strong) h('span', 'st', strongLine(S[k].strong), row);
@@ -718,13 +844,43 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   // language switch
   const F3 = '0.4·R21 + 0.3·R42 + 0.3·R63', F6 = '0.4·R42 + 0.3·R84 + 0.3·R126',
     F12 = '0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252';
+  // "how to read this page" (closed until opened): one entry per term, each
+  // line either plain text, a formula ({f}) or a state word with its meaning
+  function renderGuide() {
+    const host = $('guide-body');
+    host.replaceChildren();
+    const entry = (term, lines) => {
+      const box = h('div', '', null, host);
+      h('dt', '', term, box);
+      lines.forEach(line => {
+        if (typeof line === 'string') h('dd', '', line, box);
+        else if (line.f) h('dd', 'f', line.f, box);
+        else { const dd = h('dd', '', null, box); h('b', line.cls, line.word, dd); dd.append(line.text); }
+      });
+    };
+    const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN };
+    $('guide-sum').textContent = t('怎么看这个页面');
+    entry(t('RS 评分'), [t('0–99 分，99 最强。把这 {N} 只 ETF 按超额涨幅排队得出，只在这份名单内比较，不是全市场排名。', { N: N })]);
+    entry(t('超额'), [t('ETF 的加权涨幅减去 {bench} 的加权涨幅。正数就是跑赢 {bench}。', { bench: D.benchmark })]);
+    entry(t('三个周期'), [t('3 个月看短期，6 个月看中期，12 个月看长期。越近的涨幅权重越大：'),
+      { f: '3M = ' + F3 }, { f: '6M = ' + F6 }, { f: '12M = ' + F12 }, t('R21 是近 21 个交易日的涨幅，其余类推。')]);
+    entry(t('状态'), [
+      { word: t('领先中'), cls: 'up', text: t('今天 3 个月和 6 个月名次都在前 {top}。', band) },
+      { word: t('回升中'), cls: 'mend', text: t('未领先，3 个月名次近 {turn} 日上升至少 {min} 位。', band) },
+      { word: t('回落中'), cls: 'down', text: t('未领先，3 个月名次近 {turn} 日下降至少 {min} 位。', band) },
+      { word: t('走平'), cls: 'flat', text: t('未领先，3 个月名次近 {turn} 日变化不到 {min} 位。', band) }]);
+    entry(t('3M强'), [t('每只 ETF 的主要美股持仓里，近 3 个月最强的几只，从强到弱。')]);
+    $('built').textContent = t('历史回算 {n} 个交易日。页面生成于 {gen}。', { n: n, gen: D.generated });
+  }
   function renderChrome() {
     document.documentElement.lang = HTML_LANG[state.lang];
-    document.title = t('ETF 相对强度:持续走强 / 当日排名');
-    $('title').textContent = t('ETF 相对强度:持续走强与当日排名');
-    $('sub').textContent = t('数据截至 {date} 美股收盘 · 相对 {bench} · {N} 只 ETF · {n} 个交易日 · RS 评分为名单内百分位(非全市场)· 3 个月 RS = {f3},6 个月 RS = {f6}(看中期趋势),12 个月 RS = {f12}(看长期趋势)· 生成于 {gen}',
-      { date: dates[last], bench: D.benchmark, N: N, n: n, f3: F3, f6: F6, f12: F12, gen: D.generated });
-    header($('persist-head'), [[t('排名')], ['ETF', true], [t('天数')], [t('今天名次\n3M / 6M')], [t('近 {n} 日\n3M', { n: TURN_DAYS })], [t('状态')]]);
+    document.title = t('ETF 相对强度：持续走强 / 当日排名');
+    $('title').textContent = t('ETF 相对强度');
+    $('sub').textContent = t('看哪些 ETF 跑赢 {bench}，哪些一直领先。', { bench: D.benchmark });
+    // second sentence of the intro: English needs the space between sentences, Chinese does not
+    $('asof').textContent = (state.lang === 'en' ? ' ' : '') + t('数据截至 {date} 美股收盘，共 {N} 只 ETF。', { date: dates[last], N: N });
+    renderGuide();
+    header($('persist-head'), [[t('排名')], ['ETF', true], [t('天数')], [t('今天名次\n3M / 6M')], [t('近 {n} 日升降\n3M 名次', { n: TURN_DAYS })], [t('状态')]]);
     header($('rank-head'), [[t('排名')], [t('较前日')], ['ETF', true], ['RS'], [t('超额')], [t('名次\n3M / 6M / 12M')]]);
     $('lang').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === state.lang)));
     $('win').querySelectorAll('button').forEach(b => { b.textContent = t(b.dataset.label); });

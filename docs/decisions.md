@@ -620,3 +620,29 @@ points the other way — a shorter window follows a rotation sooner and
 forgets an older run sooner (on the 2026-12-01 data CIBR was 6th over 63
 days against 2nd over 126). The maximum in the 天数 column is now 63. —
 ETF section.
+
+### 2026-12-03 — ETF RS page: plain-words redesign
+User request: make the Pages site better looking, simple and easy to read,
+with short, clear text. Nothing about the data, the two tables, their
+columns, the 6:4 split, the click-to-find or the language switch changed.
+What did: (1) **copy** — the subtitle was one run of nine `·`-joined facts
+including three formulas, and each card title a parenthesised paragraph.
+Now: title `ETF Relative Strength`, a two-sentence intro, card heads of a
+title plus one sentence, and a closed "How to read this page" `<details>`
+holding the RS / excess definitions, the formulas, the four states (each
+with its rule — they were explained nowhere before) and the build date.
+The header `近 10 日 3M` became `近 10 日升降 / 3M 名次`, English `Chg` became
+`1-day move`, and the English `3M强` label reads `Strongest holdings (3M)`
+(Chinese keeps the `.txt`'s own `3M强`). Chinese strings moved to
+full-width punctuation. (2) **look** — cool grey-green paper, white cards,
+one green (leading / up) and one red; Avenir Next for text and a DIN face
+for the rank, 天数 and RS figures, both system fonts so the page stays one
+self-contained file. (3) the 天数 cell draws its count as a thin bar out of
+the 63 sessions (my addition: it shows the shape of the persistence column
+at a glance; in-cell, not a chart — the 2026-12-01 "no chart" stands).
+(4) **phones** — at 390px the fixed grid columns left the ETF cell ~5px
+wide, so every ticker read "B." / "A."; the name now sits under the ticker
+and the three-window ranks take their own line. Kept on purpose: the red
+rule above the `3M强` line and its larger size (2026-10-31), the "a little"
+green wash + pill for 领先中 (2026-12-02), English by default. — ETF
+section.
