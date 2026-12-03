@@ -646,3 +646,46 @@ and the three-window ranks take their own line. Kept on purpose: the red
 rule above the `3M强` line and its larger size (2026-10-31), the "a little"
 green wash + pill for 领先中 (2026-12-02), English by default. — ETF
 section.
+
+### 2026-12-03 — ETF list audited for purity: 10 swapped, 1 removed (55 → 54)
+User request, following the CIBR → BUG swap of 2026-12-02: every row should
+be a pure play on the theme its name states. All 55 were checked against
+their top-25 holdings and weights (stockanalysis holdings pages, 2026-12-03;
+the shares below are estimates from those 25 rows, not full-portfolio
+figures). **Swapped**, same slot and 中文名 unless noted:
+XHB → **ITB** (homebuilders ~30% → ~65%; XHB's top names were SharkNinja,
+Allegion, Lowe's, Home Depot); URA → **URNM** (URA carried ~13% Korean
+construction / heavy industry plus Itochu, BHP, Sibanye; URNM is uranium
+miners plus ~23% physical uranium trusts); IEO → **FCG** (IEO was ~31%
+refiners; FCG is ~90% upstream E&P, no refiners, ~8% midstream MLPs — it is
+sold as a natural-gas fund, the row keeps 油气勘探开采); QTUM → **WQTM**
+(pure-play quantum names ~5% → ~23%; still not pure, the purest US-listed
+one); REMX → **REXC** (REMX was ~32% lithium plus molybdenum / tungsten /
+titanium; REXC is rare earths only, **ex-China**, so the name became
+稀土 (中国以外)); KOID → **HUMN** (equal-weight component suppliers → robot
+makers and actuator names); AIQ → **BAI** (AIQ is 92 large-cap tech names
+incl. AAPL, NFLX, Tencent; BAI is AI-first but active and overlaps SMH —
+no pure AI ETF exists); COPX → **COPP** (COPX was ~30% diversified miners —
+BHP, Anglo American, Glencore, Boliden, Zijin; COPP is copper miners plus
+~6% physical copper, but ~24% FCX); LIT → **LITP** (RIO alone was ~20% of
+LIT, with TSLA and NAURA behind it; LITP is lithium miners only, so the
+name became 锂矿 — the battery-chain row is gone); POWR → **POW** (POWR
+was ~40% utilities + ~11% gas producers, a blend of XLU and GRID; POW is
+mostly electrical equipment, ~17% utilities, global; name
+电气化与电力设备). **Removed:** UFO (~37% not space: SIRI, GRMN, TRMB,
+CMCSA and the defence primes; NASA already covers space and is purer).
+**Accepted costs:** REXC listed 2026-04-15, so it has no 12M rank until
+~2027-04 (3M / 6M fine); several of the new rows are small and thinly
+traded — LITP ($21M AUM, ~$0.2M a day, a closure risk), POW ($57M, ~$0.8M
+a day), REXC ($67M), HUMN ($84M), COPP ($189M), WQTM ($264M). I first
+advised keeping LIT and COPX and dropping POWR for that reason; the user
+chose purity over size for all three. A fund that closes shows up as a
+row with no data — replace it then. **Looked at and left alone:** DTCR,
+ICLN, MOO, PAVE, NLR and GRID are not pure either, but every alternative
+checked was worse
+(SRVR / IDGT also hold towers, NUKZ holds LMT and regulated utilities,
+ACES / PBW / QCLN hold TSLA and chip names, VEGI is 31% DE). The static
+holdings lines, `names_en` and `terms_en` were updated in the same change
+(glossary entries that no line uses any more were dropped). The first run
+marks the ten new tickers `新` and shifts everyone else's rank marker
+once. — ETF section.
