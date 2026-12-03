@@ -608,3 +608,15 @@ it is the US session, one calendar day behind HKT in the morning, and read
 as a stale page. And (user): 领先中 rows of the 持续走强 table are set off
 "a little" — a light green wash on the row plus the state as a pill, no
 bolder than that; the other states keep plain coloured text. — ETF section.
+
+### 2026-12-03 — ETF RS page: 持续走强 counts over 63 sessions, not 126
+User decision, after two days with the live page: the persistence table
+should count over three months of trading days, not six — `PERSIST_DAYS`
+126 → 63. Nothing else moves: a day still counts only when the 3M **and**
+the 6M rank are both ≤ 10, ties still break on today's 3M + 6M rank, and
+the 近 10 日 change and the states are unchanged. This reverses the window
+picked on 2026-12-01; the trade-off recorded there still holds and now
+points the other way — a shorter window follows a rotation sooner and
+forgets an older run sooner (on the 2026-12-01 data CIBR was 6th over 63
+days against 2nd over 126). The maximum in the 天数 column is now 63. —
+ETF section.

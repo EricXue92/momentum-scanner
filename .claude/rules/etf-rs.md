@@ -163,7 +163,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   64-252 bars keeps its 3M values with null 12M (null 6M below 127);
   `run_etf_rs` passes the ranked tickers only.
   **持续走强 table** (left; `renderPersist`): days of the last
-  `PERSIST_DAYS` (126) on which the 3M **and** the 6M rank were both ≤
+  `PERSIST_DAYS` (63, ~3 months; was 126 until 2026-12-03, → decisions) on which the 3M **and** the 6M rank were both ≤
   `PERSIST_TOP` (10) — always these two windows, never the window control;
   ties by today's 3M + 6M rank. Six columns, one line per ETF: 排名 | ETF |
   天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态, **no holdings / `3M强:` lines**

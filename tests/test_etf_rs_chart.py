@@ -440,9 +440,9 @@ def test_page_is_two_tables_side_by_side_and_the_chart_is_gone():
     assert "b.addEventListener('click', () => { state.win = value; store.set('win', value); renderRank(); });" in html
 
 
-def test_persistence_table_counts_days_inside_both_top_bands_over_126_days():
+def test_persistence_table_counts_days_inside_both_top_bands_over_63_days():
     html = etf_rs_chart._TEMPLATE
-    assert "const PERSIST_DAYS = 126, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;" in html
+    assert "const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;" in html
     # a day counts only when BOTH the 3M and the 6M rank are inside the band —
     # fixed rank tables, so the other table's window control cannot change it
     assert "if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;" in html

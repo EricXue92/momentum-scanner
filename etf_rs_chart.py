@@ -11,7 +11,7 @@ and renders one self-contained HTML page:
 were removed on 2026-12-01, user decision → decisions; the file and module
 names are historical):
 
-* **持续走强** (persistence): the number of the last 126 trading days on which
+* **持续走强** (persistence): the number of the last 63 trading days on which
   an ETF ranked inside the top 10 on both the 3M and the 6M window, with
   today's two ranks, the 3M rank's 10-session change and a state — a name
   that led for months and dipped last week still leads this table, where
@@ -590,7 +590,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   // 持续走强: days of the last PERSIST_DAYS on which a series ranked inside the top
   // PERSIST_TOP on BOTH the 3M and the 6M window. Always these two windows — the
   // RS window control of the other table does not change it.
-  const PERSIST_DAYS = 126, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;
+  const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;
   const inBand = r => r != null && r <= PERSIST_TOP;
   const pSpan = Math.min(PERSIST_DAYS, n);
   const persist = S.map((_, k) => {
