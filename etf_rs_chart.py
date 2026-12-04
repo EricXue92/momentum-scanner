@@ -371,7 +371,7 @@ _TEMPLATE = r"""<!doctype html>
   --ink: #16221c; --ink2: #47554d; --muted: #66736b;
   --grid: #e1e7e2; --border: #d2dbd5;
   --up: #0a6a41; --down: #b8372e; --mend: #2f7f5a; --hl: #ffeaa6;
-  --lead: rgba(10,106,65,0.06); --lead-on: rgba(10,106,65,0.14);
+  --lead: #c6ebd4; --lead-on: #b0e2c3; --lead-track: rgba(10,106,65,0.2); --on-up: #ffffff;
   --track: #e4eae5; --fill: #a3b0a8;
   /* text: Avenir Next where it exists; figures: a DIN face, the lettering of scoreboards */
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -387,7 +387,7 @@ _TEMPLATE = r"""<!doctype html>
     --ink: #edf2ee; --ink2: #b6c1ba; --muted: #8b978f;
     --grid: #27312b; --border: #323e37;
     --up: #56c593; --down: #f08276; --mend: #8fd3b0; --hl: #4d4215;
-    --lead: rgba(86,197,147,0.08); --lead-on: rgba(86,197,147,0.2);
+    --lead: #1e4a36; --lead-on: #265c43; --lead-track: rgba(86,197,147,0.25); --on-up: #0f1512;
     --track: #2a352f; --fill: #617067;
   }
 }
@@ -452,11 +452,14 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outl
 .thead .l { text-align: left; }
 .row { display: grid; align-items: baseline; padding: 7px 18px; border-bottom: 1px solid var(--grid); }
 .row:hover { background: var(--band); }
-/* 领先中 (inside the top band on both windows today): a light green wash on the
-   row and the state as a pill — before .row.sel, so a selected row keeps its own colour */
+/* 领先中 (inside the top band on both windows today): a saturated green fill on the
+   row (clearly apart from the grey-green .split bands), a green bar down its left
+   edge and the state as a solid pill — before .row.sel, so a selected row keeps
+   its own colour and bar */
 .row.lead { background: var(--lead); }
+.row.lead { box-shadow: inset 4px 0 0 var(--up); }
 .row.lead:hover { background: var(--lead-on); }
-.row.lead .state { justify-self: end; padding: 0 8px; border-radius: 999px; background: var(--lead-on); }
+.row.lead .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--up); color: var(--on-up); font-weight: 700; }
 /* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */
 button.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none;
   border: 0; border-bottom: 1px solid var(--grid); cursor: pointer; }
@@ -474,6 +477,8 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
 .meter { flex: 1; align-self: center; height: 5px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--fill); }
 .row.lead .meter i { background: var(--up); }
+.row.lead .meter { background: var(--lead-track); }
+.row.lead .rk { color: var(--ink2); }
 .row.sel .meter { background: rgba(0,0,0,0.12); }
 .row .hd { grid-column: 3 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .row .st { grid-column: 3 / -1; color: var(--ink); font-size: 13.5px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--down); font-variant-numeric: tabular-nums; }

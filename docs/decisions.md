@@ -734,3 +734,14 @@ NLR and URNM do not isolate. It has 35 bars, so `rank_etfs` leaves it out
 until the 64th (~2027-01-15); the row appears by itself then. COAL and HYDR
 (pure, weak) were offered and not taken; WATS, ZDAY, PHOX and PEPT stay out
 on purity or duplication, not size. — ETF section.
+
+### 2026-12-04 — ETF RS page: 领先中 rows marked harder
+User, twice the same day: the 领先中 marker should be more obvious, then
+"deepen the background or use a striking colour". The 2026-12-02 look (a 6%
+green wash, a pale pill) read almost like the grey-green `.split` bands.
+Now: a solid saturated green fill (`--lead` #c6ebd4, dark #1e4a36), a 4px
+green bar down the left edge, the state as a solid green pill with
+`--on-up` text, and the bar's track tinted (`--lead-track`) so it still
+shows on the fill. Still the persistence table only; `.row.sel` comes later
+in the sheet, so a picked row keeps its yellow and its ink bar. Checked in
+a browser at desktop, dark and phone widths. — ETF section.
