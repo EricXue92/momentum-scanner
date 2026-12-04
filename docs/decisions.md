@@ -690,7 +690,7 @@ holdings lines, `names_en` and `terms_en` were updated in the same change
 marks the ten new tickers `新` and shifts everyone else's rank marker
 once. — ETF section.
 
-### 2026-12-04 — ETF list: six industry rows added (54 → 60), NASA → ORBX
+### 2026-12-04 — ETF list: six industry rows and SMRZ added (54 → 61), NASA → ORBX
 User request: look for what the list lacks, and re-check purity. A second
 pass over all 54 with weighted top-25 holdings (stockanalysis, 2026-12-04)
 found no row to swap: BUG is the purest of the four cybersecurity funds
@@ -724,4 +724,13 @@ SETM, SLX. **Too small yet, same themes worth a later look:** SMRZ (small
 modular reactors, $2M), ZDAY (AI cyber defense, $6M), WATS (battery
 storage, $0.5M), PEPT (peptides, $3M). BUG's static holdings line was
 refreshed the same day (the 2026-12-02 yfinance top 10 lacked NET, AKAM, S,
-SAIL). The first run marks the six and ORBX `新`. — ETF section.
+SAIL). The first run marks the six and ORBX `新`. **Fund size is not a
+criterion** (user, same day): the ETFs are a sector-strength gauge, the
+user trades the constituents, never the fund — so do not hold a purer fund
+back for its AUM or volume. On that basis **SMRZ** 小型模块化核反应堆 (SMR)
+(Global X, $2M, listed 2026-10-14) was added after all: OKLO, X-Energy,
+NuScale, NANO Nuclear, Terrestrial Energy, partly through swaps — a theme
+NLR and URNM do not isolate. It has 35 bars, so `rank_etfs` leaves it out
+until the 64th (~2027-01-15); the row appears by itself then. COAL and HYDR
+(pure, weak) were offered and not taken; WATS, ZDAY, PHOX and PEPT stay out
+on purity or duplication, not size. — ETF section.

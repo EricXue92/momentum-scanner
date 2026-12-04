@@ -220,13 +220,14 @@ HUMN = "人形机器人"
 # --- 2026-11-25 加入 ---
 XRT  = "零售"
 IBB  = "生物科技 (市值加权)"   # 名字必须和 XBI 的 "生物科技" 不同, 否则同名只显示较强的一只
-# --- 2026-12-04 加入 (补行业缺口, 54 → 60 只; 依据见 docs/decisions.md 同日条目) ---
+# --- 2026-12-04 加入 (补行业缺口 6 只 + SMRZ, 54 → 61 只; 依据见 docs/decisions.md 同日条目) ---
 XPH  = "制药"
 KIE  = "保险"
 WCLD = "云软件 (SaaS)"
 MLPX = "油气中游管道"
 IHF  = "医疗服务与医保"
 BOAT = "航运"
+SMRZ = "小型模块化核反应堆 (SMR)"   # 2026-10-14 上市, 约 2027-01-15 满 64 根 K 线后才有 3M 名次, 之前不出现在排名里
 # --- 宽基 / 原材料 (2026-09-26 加入; QQQ/IWM/RSP 2026-10-14 移除) ---
 XLB  = "原材料"
 # 2026-10-14 移除: QQQ IWM RSP USO GLD SLV EWJ EWY BTCUSD ETHUSD (不参与计算也不展示)
@@ -311,6 +312,7 @@ WCLD = "NTSK、OKTA、BRZE、ZS、TENB、AVPT、KVYO、BILL、SAIL、FROG (近�
 MLPX = "WMB、ENB、TRP、LNG、TRGP、KMI、PPL(Pembina)、ET、OKE、MPLX"
 IHF  = "UNH、CVS、ELV、HCA、HUM、VEEV、CI、CNC、LH、DGX"
 BOAT = "FRO、011200(HMM)、9104(商船三井)、1308(海丰国际)、9107(川崎汽船)、0316(东方海外)、INSW、MAERSK.B(马士基)、HAFNI(挪威)、CICOF(中远海控)"
+SMRZ = "IMSR、NNE、OKLO、XE、SMR、GEV、034020(斗山能源)、BWXT、052690(韩国电力技术)、LEU (OKLO / XE / SMR 含互换敞口)"
 # --- 宽基 / 原材料 ---
 XLB  = "LIN、NEM、FCX、ECL、SHW、VMC、MLM、APD、CRH、STLD"
 
@@ -377,6 +379,7 @@ WCLD = "Cloud Software (SaaS)"
 MLPX = "Midstream Pipelines"
 IHF  = "Health Care Providers & Managed Care"
 BOAT = "Shipping"
+SMRZ = "Small Modular Reactors (SMR)"
 XLB  = "Materials"
 
 # 持仓行的英文术语表: 中文片段 → 英文。英文界面的持仓行 = 上面 [etf_rs.holdings] 的同一行
@@ -426,6 +429,8 @@ XLB  = "Materials"
 "东方海外" = "Orient Overseas"
 "马士基" = "Maersk"
 "中远海控" = "COSCO Shipping Holdings"
+"斗山能源" = "Doosan Enerbility"
+"韩国电力技术" = "KEPCO E&C"
 # --- 国家 / 地区 ---
 "(互换)" = "(swap)"
 "(以色列)" = "(Israel)"
@@ -441,6 +446,7 @@ XLB  = "Materials"
 # --- 备注 ---
 "不适用: 主要资产为比特币" = "n/a: the fund holds bitcoin"
 "合并股票+互换敞口" = "stock + swap exposure combined"
+"含互换敞口" = "incl. swap exposure"
 "底层公司敞口" = "underlying company exposure"
 "官网" = "site"
 "整理日" = "as of"
