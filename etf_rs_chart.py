@@ -371,7 +371,7 @@ _TEMPLATE = r"""<!doctype html>
   --ink: #16221c; --ink2: #47554d; --muted: #66736b;
   --grid: #e1e7e2; --border: #d2dbd5;
   --up: #0a6a41; --down: #b8372e; --mend: #2f7f5a; --hl: #ffeaa6;
-  --lead: #c6ebd4; --lead-on: #b0e2c3; --lead-track: rgba(10,106,65,0.2); --on-up: #ffffff;
+  --lead: #dcf3e4; --lead-on: #c9ecd6; --lead-track: rgba(10,106,65,0.16); --on-up: #ffffff;
   --track: #e4eae5; --fill: #a3b0a8;
   /* text: Avenir Next where it exists; figures: a DIN face, the lettering of scoreboards */
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -387,7 +387,7 @@ _TEMPLATE = r"""<!doctype html>
     --ink: #edf2ee; --ink2: #b6c1ba; --muted: #8b978f;
     --grid: #27312b; --border: #323e37;
     --up: #56c593; --down: #f08276; --mend: #8fd3b0; --hl: #4d4215;
-    --lead: #1e4a36; --lead-on: #265c43; --lead-track: rgba(86,197,147,0.25); --on-up: #0f1512;
+    --lead: #1a3a2c; --lead-on: #214a38; --lead-track: rgba(86,197,147,0.22); --on-up: #0f1512;
     --track: #2a352f; --fill: #617067;
   }
 }

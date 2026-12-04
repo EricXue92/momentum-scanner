@@ -739,7 +739,9 @@ on purity or duplication, not size. — ETF section.
 User, twice the same day: the 领先中 marker should be more obvious, then
 "deepen the background or use a striking colour". The 2026-12-02 look (a 6%
 green wash, a pale pill) read almost like the grey-green `.split` bands.
-Now: a solid saturated green fill (`--lead` #c6ebd4, dark #1e4a36), a 4px
+Now: a solid green fill (`--lead` #dcf3e4, dark #1a3a2c — the first try,
+#c6ebd4 / #1e4a36, was "too deep" for the user and was lightened the same
+day), a 4px
 green bar down the left edge, the state as a solid green pill with
 `--on-up` text, and the bar's track tinted (`--lead-track`) so it still
 shows on the fill. Still the persistence table only; `.row.sel` comes later
