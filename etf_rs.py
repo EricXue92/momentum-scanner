@@ -92,7 +92,8 @@ def _text_table(cfg_table, upper_keys: bool = False) -> dict[str, str]:
     """A ``{key: text}`` config table with blanks dropped — the page's
     English side: ``[etf_rs.names_en]`` (ticker → English name, keys
     upper-cased) and the ``[etf_rs.terms_en]`` glossary (Chinese fragment →
-    English, keys as written)."""
+    English, keys as written) — and ``[etf_rs.weighting]`` (ticker → one of
+    the page's five weighting words, keys upper-cased)."""
     if not isinstance(cfg_table, dict):
         return {}
     out: dict[str, str] = {}
@@ -410,6 +411,7 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
             top_n=int(cfg.get("chart_top_n", 20)), extras=extras,
             names_en=_text_table(cfg.get("names_en", {}), upper_keys=True),
             terms_en=_text_table(cfg.get("terms_en", {})),
+            weighting=_text_table(cfg.get("weighting", {}), upper_keys=True),
         )
     except Exception as e:
         logger.warning(f"[{_LABEL}] trend chart failed, ranking unaffected: {e}")

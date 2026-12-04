@@ -178,6 +178,7 @@ def test_render_embeds_series_in_given_order_with_names_holdings_and_percent_sco
         "s6": [None] * len(hist), "p6": [None] * len(hist),    # no 6M history given
         "s12": [None] * len(hist), "p12": [None] * len(hist),  # no 12M history given
         "strong": "",  # no extras given
+        "w": "",       # no weighting given
     }
     assert data["series"][0]["holdings"] == ""
 
@@ -342,7 +343,7 @@ def test_page_has_a_12m_window_and_nothing_left_of_the_1m_one():
     html = etf_rs_chart.render_html(
         etf_rs_chart.score_history(_klines(), ["AAA", "BBB"], "SPY"), {}, {}, "SPY", date(2026, 9, 12))
     for series in _payload(html)["series"]:
-        assert set(series) == {"t", "name", "holdings", "strong", "s", "p", "s6", "p6", "s12", "p12"}
+        assert set(series) == {"t", "name", "holdings", "strong", "w", "s", "p", "s6", "p6", "s12", "p12"}
     for there in ("['12 个月 RS', '12m']", "0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252"):
         assert there in html, there
     for gone in ("1 个月", "1M", "'1m'", "ranks1[", ".s1[", ".p1[", "R5 "):
@@ -616,6 +617,7 @@ def test_every_ui_string_has_an_english_form():
     # strings that reach t() through a variable: window labels and row states
     used |= {"3 个月 RS", "6 个月 RS", "12 个月 RS", "3 个月", "6 个月", "12 个月",
              "领先中", "回升中", "回落中", "走平"}
+    used |= WEIGHTING_WORDS   # the weighting tag: t(S[k].w)
     assert len(used) > 20
     missing = sorted(k for k in used if "en: '" not in msg.get(k, ""))
     assert not missing, missing
@@ -691,6 +693,54 @@ def test_run_hands_the_config_english_tables_to_the_chart(tmp_path, monkeypatch)
     etf_rs.run_etf_rs(cfg, tmp_path, date(2026, 9, 12), holdings_rs=False)
     assert seen["names_en"] == {"AAA": "Alpha"}
     assert seen["terms_en"] == {"三星电子": "Samsung Electronics"}
+
+
+#: the five words ``[etf_rs.weighting]`` may use — each is a message key of the page
+WEIGHTING_WORDS = {"等权", "市值加权", "规则加权", "主动管理", "单一资产"}
+
+
+def test_weighting_is_embedded_per_series_and_drawn_after_the_ticker_in_both_tables(tmp_path):
+    out = etf_rs_chart.write_trend_chart(
+        _klines(), ["AAA", "BBB"], "SPY", {}, {}, tmp_path, date(2026, 9, 12),
+        weighting={"AAA": "等权"},
+    )
+    html = out.read_text(encoding="utf-8")
+    assert {s["t"]: s["w"] for s in _payload(html)["series"]} == {"AAA": "等权", "BBB": ""}
+    # one helper, called right after the ticker in each table; no word → no tag
+    assert "function weightTag(k, who) { if (S[k].w) h('span', 'wt', t(S[k].w), who); }" in html
+    for fn, end in (("function renderPersist()", "function delta("), ("function renderRank()", "// ---------- boot")):
+        body = html[html.index(fn):html.index(end)]
+        assert "h('span', 'tk', S[k].t, who);\n      weightTag(k, who);" in body, fn
+    assert ".row .wt {" in html
+    # the closed-by-default guide explains the five words
+    guide = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
+    for word in WEIGHTING_WORDS:
+        assert f"t('{word}')" in guide, word
+
+
+def test_run_hands_the_config_weighting_to_the_chart(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(etf_rs, "_fetch_klines", lambda tickers: _klines())
+    monkeypatch.setattr(etf_rs_chart, "write_trend_chart", lambda *a, **kw: seen.update(kw))
+    cfg = {"tickers": {"AAA": "甲", "BBB": "乙"}, "benchmark": "SPY",
+           "weighting": {"aaa": " 等权 ", "BBB": ""}}
+    etf_rs.run_etf_rs(cfg, tmp_path, date(2026, 9, 12), holdings_rs=False)
+    assert seen["weighting"] == {"AAA": "等权"}
+
+
+def test_live_config_gives_every_etf_one_of_the_five_weighting_words():
+    import tomllib
+    from pathlib import Path
+    with open(Path(__file__).resolve().parents[1] / "config.toml", "rb") as f:
+        cfg = tomllib.load(f)["etf_rs"]
+    names = etf_rs._normalise(cfg["tickers"])
+    weighting = etf_rs._text_table(cfg.get("weighting", {}), upper_keys=True)
+    missing = [t for t in names if t not in weighting]
+    unknown = {t: w for t, w in weighting.items() if w not in WEIGHTING_WORDS}
+    stale = [t for t in weighting if t not in names]
+    assert not missing, f"add to [etf_rs.weighting]: {missing}"
+    assert not unknown, f"[etf_rs.weighting] takes only {sorted(WEIGHTING_WORDS)}: {unknown}"
+    assert not stale, f"[etf_rs.weighting] rows for ETFs no longer listed: {stale}"
 
 
 def test_live_config_is_fully_translated_for_the_english_view():

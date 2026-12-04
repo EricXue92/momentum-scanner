@@ -747,3 +747,31 @@ bar down the left edge that the first round added was not wanted — do not
 bring it back. Still the persistence table only; `.row.sel` comes later in
 the sheet, so a picked row keeps its yellow and its ink bar. Checked in
 a browser at desktop, dark and phone widths. — ETF section.
+
+### 2026-12-04 — ETF list: four names corrected, weighting tag on the page
+User request: check every ETF's Chinese name, and mark each ETF as equal
+weight or cap-weighted. **Names** — all 61 were read against the fund's
+own name and index; four changed: MOO 农业 → **农业综合企业** (VanEck
+Agribusiness: seed, fertiliser, machinery, animal health — not farming),
+ORBX 太空经济 → **太空科技** (the name was NASA's; the fund is Global X
+Space Tech), GRID 电网升级与电气化 → **智能电网基础设施** (the fund's own
+name, and no longer a near-twin of POW's 电气化与电力设备), XME 金属采矿 →
+**金属与采矿** (S&P Metals & Mining: ~30% is steel makers, which are metals,
+not mining). `names_en` follows for ORBX and GRID. Left as they are on
+purpose: FCG 油气勘探开采 (the fund is sold as a natural-gas fund, the row
+is named for what it holds, → 2026-12-03), WCLD 云软件 (SaaS) (fund name:
+Cloud Computing; it holds SaaS only), IBB 生物科技 (市值加权) (the suffix
+now repeats the tag, but two rows may not share a name). **Weighting** —
+a new `[etf_rs.weighting]` table and a small tag after the ticker in both
+tables. Five words, not two, because 15 of the 61 are neither: 等权 7 (XBI,
+KRE, XME, XRT, XPH, KIE, WCLD), 市值加权 39 (plain, capped or
+purity-tiered "modified" cap weight — the largest names drive all of
+them), 规则加权 4 (JETS fixed tiers, FFTY by IBD rank, WQTM by purity
+score, FCG), 主动管理 10 (DRAM, DXYZ, BAI, ARKK, ARKG, POW, FOTO, NCLD,
+HUMN, SMRZ), 单一资产 1 (IBIT). Sources: each fund's description
+(stockanalysis, issuer pages) checked against that day's top-25 weights.
+**FCG is the uncertain one**: FactSet's 2017 methodology says modified
+market-cap weighted, ETFdb and TradingView list it as equal, First Trust's
+page could not be reached, and the weights run 5.1% (COP) to 1.8% (#25) —
+far flatter than size — so it sits under 规则加权 until someone reads the
+current rulebook. — ETF section.

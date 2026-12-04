@@ -268,6 +268,7 @@ def render_html(
     history_6m: pd.DataFrame | None = None,
     names_en: dict[str, str] | None = None,
     terms_en: dict[str, str] | None = None,
+    weighting: dict[str, str] | None = None,
 ) -> str:
     """The self-contained page. Series keep ``history``'s column order (the
     caller passes today's ranking order, strongest first); per day it embeds
@@ -280,7 +281,10 @@ def render_html(
     verbatim as ``strong`` ("" when absent) and shown under the holdings
     in the 当日排名 table. ``names_en`` / ``terms_en`` feed the English side
     of the ``tr`` block (``translations``); the series themselves stay in
-    Simplified Chinese."""
+    Simplified Chinese. ``weighting`` (ticker → 等权 / 市值加权 / 规则加权 /
+    主动管理 / 单一资产, ``[etf_rs.weighting]``) is embedded as ``w`` ("" when
+    absent) and drawn as a small tag after the ticker in both tables; the
+    word is a message key of the page, so it follows the language switch."""
     pct = percentile_history(history)
     h6, p6 = _aligned_window(history_6m, history)
     h12, p12 = _aligned_window(history_12m, history)
@@ -296,6 +300,7 @@ def render_html(
                 "name": names.get(t, ""),
                 "holdings": holdings.get(t, ""),
                 "strong": (extras or {}).get(t, ""),
+                "w": (weighting or {}).get(t, ""),
                 "s": [None if pd.isna(v) else round(float(v) * 100, 2) for v in history[t]],
                 "p": [None if pd.isna(v) else int(v) for v in pct[t]],
                 "s6": [None if pd.isna(v) else round(float(v) * 100, 2) for v in h6[t]],
@@ -323,6 +328,7 @@ def write_trend_chart(
     extras: dict[str, str] | None = None,
     names_en: dict[str, str] | None = None,
     terms_en: dict[str, str] | None = None,
+    weighting: dict[str, str] | None = None,
 ) -> Path | None:
     """Write ``Reports/ETF/etf_rs_trend.html`` (overwritten every run) for
     ``tickers`` in the given order — 3M history plus the 6M and 12M ladders'
@@ -349,7 +355,7 @@ def write_trend_chart(
     out = target / _FILENAME
     out.write_text(render_html(history, names, holdings, benchmark, today, top_n, history_12m,
                                extras=extras, history_6m=history_6m,
-                               names_en=names_en, terms_en=terms_en),
+                               names_en=names_en, terms_en=terms_en, weighting=weighting),
                    encoding="utf-8")
     logger.info(
         f"[{_LABEL}] trend chart: {len(history.columns)} ETFs x {len(history)} days "
@@ -466,6 +472,12 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
 .row .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .tk { font-weight: 650; letter-spacing: 0.01em; }
 .row .nm { color: var(--ink2); margin-left: 7px; }
+/* weighting tag ([etf_rs.weighting]): right after the ticker, so a long name never cuts it off */
+.row .wt { position: relative; top: -1px; margin-left: 6px; padding: 0 5px; border-radius: 4px;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  color: var(--muted); font-size: 10.5px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+/* the ranking table's ETF cell is narrow: with the tag in it a long name wraps instead of being cut */
+.row.rt .who { white-space: normal; }
 .row .num, .row .state { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
 .row .big { font-family: var(--fig); font-size: 16px; line-height: 1.2; font-weight: 700; }
 .row .state { font-size: 12px; font-weight: 650; }
@@ -626,6 +638,32 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       hant: '未領先，3 個月名次近 {turn} 日變化不到 {min} 位。',
     },
     '3M强': { en: 'Strongest holdings (3M)', hant: '3M強' },
+    '加权方式': { en: 'Weighting', hant: '加權方式' },
+    '等权': { en: 'Equal wt', hant: '等權' },
+    '市值加权': { en: 'Cap wt', hant: '市值加權' },
+    '规则加权': { en: 'Rules', hant: '規則加權' },
+    '主动管理': { en: 'Active', hant: '主動管理' },
+    '单一资产': { en: 'Single asset', hant: '單一資產' },
+    '每只成分股权重大致相同，反映板块里多数股票的表现。': {
+      en: 'Every holding has about the same weight; it shows how most stocks in the group are doing.',
+      hant: '每隻成分股權重大致相同，反映板塊內多數股票的表現。',
+    },
+    '市值越大权重越高，多数带单只上限；走势主要由龙头股决定。': {
+      en: 'Bigger companies weigh more, most with a per-stock cap; the largest names drive it.',
+      hant: '市值越大權重越高，多數帶單隻上限；走勢主要由龍頭股決定。',
+    },
+    '按指数自己的规则定权重，例如排名、固定档位或业务纯度；既非等权也非市值。': {
+      en: 'Weights follow the index’s own rules, such as rank, fixed tiers or business purity; neither equal nor by size.',
+      hant: '按指數自己的規則定權重，例如排名、固定檔位或業務純度；既非等權也非市值。',
+    },
+    '没有固定指数，权重由基金经理决定。': {
+      en: 'No fixed index; the manager sets the weights.',
+      hant: '沒有固定指數，權重由基金經理決定。',
+    },
+    '只持有一种资产，例如比特币。': {
+      en: 'Holds a single asset, such as bitcoin.',
+      hant: '只持有一種資產，例如比特幣。',
+    },
     '每只 ETF 的主要美股持仓里，近 3 个月最强的几只，从强到弱。': {
       en: 'The strongest of each ETF’s main US-listed holdings over 3 months, strongest first.',
       hant: '每隻 ETF 的主要美股持倉裏，近 3 個月最強的幾隻，從強到弱。',
@@ -765,6 +803,9 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     markSelected(true);
   }
 
+  // weighting tag after the ticker in both tables; the word is a MSG key (no entry → nothing drawn)
+  function weightTag(k, who) { if (S[k].w) h('span', 'wt', t(S[k].w), who); }
+
   // ---------- 持续走强 table: 排名 | ETF | 天数 | 今天名次 3M / 6M | 近 10 日 3M | 状态 ----------
   function renderPersist() {
     const rowsEl = $('persist-rows');
@@ -784,6 +825,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       h('span', 'rk', persist[k] ? pos + 1 : '–', row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
+      weightTag(k, who);
       if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
       // the count, and a bar of it out of the whole span (decoration: the number says it)
       const days = h('span', 'days', null, row);
@@ -829,6 +871,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       h('span', 'num ' + cls, txt, row);
       const who = h('span', 'who', null, row);
       h('span', 'tk', S[k].t, who);
+      weightTag(k, who);
       if (S[k].name) h('span', 'nm', loc(k, 'name'), who);
       h('span', 'num big', show(S[k][W.pk][last]), row);
       h('span', 'num', fmtScore(S[k][W.sk][last]), row);
@@ -873,6 +916,12 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       { word: t('回落中'), cls: 'down', text: t('未领先，3 个月名次近 {turn} 日下降至少 {min} 位。', band) },
       { word: t('走平'), cls: 'flat', text: t('未领先，3 个月名次近 {turn} 日变化不到 {min} 位。', band) }]);
     entry(t('3M强'), [t('每只 ETF 的主要美股持仓里，近 3 个月最强的几只，从强到弱。')]);
+    entry(t('加权方式'), [
+      { word: t('等权'), cls: '', text: t('每只成分股权重大致相同，反映板块里多数股票的表现。') },
+      { word: t('市值加权'), cls: '', text: t('市值越大权重越高，多数带单只上限；走势主要由龙头股决定。') },
+      { word: t('规则加权'), cls: '', text: t('按指数自己的规则定权重，例如排名、固定档位或业务纯度；既非等权也非市值。') },
+      { word: t('主动管理'), cls: '', text: t('没有固定指数，权重由基金经理决定。') },
+      { word: t('单一资产'), cls: '', text: t('只持有一种资产，例如比特币。') }]);
     $('built').textContent = t('历史回算 {n} 个交易日。页面生成于 {gen}。', { n: n, gen: D.generated });
   }
   function renderChrome() {

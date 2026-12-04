@@ -177,6 +177,16 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   **no edge bar** (the user took it out); user, 2026-12-02, made stronger
   2026-12-04, → decisions) — the CSS rules sit before `.row.sel`, so a
   selected row keeps the selection colour.
+  **Weighting tag** (both tables; user, 2026-12-04, → decisions): the
+  `[etf_rs.weighting]` table (ticker → 等权 / 市值加权 / 规则加权 / 主动管理 /
+  单一资产, **only these five words** — each is a message key of the page
+  with its English and Traditional form) travels as `w` per series and is
+  drawn by `weightTag` as a small `.wt` tag **right after the ticker**, so a
+  long name never cuts it off; in the ranking table the ETF cell wraps
+  (`.row.rt .who`) instead of truncating. No word → no tag. The guide
+  explains the five. **A new ETF needs a `[etf_rs.weighting]` line** — a
+  test reads the live `config.toml` and fails on a missing, unknown or
+  stale row. Page only: the `.txt` carries no weighting.
   **当日排名 table** (right; `renderRank`): today's ranking on the window
   picked by the page's one control (`WIN`, saved, validated against its
   keys) — 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M, then each
