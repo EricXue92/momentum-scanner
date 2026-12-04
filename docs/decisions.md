@@ -775,3 +775,12 @@ market-cap weighted, ETFdb and TradingView list it as equal, First Trust's
 page could not be reached, and the weights run 5.1% (COP) to 1.8% (#25) —
 far flatter than size — so it sits under 规则加权 until someone reads the
 current rulebook. — ETF section.
+
+### 2026-12-04 — ETF RS page: weighting tag switched off
+User, an hour after it went live: "do not show 等权 / 市值加权 … for now".
+`[etf_rs].show_weighting = false` (the code-side default is off too): the
+run passes no weighting, so `w` is empty, `weightTag` draws nothing and the
+guide's 加权方式 entry is skipped. Nothing was removed — the
+`[etf_rs.weighting]` table, its live-config test, the tag CSS / JS and the
+translations stay, so turning it back on is one config line. The four
+corrected names stay. — ETF section.

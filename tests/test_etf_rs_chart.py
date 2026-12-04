@@ -712,8 +712,9 @@ def test_weighting_is_embedded_per_series_and_drawn_after_the_ticker_in_both_tab
         body = html[html.index(fn):html.index(end)]
         assert "h('span', 'tk', S[k].t, who);\n      weightTag(k, who);" in body, fn
     assert ".row .wt {" in html
-    # the closed-by-default guide explains the five words
+    # the closed-by-default guide explains the five words — only on a page that carries tags
     guide = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
+    assert "if (S.some(s => s.w)) entry(t('加权方式'), [" in guide
     for word in WEIGHTING_WORDS:
         assert f"t('{word}')" in guide, word
 
@@ -724,7 +725,10 @@ def test_run_hands_the_config_weighting_to_the_chart(tmp_path, monkeypatch):
     monkeypatch.setattr(etf_rs_chart, "write_trend_chart", lambda *a, **kw: seen.update(kw))
     cfg = {"tickers": {"AAA": "甲", "BBB": "乙"}, "benchmark": "SPY",
            "weighting": {"aaa": " 等权 ", "BBB": ""}}
+    # off unless asked for: the table stays in config, the page shows no tag
     etf_rs.run_etf_rs(cfg, tmp_path, date(2026, 9, 12), holdings_rs=False)
+    assert seen["weighting"] is None
+    etf_rs.run_etf_rs({**cfg, "show_weighting": True}, tmp_path, date(2026, 9, 12), holdings_rs=False)
     assert seen["weighting"] == {"AAA": "等权"}
 
 

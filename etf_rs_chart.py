@@ -916,7 +916,8 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       { word: t('回落中'), cls: 'down', text: t('未领先，3 个月名次近 {turn} 日下降至少 {min} 位。', band) },
       { word: t('走平'), cls: 'flat', text: t('未领先，3 个月名次近 {turn} 日变化不到 {min} 位。', band) }]);
     entry(t('3M强'), [t('每只 ETF 的主要美股持仓里，近 3 个月最强的几只，从强到弱。')]);
-    entry(t('加权方式'), [
+    // only when the page carries weighting tags ([etf_rs].show_weighting)
+    if (S.some(s => s.w)) entry(t('加权方式'), [
       { word: t('等权'), cls: '', text: t('每只成分股权重大致相同，反映板块里多数股票的表现。') },
       { word: t('市值加权'), cls: '', text: t('市值越大权重越高，多数带单只上限；走势主要由龙头股决定。') },
       { word: t('规则加权'), cls: '', text: t('按指数自己的规则定权重，例如排名、固定档位或业务纯度；既非等权也非市值。') },

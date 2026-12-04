@@ -411,7 +411,9 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
             top_n=int(cfg.get("chart_top_n", 20)), extras=extras,
             names_en=_text_table(cfg.get("names_en", {}), upper_keys=True),
             terms_en=_text_table(cfg.get("terms_en", {})),
-            weighting=_text_table(cfg.get("weighting", {}), upper_keys=True),
+            # the weighting tag is off unless [etf_rs].show_weighting says so (user, 2026-12-04)
+            weighting=(_text_table(cfg.get("weighting", {}), upper_keys=True)
+                       if cfg.get("show_weighting", False) else None),
         )
     except Exception as e:
         logger.warning(f"[{_LABEL}] trend chart failed, ranking unaffected: {e}")

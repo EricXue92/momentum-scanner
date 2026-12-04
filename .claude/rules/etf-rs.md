@@ -177,7 +177,10 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   **no edge bar** (the user took it out); user, 2026-12-02, made stronger
   2026-12-04, → decisions) — the CSS rules sit before `.row.sel`, so a
   selected row keeps the selection colour.
-  **Weighting tag** (both tables; user, 2026-12-04, → decisions): the
+  **Weighting tag — currently OFF** (`[etf_rs].show_weighting = false`;
+  the user asked for it and then, the same day, not to show it for now —
+  the table stays maintained, the page shows no tag and no guide entry;
+  → decisions 2026-12-04). When on (both tables): the
   `[etf_rs.weighting]` table (ticker → 等权 / 市值加权 / 规则加权 / 主动管理 /
   单一资产, **only these five words** — each is a message key of the page
   with its English and Traditional form) travels as `w` per series and is
