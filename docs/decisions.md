@@ -689,3 +689,39 @@ holdings lines, `names_en` and `terms_en` were updated in the same change
 (glossary entries that no line uses any more were dropped). The first run
 marks the ten new tickers `新` and shifts everyone else's rank marker
 once. — ETF section.
+
+### 2026-12-04 — ETF list: six industry rows added (54 → 60), NASA → ORBX
+User request: look for what the list lacks, and re-check purity. A second
+pass over all 54 with weighted top-25 holdings (stockanalysis, 2026-12-04)
+found no row to swap: BUG is the purest of the four cybersecurity funds
+(HACK ~20% AVGO / CSCO / NOC / GD, IHAK ~11% government IT contractors,
+WCBR holds NTAP / DDOG / ESTC / FSLY); JETS is ~15% aircraft makers, booking
+sites and airports in its top 20 but is the only airline fund; RACK (VanEck
+Data Center Supply Chain) is chips, utilities and uranium, worse than DTCR.
+**Swapped, same slot and 中文名:** NASA → **ORBX** (Global X Space Tech).
+NASA's top 20 carried ~8% chip and optics suppliers (5N Plus, WIN Semi,
+LITE, AIXTRON) besides ~24% SpaceX; ORBX is launch, satellites and
+satellite operators only. I advised keeping NASA for size ($858M against
+ORBX's $34M, listed 2026-04-14); the user chose purity, as on 2026-12-03.
+Neither has a 12M rank before ~2027-04. The gap was
+elsewhere: the list leaned on tech / AI / resources themes and had no row
+for several plain industries that were leading. **Added** (user approved the
+six proposed): **XPH** 制药 (equal weight, 61 names; IHE is 47% LLY + JNJ and
+overlaps XLV, PPH holds the distributors MCK / COR), **KIE** 保险 (equal
+weight), **WCLD** 云软件 (SaaS) (equal weight; about a quarter is security
+names that BUG also holds — IGV is the megacap-led software row), **MLPX**
+油气中游管道 (FCG is upstream, OIH services; AMLP is MLPs only, TPYP adds gas
+utilities), **IHF** 医疗服务与医保 (UNH 21%, CVS 12%, ELV 9%), **BOAT** 航运
+(tankers + containers, $107M AUM — the small one of the six). Ranks had they
+been in the list that day, 3M / 6M / 12M: XPH 5 / 6 / 6, KIE 11 / 7 / 8,
+WCLD 12 / 3 / 4, MLPX 17 / 13 / 8, IHF 20 / 12 / 8, BOAT 24 / 6 / 4 — so
+some of them reach the top 10 and their constituents then feed the leaders
+master. **Looked at and not added:** water (CGW is the only pure one; PHO /
+FIW / PIO hold IDXX, Waters, Agilent), CRAK, XSD, ESPO, IAI, SILJ, HYDR,
+ETHA (pure, but weak or overlapping — second tier), AIPO / VOLT / ZAP
+(chips + utilities blends), SIL (25% WPM), PEJ, IBUY, SOCL, BATT, DRIV,
+SETM, SLX. **Too small yet, same themes worth a later look:** SMRZ (small
+modular reactors, $2M), ZDAY (AI cyber defense, $6M), WATS (battery
+storage, $0.5M), PEPT (peptides, $3M). BUG's static holdings line was
+refreshed the same day (the 2026-12-02 yfinance top 10 lacked NET, AKAM, S,
+SAIL). The first run marks the six and ORBX `新`. — ETF section.

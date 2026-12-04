@@ -193,7 +193,7 @@ PAVE = "基础设施建设"
 BAI  = "人工智能"
 BOTZ = "机器人与 AI"
 ITB  = "住宅建筑"
-NASA = "太空经济"
+ORBX = "太空经济"
 URNM = "铀矿"
 NLR  = "核能与铀"
 REXC = "稀土 (中国以外)"
@@ -220,6 +220,13 @@ HUMN = "人形机器人"
 # --- 2026-11-25 加入 ---
 XRT  = "零售"
 IBB  = "生物科技 (市值加权)"   # 名字必须和 XBI 的 "生物科技" 不同, 否则同名只显示较强的一只
+# --- 2026-12-04 加入 (补行业缺口, 54 → 60 只; 依据见 docs/decisions.md 同日条目) ---
+XPH  = "制药"
+KIE  = "保险"
+WCLD = "云软件 (SaaS)"
+MLPX = "油气中游管道"
+IHF  = "医疗服务与医保"
+BOAT = "航运"
 # --- 宽基 / 原材料 (2026-09-26 加入; QQQ/IWM/RSP 2026-10-14 移除) ---
 XLB  = "原材料"
 # 2026-10-14 移除: QQQ IWM RSP USO GLD SLV EWJ EWY BTCUSD ETHUSD (不参与计算也不展示)
@@ -227,6 +234,7 @@ XLB  = "原材料"
 #   替换 (同一行位): XHB→ITB  URA→URNM  IEO→FCG  QTUM→WQTM  REMX→REXC  KOID→HUMN  AIQ→BAI  COPX→COPP  LIT→LITP  POWR→POW
 #   中文名随之改动的三只: REXC "稀土 (中国以外)"、LITP "锂矿"、POW "电气化与电力设备"
 #   移除: UFO (NASA 已覆盖太空且更纯)
+# 2026-12-04: NASA→ORBX (同一行位, 更纯; ORBX 规模只有 $34M), 另加 6 只见表尾。
 
 # 显示代码 → yfinance 代码 (仅非 ETF 品种需要; 2026-10-14 起无此类品种, 表留空)。
 # 例: BTCUSD = "BTC-USD" — 名字别写成 "比特币", 否则与 IBIT 同名会被 collapse 掉。
@@ -261,7 +269,7 @@ XLI  = "CAT、GE、GEV、RTX、DE、ETN、UNP、BA、UBER、PH"
 XLK  = "NVDA、AAPL、MSFT、AMD、AVGO、MU、INTC、PLTR、CSCO、LRCX"
 FFTY = "NTRA、HNGE、ECO、WT、GH、ERO、RBRK、HALO、KNSA、ETON"
 TAN  = "NXT、FSLR、ENLT(以色列)、ENPH、DORL(以色列)、HASI、3800(协鑫科技)、SEDG、RUN、CWEN"
-BUG  = "OKTA、CRWD、PANW、QLYS、NTSK、TENB、ZS、RBRK、FTNT、VRNS"   # 2026-12-02 整理 (yfinance 前十大), 替换 CIBR
+BUG  = "NET、ZS、PANW、OKTA、FTNT、CRWD、SAIL、AKAM、S、NTSK"   # 2026-12-04 整理 (stockanalysis 前十大; 12-02 的 yfinance 前十大已过时), 2026-12-02 替换 CIBR
 ITA  = "GE、RTX、BA、HWM、LMT、TDG、GD、NOC、HONA、LHX"
 ICLN = "BE、600900(长江电力)、FSLR、NXT、ENPH、VWS(维斯塔斯)、EQTL3(巴西)、EDP(葡萄牙电力)、PLUG、9502(中部电力)"
 JETS = "LUV、DAL、AAL、UAL、ULCC、SKYW、ALGT、ALK、JBLU、AC(加拿大航空)"
@@ -269,7 +277,7 @@ PAVE = "DE、FAST、EMR、ETN、PWR、NUE、PH、ROK、TT、UNP"
 BAI  = "AVGO、AMD、ANT(Anthropic)、TSM、MU、SPCX(SpaceX)、SNOW、AMZN、MSFT、ANET"   # 2026-12-03 整理 (stockanalysis 前十大), 替换 AIQ
 BOTZ = "ISRG、6954(发那科)、6861(基恩士)、NVDA、ABBN(ABB)、6273(SMC)、6383(大福)、CGNX、300124(汇川技术)、AUR"
 ITB  = "DHI、PHM、LEN、NVR、LOW、HD、TOL、SHW、MAS、IBP"   # 2026-12-03 整理 (stockanalysis 前十大), 替换 XHB
-NASA = "RKLB、SPCX(SpaceX)、ASTS、VSAT、3491(昇达科)、MDA(加)、FTC(英)、FLY、LUNR (仅 9 只股票)"
+ORBX = "SPCX(SpaceX)、VSAT、RKLB、FLY、ASTS、MDA(加)、PL、LUNR、IRDM、GSAT"   # 2026-12-04 整理 (stockanalysis 前十大), 替换 NASA
 URNM = "CCJ、U.UN(Sprott实物铀信托)、NXE、1164(中广核矿业)、KAP(伦敦GDR)、YCA(英)、DML、UEC、PDN(澳)、BMN(澳)"   # 2026-12-03 整理 (stockanalysis 前十大), 替换 URA
 NLR  = "CEG、CCJ、PEG、FORTUM(芬兰)、BWXT、NXE、1816(中广核电力)、OKLO、KAP(伦敦GDR)、XE"
 REXC = "LYC(澳)、MP、NEO(加)、ILU(澳)、SRL(澳)、ARU(澳)、USAR、MEI(澳)、NB、LIN(澳)"   # 2026-12-03 整理 (stockanalysis 前十大), 替换 REMX
@@ -296,6 +304,13 @@ HUMN = "宇树科技(互换)、277810(Rainbow Robotics)、TSLA、AGLT、688017(�
 # --- 2026-11-25 加入 (stockanalysis holdings 页, 整理日 2026-11-25) ---
 XRT  = "UPBD、GME、ASO、AEO、VSXY、VVV、REAL、OLLI、WMT、CART (近似等权, 各约 1.5-2%)"
 IBB  = "GILD、AMGN、VRTX、REGN、MRNA、ARGX、NTRA、BIIB、ONC、RVMD"
+# --- 2026-12-04 加入 (stockanalysis holdings 页前十大, 整理日 2026-12-04; MLPX 已剔除美国国债) ---
+XPH  = "XERS、MANE、AMRX、MAZE、SEPN、LLY、VTRS、RPRX、ETON、ELAN (近似等权, 各约 2-2.5%)"
+KIE  = "RYAN、PLMR、MRSH、KMPR、EG、AJG、SIGI、BWIN、AIZ、AFG (近似等权, 各约 2%)"
+WCLD = "NTSK、OKTA、BRZE、ZS、TENB、AVPT、KVYO、BILL、SAIL、FROG (近似等权, 各约 2%)"
+MLPX = "WMB、ENB、TRP、LNG、TRGP、KMI、PPL(Pembina)、ET、OKE、MPLX"
+IHF  = "UNH、CVS、ELV、HCA、HUM、VEEV、CI、CNC、LH、DGX"
+BOAT = "FRO、011200(HMM)、9104(商船三井)、1308(海丰国际)、9107(川崎汽船)、0316(东方海外)、INSW、MAERSK.B(马士基)、HAFNI(挪威)、CICOF(中远海控)"
 # --- 宽基 / 原材料 ---
 XLB  = "LIN、NEM、FCX、ECL、SHW、VMC、MLM、APD、CRH、STLD"
 
@@ -331,7 +346,7 @@ PAVE = "Infrastructure Development"
 BAI  = "Artificial Intelligence"
 BOTZ = "Robotics & AI"
 ITB  = "Homebuilders"
-NASA = "Space Economy"
+ORBX = "Space Economy"
 URNM = "Uranium Miners"
 NLR  = "Nuclear Energy & Uranium"
 REXC = "Rare Earths (ex-China)"
@@ -356,6 +371,12 @@ OIH  = "Oil Services"
 HUMN = "Humanoid Robots"
 XRT  = "Retail"
 IBB  = "Biotech (cap-weighted)"
+XPH  = "Pharmaceuticals"
+KIE  = "Insurance"
+WCLD = "Cloud Software (SaaS)"
+MLPX = "Midstream Pipelines"
+IHF  = "Health Care Providers & Managed Care"
+BOAT = "Shipping"
 XLB  = "Materials"
 
 # 持仓行的英文术语表: 中文片段 → 英文。英文界面的持仓行 = 上面 [etf_rs.holdings] 的同一行
@@ -390,7 +411,6 @@ XLB  = "Materials"
 "普睿司曼" = "Prysmian"
 "汇川技术" = "Inovance Technology"
 "现代汽车" = "Hyundai Motor"
-"昇达科" = "Universal Microwave Technology"
 "绿的谐波" = "Leader Harmonic Drive"
 "维斯塔斯" = "Vestas"
 "英国国家电网" = "National Grid"
@@ -400,12 +420,19 @@ XLB  = "Materials"
 "赣锋锂业" = "Ganfeng Lithium"
 "长江电力" = "China Yangtze Power"
 "韩华航空航天" = "Hanwha Aerospace"
+"商船三井" = "Mitsui O.S.K. Lines"
+"海丰国际" = "SITC International"
+"川崎汽船" = "Kawasaki Kisen"
+"东方海外" = "Orient Overseas"
+"马士基" = "Maersk"
+"中远海控" = "COSCO Shipping Holdings"
 # --- 国家 / 地区 ---
 "(互换)" = "(swap)"
 "(以色列)" = "(Israel)"
 "(伦敦GDR)" = "(London GDR)"
 "(加)" = "(Canada)"
 "(巴西)" = "(Brazil)"
+"(挪威)" = "(Norway)"
 "(波兰)" = "(Poland)"
 "(澳)" = "(Australia)"
 "(芬兰)" = "(Finland)"
@@ -417,7 +444,6 @@ XLB  = "Materials"
 "底层公司敞口" = "underlying company exposure"
 "官网" = "site"
 "整理日" = "as of"
-"仅 9 只股票" = "only 9 stocks"
 "Sprott实物铀信托" = "Sprott Physical Uranium Trust"
 "Sprott实物铜信托" = "Sprott Physical Copper Trust"
 "近似等权, 各约" = "near equal weight, each about"
