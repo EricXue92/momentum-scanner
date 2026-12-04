@@ -473,16 +473,16 @@ def test_persistence_rows_say_where_the_name_stands_today():
 
 
 def test_leading_rows_stand_out_in_the_persistence_table():
-    # 领先中 rows get a green fill, a green bar down the left edge and their state as a
-    # solid pill (user, 2026-12-02; made stronger 2026-12-04); the rules sit before
-    # .row.sel, so the selection colour and bar still win on a picked row
+    # 领先中 rows get a light green fill and their state as a solid pill (user,
+    # 2026-12-02; made stronger 2026-12-04) — no edge bar, the user took it out; the
+    # rules sit before .row.sel, so the selection colour still wins on a picked row
     html = etf_rs_chart._TEMPLATE
     assert "if (word === '领先中') row.classList.add('lead');" in html
     assert ".row.lead { background: var(--lead); }" in html
     assert ".row.lead .state {" in html
     assert html.index(".row.lead {") < html.index(".row.sel {")
     assert html.count("--lead:") == 2 and html.count("--lead-on:") == 2   # light + dark
-    assert ".row.lead { box-shadow: inset 4px 0 0 var(--up); }" in html
+    assert ".row.lead { box-shadow" not in html   # the left bar belongs to the selected row only
     lead_state = html[html.index(".row.lead .state {"):].split("}")[0]
     assert "background: var(--up)" in lead_state and "color: var(--on-up)" in lead_state
     assert html.count("--on-up:") == 2 and html.count("--lead-track:") == 2

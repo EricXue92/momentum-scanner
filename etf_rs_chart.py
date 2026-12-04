@@ -371,7 +371,7 @@ _TEMPLATE = r"""<!doctype html>
   --ink: #16221c; --ink2: #47554d; --muted: #66736b;
   --grid: #e1e7e2; --border: #d2dbd5;
   --up: #0a6a41; --down: #b8372e; --mend: #2f7f5a; --hl: #ffeaa6;
-  --lead: #dcf3e4; --lead-on: #c9ecd6; --lead-track: rgba(10,106,65,0.16); --on-up: #ffffff;
+  --lead: #e6f6ec; --lead-on: #d3efdd; --lead-track: rgba(10,106,65,0.16); --on-up: #ffffff;
   --track: #e4eae5; --fill: #a3b0a8;
   /* text: Avenir Next where it exists; figures: a DIN face, the lettering of scoreboards */
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -387,7 +387,7 @@ _TEMPLATE = r"""<!doctype html>
     --ink: #edf2ee; --ink2: #b6c1ba; --muted: #8b978f;
     --grid: #27312b; --border: #323e37;
     --up: #56c593; --down: #f08276; --mend: #8fd3b0; --hl: #4d4215;
-    --lead: #1a3a2c; --lead-on: #214a38; --lead-track: rgba(86,197,147,0.22); --on-up: #0f1512;
+    --lead: #183428; --lead-on: #1e4333; --lead-track: rgba(86,197,147,0.22); --on-up: #0f1512;
     --track: #2a352f; --fill: #617067;
   }
 }
@@ -452,12 +452,10 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outl
 .thead .l { text-align: left; }
 .row { display: grid; align-items: baseline; padding: 7px 18px; border-bottom: 1px solid var(--grid); }
 .row:hover { background: var(--band); }
-/* 领先中 (inside the top band on both windows today): a saturated green fill on the
-   row (clearly apart from the grey-green .split bands), a green bar down its left
-   edge and the state as a solid pill — before .row.sel, so a selected row keeps
-   its own colour and bar */
+/* 领先中 (inside the top band on both windows today): a light green fill on the row
+   (green, not the grey-green of the .split bands) and the state as a solid pill; no
+   edge bar (user) — before .row.sel, so a selected row keeps its own colour */
 .row.lead { background: var(--lead); }
-.row.lead { box-shadow: inset 4px 0 0 var(--up); }
 .row.lead:hover { background: var(--lead-on); }
 .row.lead .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--up); color: var(--on-up); font-weight: 700; }
 /* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */

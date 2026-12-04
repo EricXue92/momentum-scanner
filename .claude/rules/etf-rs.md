@@ -172,11 +172,11 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
   that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
   under their own split with no state. **领先中 rows stand out** (class
-  `lead`: a saturated green fill on the row — solid `--lead`, kept clearly
-  apart from the grey-green `.split` bands — a green bar down the left edge
-  and the state as a solid pill; user, 2026-12-02, made stronger
+  `lead`: a light green fill on the row — solid `--lead`, green rather than
+  the grey-green of the `.split` bands — and the state as a solid pill;
+  **no edge bar** (the user took it out); user, 2026-12-02, made stronger
   2026-12-04, → decisions) — the CSS rules sit before `.row.sel`, so a
-  selected row keeps the selection colour and bar.
+  selected row keeps the selection colour.
   **当日排名 table** (right; `renderRank`): today's ranking on the window
   picked by the page's one control (`WIN`, saved, validated against its
   keys) — 排名 | 较前日 | ETF | RS | 超额 | 名次 3M / 6M / 12M, then each

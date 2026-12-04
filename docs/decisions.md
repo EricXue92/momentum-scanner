@@ -739,11 +739,11 @@ on purity or duplication, not size. — ETF section.
 User, twice the same day: the 领先中 marker should be more obvious, then
 "deepen the background or use a striking colour". The 2026-12-02 look (a 6%
 green wash, a pale pill) read almost like the grey-green `.split` bands.
-Now: a solid green fill (`--lead` #dcf3e4, dark #1a3a2c — the first try,
-#c6ebd4 / #1e4a36, was "too deep" for the user and was lightened the same
-day), a 4px
-green bar down the left edge, the state as a solid green pill with
-`--on-up` text, and the bar's track tinted (`--lead-track`) so it still
-shows on the fill. Still the persistence table only; `.row.sel` comes later
-in the sheet, so a picked row keeps its yellow and its ink bar. Checked in
+Now: a solid light green fill (`--lead` #e6f6ec, dark #183428), the state as
+a solid green pill with `--on-up` text, and the days bar's track tinted
+(`--lead-track`) so it still shows on the fill. Settled in three rounds the
+same day: #c6ebd4 was "too deep", #dcf3e4 still a little, and the 4px green
+bar down the left edge that the first round added was not wanted — do not
+bring it back. Still the persistence table only; `.row.sel` comes later in
+the sheet, so a picked row keeps its yellow and its ink bar. Checked in
 a browser at desktop, dark and phone widths. — ETF section.
