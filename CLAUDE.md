@@ -5,12 +5,16 @@ non-obvious invariants that are easy to break. The incidents and decisions
 behind them are in `docs/decisions.md`; a `→ decisions <date>` reference
 points there — read it before changing the rule it is attached to.
 
-Current floors (long-side, IPO and morning-gap; Shorts share the US ones):
+Current floors (long-side, IPO and morning-gap):
 **US** price ≥ $20 (Finviz `sh_price_o20`) and 20-day avg volume ≥ 500K
 (`sh_avgvol_o500`, `[settings]` / `[morning_gap]` `min_avg_volume`);
 **HK** price ≥ HK$50 and avg volume ≥ 1M (`[hk_settings]` /
 `[hk_morning_gap]`). The code-side fallbacks for unset `min_price` /
 `min_avg_volume` match these values (history → decisions 2026-10-02).
+**Shorts have their own floors** and share only the US 500K avg volume:
+US price ≥ $5 (`sh_price_o5`) and cap ≥ $50M (`cap_microover`) — $5 is
+intended, not $20; HK Shorts have no price floor, cap ≥ HK$50M and avg
+volume ≥ 1M (`[hk_shorts]`).
 
 ## Commands
 

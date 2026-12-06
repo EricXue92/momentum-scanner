@@ -636,7 +636,7 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 [shorts]
 name = "Short Candidates"
 filters = ["ind_stocksonly", "ta_sma20_pa20", "ta_sma50_pa", "sh_avgvol_o500", "sh_price_o5", "cap_microover"]
-min_dollar_volume = 50_000_000   # Shorts 专用键 (2026-09-23 起 $50M); 全局 2026-11-26 也降到 $50M, 目前两者相同
+min_dollar_volume = 20_000_000   # Shorts 专用键 (2026-12-06 起 $20M; 此前 2026-09-23 起 $50M); 全局仍为 $50M
 min_consecutive_up_days = 3
 # 按市值分级的月涨幅阈值 (%)
 perf_large_cap = 50     # ≥ $10B
@@ -736,7 +736,7 @@ min_rs_percentile_3m = 90
 min_adr_percent = 4.0                 # 显式写出: 缺省继承 [settings] 的 4.0 (美股值), 不是 [hk_settings] 的 3.0
 min_avg_volume = 1_000_000            # 日均成交量 (股) — Shorts 独有
 min_market_cap = 50_000_000            # HKD
-min_dollar_volume = 50_000_000         # HKD; 对齐美股 Shorts $50M (2026-09-23 放宽)
+min_dollar_volume = 50_000_000         # HKD; 2026-09-23 放宽到 5000 万 (美股 Shorts 2026-12-06 另降到 $20M, 港股不变)
 min_consecutive_up_days = 3
 # 按市值分级的月涨幅阈值 (%)
 perf_large_cap = 50                    # ≥ 100亿 HKD

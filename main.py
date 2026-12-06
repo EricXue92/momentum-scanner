@@ -2924,7 +2924,7 @@ def main() -> int:
                     perf_large_cap=shorts_cfg.get("perf_large_cap", 50),
                     perf_mid_cap=shorts_cfg.get("perf_mid_cap", 200),
                     perf_small_cap=shorts_cfg.get("perf_small_cap", 300),
-                    min_dollar_volume=shorts_cfg.get("min_dollar_volume", 50_000_000),
+                    min_dollar_volume=shorts_cfg.get("min_dollar_volume", 20_000_000),
                     min_consecutive_up_days=shorts_cfg.get("min_consecutive_up_days", 3),
                     min_adr_percent=shorts_cfg.get("min_adr_percent", min_adr_percent),
                     adr_days=shorts_cfg.get("adr_days", adr_days),

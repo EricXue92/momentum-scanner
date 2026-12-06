@@ -73,7 +73,7 @@ Finviz 选股之后,基于 yfinance 日线套用。阈值在 `[settings]`。
 
 | 闸门          | 阈值                                                            | 适用范围                                     |
 | ------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| Dollar Volume | 价 × 20 日均量 ≥ $50M                                           | Longs、Leaders、RS、Shorts、IPO、Morning Gap |
+| Dollar Volume | 价 × 20 日均量 ≥ $50M(Shorts:≥ $20M)                            | Longs、Leaders、RS、Shorts、IPO、Morning Gap |
 | ADR%          | 最近 20 根完整 bar 的 mean(`(High − Low) / Close`) × 100 ≥ 4.0% | 同上,Morning Gap 除外(门槛 3.0%)             |
 
 ADR%(Kullamägi 式)衡量一只股票**当下**的波动幅度;它取代了过去的 Finviz `beta > 1.5` 过滤——后者容易误杀正活跃的中大盘票。Morning Gap 把门槛覆盖为 3.0%(`[morning_gap].min_adr_percent`);EOD 各组仍是 4.0%。
@@ -136,7 +136,7 @@ Kullamägi 的抛物线冲顶做空 setup。每天重新检出(不参与任何�
 | 过滤                | 阈值                                                                               |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | 涨幅                | 2、3 或 4 周内上涨:**50%+**(市值 ≥ $10B)/ **200%+**($2B–$10B)/ **300%+**($50M–$2B) |
-| Dollar Volume、ADR% | ≥ $50M(`[shorts].min_dollar_volume`,现与全局门槛相同)、≥ 4.0%                      |
+| Dollar Volume、ADR% | ≥ $20M(`[shorts].min_dollar_volume`,低于全局 $50M 门槛)、≥ 4.0%                      |
 | 连续上涨天数        | ≥ 3 天(不含当天未走完的 bar)                                                       |
 
 市值取自 Futu 快照(精确值;Finviz 的 `"1.23B"` 这类字符串在分级边界附近容易分错档),取不到再回落 Finviz。
@@ -252,7 +252,7 @@ Kullamägi 的抛物线冲顶做空 setup。每天重新检出(不参与任何�
 
 ### 港股 Shorts
 
-与美股 Shorts 相同,换成 HKD:RS 3M ≥ 90(对 HSI,先筛 universe)、市值 ≥ HK$50M、日均量 ≥ 1M 股/天、dollar volume ≥ HK$50M、ADR% ≥ 4.0%、涨幅按市值分级 50% / 200% / 300%(≥ HK$10B / HK$2B–10B / HK$50M–2B)、连续上涨 ≥ 3 天。配置:`[hk_shorts]`。
+结构与美股 Shorts 相同,阈值为 HKD:RS 3M ≥ 90(对 HSI,先筛 universe)、市值 ≥ HK$50M、日均量 ≥ 1M 股/天、dollar volume ≥ HK$50M、ADR% ≥ 4.0%、涨幅按市值分级 50% / 200% / 300%(≥ HK$10B / HK$2B–10B / HK$50M–2B)、连续上涨 ≥ 3 天。配置:`[hk_shorts]`。
 
 ### 港股 IPO
 
