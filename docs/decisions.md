@@ -831,3 +831,11 @@ ranks from day one). The first run marks them `新` and shifts the other
 rows' markers once. Checked with a full scratch build
 (`scripts/build_etf_rs_page.py`): 64 ranked, SMRZ still short of 64 bars, no
 "English view shows Chinese" line. — ETF section.
+
+### 2026-12-07 — ETF list: SIL taken out again (65 → 64)
+User, right after the four went live: "remove SIL". No reason was given; the
+row was live for one cloud build and never reached a local `.txt`. Its
+`tickers` / `holdings` / `weighting` / `names_en` lines are gone, and so is
+the `(墨西哥)` glossary entry only its holdings line used. SMHX, SLX and IYT
+stay. The 2026-12-04 note on SIL (~26% WPM) stands if silver miners come up
+again — SILJ was the other fund looked at then. — ETF section.

@@ -172,7 +172,7 @@ Names already in the cross-day master that **re-fire an event group today** (The
 
 ### ETF Strength Ranking
 
-A daily sector / theme rotation view: a fixed list of 65 ETFs (US sectors and themes) ranked by 3-month relative strength. The list is read for sector strength, not traded, so each row is picked for **purity of exposure** — fund size and volume are not criteria.
+A daily sector / theme rotation view: a fixed list of 64 ETFs (US sectors and themes) ranked by 3-month relative strength. The list is read for sector strength, not traded, so each row is picked for **purity of exposure** — fund size and volume are not criteria.
 
 - **Scoring:** the same 3M RS formula as stocks (`0.4·R21 + 0.3·R42 + 0.3·R63`, relative to SPY). The percentile is **within the ETF list**, not the stock universe. An ETF with fewer than 64 daily bars has no 3M score and stays out of the ranking until it has one (the run logs it; SMRZ, listed 2026-10-14, joins around mid-January 2027).
 - **When:** a soft step at the end of every `us-eod` run (a failure never affects EOD); rerun alone with `--mode etf-rs`. Computed locally — one yfinance batch, no cloud step.
