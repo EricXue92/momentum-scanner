@@ -52,7 +52,7 @@ without a translation shows in Simplified.
 
 **Few words on the page** (2026-12-03 redesign → decisions): a two-sentence
 intro, card heads of a title plus one sentence, and everything else that
-explains — definitions, the three formulas, the four states, the build date —
+explains — definitions, the three formulas, the five states, the build date —
 in a ``<details>`` that starts closed. System fonts only, so the file stays
 self-contained.
 
@@ -378,6 +378,7 @@ _TEMPLATE = r"""<!doctype html>
   --grid: #e1e7e2; --border: #d2dbd5;
   --up: #0a6a41; --down: #b8372e; --mend: #2f7f5a; --hl: #ffeaa6;
   --lead: #e6f6ec; --lead-on: #d3efdd; --lead-track: rgba(10,106,65,0.16); --on-up: #ffffff;
+  --pot: #e7effb; --pot-on: #d5e3f8; --rise: #1d5cb8; --on-rise: #ffffff;
   --track: #e4eae5; --fill: #a3b0a8;
   /* text: Avenir Next where it exists; figures: a DIN face, the lettering of scoreboards */
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -394,6 +395,7 @@ _TEMPLATE = r"""<!doctype html>
     --grid: #27312b; --border: #323e37;
     --up: #56c593; --down: #f08276; --mend: #8fd3b0; --hl: #4d4215;
     --lead: #183428; --lead-on: #1e4333; --lead-track: rgba(86,197,147,0.22); --on-up: #0f1512;
+    --pot: #18283f; --pot-on: #1f3452; --rise: #82b4f6; --on-rise: #0f1512;
     --track: #2a352f; --fill: #617067;
   }
 }
@@ -449,6 +451,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outl
   .card { position: static; max-height: none; }
 }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); } .mend { color: var(--mend); }
+.rise { color: var(--rise); }
 
 /* table rows; header cells sit on the same grid as the rows of their table */
 .pt { grid-template-columns: 28px minmax(0, 1fr) 128px 68px 70px 70px; column-gap: 12px; }
@@ -464,6 +467,11 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outl
 .row.lead { background: var(--lead); }
 .row.lead:hover { background: var(--lead-on); }
 .row.lead .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--up); color: var(--on-up); font-weight: 700; }
+/* 有潜力 (not leading, 3M rank inside the band after a POT_MIN-place climb): the same
+   treatment in a blue of its own, so the two states read apart at a glance */
+.row.pot { background: var(--pot); }
+.row.pot:hover { background: var(--pot-on); }
+.row.pot .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--rise); color: var(--on-rise); font-weight: 700; }
 /* 持续走强 rows are buttons: a click selects the ETF in the 当日排名 table */
 button.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none;
   border: 0; border-bottom: 1px solid var(--grid); cursor: pointer; }
@@ -489,6 +497,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
 .row.lead .meter i { background: var(--up); }
 .row.lead .meter { background: var(--lead-track); }
 .row.lead .rk { color: var(--ink2); }
+.row.pot .rk { color: var(--ink2); }
 .row.sel .meter { background: rgba(0,0,0,0.12); }
 .row .hd { grid-column: 3 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .row .st { grid-column: 3 / -1; color: var(--ink); font-size: 13.5px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--down); font-variant-numeric: tabular-nums; }
@@ -625,6 +634,10 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       en: 'In the top {top} today on both 3-month and 6-month RS.',
       hant: '今天 3 個月和 6 個月名次都在前 {top}。',
     },
+    '未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。': {
+      en: 'Not leading; 3-month rank in the top {top} after climbing {pot} or more places in {turn} sessions.',
+      hant: '未領先，3 個月名次已進前 {top}，且近 {turn} 日上升至少 {pot} 位。',
+    },
     '未领先，3 个月名次近 {turn} 日上升至少 {min} 位。': {
       en: 'Not leading; 3-month rank up {min} or more places in {turn} sessions.',
       hant: '未領先，3 個月名次近 {turn} 日上升至少 {min} 位。',
@@ -702,6 +715,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
     '名次\n3M / 6M / 12M': { en: 'Rank\n3M / 6M / 12M' },
     '名次 3M / 6M / 12M': { en: 'Rank 3M / 6M / 12M' },
     '领先中': { en: 'Leading', hant: '領先中' },
+    '有潜力': { en: 'Emerging', hant: '有潛力' },
     '回升中': { en: 'Rising' },
     '回落中': { en: 'Fading' },
     '走平': { en: 'Flat' },
@@ -748,7 +762,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   // 持续走强: days of the last PERSIST_DAYS on which a series ranked inside the top
   // PERSIST_TOP on BOTH the 3M and the 6M window. Always these two windows — the
   // RS window control of the other table does not change it.
-  const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;
+  const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, POT_MIN = 15;
   const inBand = r => r != null && r <= PERSIST_TOP;
   const pSpan = Math.min(PERSIST_DAYS, n);
   const persist = S.map((_, k) => {
@@ -763,12 +777,15 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   };
   // where a persistent name stands today: still inside the band on both windows,
   // or out of it and climbing / sliding on the 3M window (a move under TURN_MIN
-  // places either way is noise: 走平)
+  // places either way is noise: 走平). 有潜力 comes before the "never had a day
+  // inside both bands" return: a name that climbed POT_MIN places into the 3M band
+  // has usually not had such a day yet (its 6M rank lags)
   function persistState(k) {
     if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];
+    const turn = turnOf(k);
+    if (inBand(ranks3[k][n - 1]) && turn >= POT_MIN) return ['有潜力', 'rise'];
     if (!persist[k]) return ['', 'flat'];
-    const t = turnOf(k);
-    return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];
+    return turn >= TURN_MIN ? ['回升中', 'mend'] : turn <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];
   }
   // most days first; ties by today's 3M + 6M rank
   const rankSum = k => (ranks3[k][n - 1] == null ? 999 : ranks3[k][n - 1]) + (ranks6[k][n - 1] == null ? 999 : ranks6[k][n - 1]);
@@ -838,6 +855,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       h('span', 'num ' + signCls(turn), fmtDiff(turn), row);
       const [word, wcls] = persistState(k);
       if (word === '领先中') row.classList.add('lead');
+      if (word === '有潜力') row.classList.add('pot');
       h('span', 'state ' + wcls, t(word), row);
     });
   }
@@ -904,7 +922,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
         else { const dd = h('dd', '', null, box); h('b', line.cls, line.word, dd); dd.append(line.text); }
       });
     };
-    const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN };
+    const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN };
     $('guide-sum').textContent = t('怎么看这个页面');
     entry(t('RS 评分'), [t('0–99 分，99 最强。把这 {N} 只 ETF 按超额涨幅排队得出，只在这份名单内比较，不是全市场排名。', { N: N })]);
     entry(t('超额'), [t('ETF 的加权涨幅减去 {bench} 的加权涨幅。正数就是跑赢 {bench}。', { bench: D.benchmark })]);
@@ -912,6 +930,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       { f: '3M = ' + F3 }, { f: '6M = ' + F6 }, { f: '12M = ' + F12 }, t('R21 是近 21 个交易日的涨幅，其余类推。')]);
     entry(t('状态'), [
       { word: t('领先中'), cls: 'up', text: t('今天 3 个月和 6 个月名次都在前 {top}。', band) },
+      { word: t('有潜力'), cls: 'rise', text: t('未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。', band) },
       { word: t('回升中'), cls: 'mend', text: t('未领先，3 个月名次近 {turn} 日上升至少 {min} 位。', band) },
       { word: t('回落中'), cls: 'down', text: t('未领先，3 个月名次近 {turn} 日下降至少 {min} 位。', band) },
       { word: t('走平'), cls: 'flat', text: t('未领先，3 个月名次近 {turn} 日变化不到 {min} 位。', band) }]);

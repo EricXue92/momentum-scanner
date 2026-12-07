@@ -169,9 +169,15 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   天数 | 今天名次 3M / 6M | 近 10 日升降 3M 名次 | 状态, **no holdings / `3M强:` lines**
   (user decision). The 天数 cell also draws the count as a bar out of the
   span (`.meter`, `aria-hidden`; still one column, not a chart). 近 10 日 = the 3M rank's change over `TURN_DAYS` (10);
-  状态 = 领先中 (inside the band on both today), else 回升中 / 回落中 when
-  that change is ≥ `TURN_MIN` (3) places, else 走平; never-in-band names sit
-  under their own split with no state. **领先中 rows stand out** (class
+  状态 = 领先中 (inside the band on both today), else **有潜力** when today's
+  3M rank is inside the band and that change is ≥ `POT_MIN` (15) places up
+  (user, 2026-12-07, → decisions; judged **before** the never-in-band
+  return — such a climber usually has 0 days, its 6M rank lags), else
+  回升中 / 回落中 when
+  that change is ≥ `TURN_MIN` (3) places, else 走平; other never-in-band names sit
+  under their own split with no state. **有潜力 rows stand out the same way
+  in blue** (row class `pot`: `--pot` fill, `--rise` pill; the row keeps its
+  place in the sort, it is not moved up). **领先中 rows stand out** (class
   `lead`: a light green fill on the row — solid `--lead`, green rather than
   the grey-green of the `.split` bands — and the state as a solid pill;
   **no edge bar** (the user took it out); user, 2026-12-02, made stronger
@@ -206,7 +212,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   the intro is two sentences (`#sub` + `#asof`, the date still as "数据截至
   <date> 美股收盘"), each card head is a title plus one sentence
   (`#persist-note` / `#rank-note`), and the definitions, the three formulas,
-  the four states and the build date live in the closed-by-default
+  the five states and the build date live in the closed-by-default
   `<details class="guide">` (`renderGuide`, redrawn by `renderChrome`) — a
   new explanation goes there, not back into a title. Chinese UI text uses
   full-width punctuation (，；：; a test checks the keys). Fonts are system

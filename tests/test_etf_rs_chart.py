@@ -443,7 +443,7 @@ def test_page_is_two_tables_side_by_side_and_the_chart_is_gone():
 
 def test_persistence_table_counts_days_inside_both_top_bands_over_63_days():
     html = etf_rs_chart._TEMPLATE
-    assert "const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3;" in html
+    assert "const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, POT_MIN = 15;" in html
     # a day counts only when BOTH the 3M and the 6M rank are inside the band —
     # fixed rank tables, so the other table's window control cannot change it
     assert "if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;" in html
@@ -470,7 +470,49 @@ def test_persistence_rows_say_where_the_name_stands_today():
     html = etf_rs_chart._TEMPLATE
     assert "if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];" in html
     assert "if (!persist[k]) return ['', 'flat'];" in html
-    assert "return t >= TURN_MIN ? ['回升中', 'mend'] : t <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];" in html
+    assert "return turn >= TURN_MIN ? ['回升中', 'mend'] : turn <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];" in html
+
+
+def test_a_fast_climber_into_the_3m_top_band_is_tagged_as_potential():
+    # 有潜力 (user, 2026-12-07): not 领先中, today's 3M rank inside the band and the
+    # 3M rank up at least POT_MIN places over TURN_DAYS. Judged BEFORE the
+    # "never had a day inside both bands" return — SHLD (3M 9 / 6M 22, ▲20, 0
+    # days) is exactly that case and used to carry no state at all
+    html = etf_rs_chart._TEMPLATE
+    state_fn = html[html.index("function persistState(k)"):html.index("const rankSum")]
+    lead = "if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];"
+    pot = "if (inBand(ranks3[k][n - 1]) && turn >= POT_MIN) return ['有潜力', 'rise'];"
+    never = "if (!persist[k]) return ['', 'flat'];"
+    assert state_fn.index(lead) < state_fn.index(pot) < state_fn.index(never)
+
+
+def test_potential_rows_stand_out_like_leading_rows_in_their_own_colour():
+    # same treatment as 领先中 (row fill + solid pill), a blue of its own so the two
+    # states read apart at a glance; before .row.sel, so the selection colour wins
+    html = etf_rs_chart._TEMPLATE
+    assert "if (word === '有潜力') row.classList.add('pot');" in html
+    assert ".row.pot { background: var(--pot); }" in html
+    assert ".row.pot:hover { background: var(--pot-on); }" in html
+    assert html.index(".row.pot {") < html.index(".row.sel {")
+    pot_state = html[html.index(".row.pot .state {"):].split("}")[0]
+    assert "background: var(--rise)" in pot_state and "color: var(--on-rise)" in pot_state
+    assert "border-radius: 999px" in pot_state
+    for var in ("--pot:", "--pot-on:", "--rise:", "--on-rise:"):   # light + dark
+        assert html.count(var) == 2, var
+    assert ".rise { color: var(--rise); }" in html   # the word in the guide
+    assert ".row.pot { box-shadow" not in html
+    rank_fn = html[html.index("function renderRank()"):html.index("// ---------- boot")]
+    assert "'pot'" not in rank_fn
+
+
+def test_guide_explains_the_potential_state():
+    html = etf_rs_chart._TEMPLATE
+    guide_fn = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
+    assert "const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN };" in guide_fn
+    assert ("{ word: t('有潜力'), cls: 'rise', text: "
+            "t('未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。', band) }") in guide_fn
+    # listed right after 领先中: it outranks 回升中
+    assert guide_fn.index("t('领先中')") < guide_fn.index("t('有潜力')") < guide_fn.index("t('回升中')")
 
 
 def test_leading_rows_stand_out_in_the_persistence_table():
@@ -537,7 +579,7 @@ def test_page_opens_with_one_plain_line_and_keeps_the_formulas_in_a_closed_guide
     # the intro is two short sentences; the date still reads "数据截至 <date> 美股收盘"
     assert "t('看哪些 ETF 跑赢 {bench}，哪些一直领先。', { bench: D.benchmark })" in html
     assert "t('数据截至 {date} 美股收盘，共 {N} 只 ETF。', { date: dates[last], N: N })" in html
-    # definitions, formulas and the four states sit in a <details> that starts closed
+    # definitions, formulas and the five states sit in a <details> that starts closed
     assert '<details class="guide">' in html and "<details class=\"guide\" open" not in html
     guide_fn = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
     for there in ("'3M = ' + F3", "'6M = ' + F6", "'12M = ' + F12", "t('领先中')", "t('回升中')",
@@ -616,7 +658,7 @@ def test_every_ui_string_has_an_english_form():
     used = set(re.findall(r"\bt\('((?:[^'\\]|\\.)*)'", script))
     # strings that reach t() through a variable: window labels and row states
     used |= {"3 个月 RS", "6 个月 RS", "12 个月 RS", "3 个月", "6 个月", "12 个月",
-             "领先中", "回升中", "回落中", "走平"}
+             "领先中", "有潜力", "回升中", "回落中", "走平"}
     used |= WEIGHTING_WORDS   # the weighting tag: t(S[k].w)
     assert len(used) > 20
     missing = sorted(k for k in used if "en: '" not in msg.get(k, ""))

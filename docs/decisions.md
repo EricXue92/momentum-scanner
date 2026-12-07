@@ -784,3 +784,19 @@ guide's 加权方式 entry is skipped. Nothing was removed — the
 `[etf_rs.weighting]` table, its live-config test, the tag CSS / JS and the
 translations stay, so turning it back on is one config line. The four
 corrected names stay. — ETF section.
+
+### 2026-12-07 — ETF RS page: 有潜力 state for a fast climber into the 3M top 10
+User request, with SHLD as the example (3M rank 9, 6M rank 22, 3M rank up 20
+places in 10 sessions): such a name should carry a state "like 有潜力" and be
+highlighted the way 领先中 is. It had no state at all — it had never had a day
+inside both bands, and `persistState` returned early for those. Rule: not
+领先中, today's 3M rank ≤ `PERSIST_TOP` (10) and the `TURN_DAYS` (10) change ≥
+`POT_MIN` (15) places up; checked right after 领先中 and before the
+never-in-band return, so it outranks 回升中. English "Emerging". Highlight =
+the 领先中 treatment (row fill + solid pill) in a blue of its own (`--pot` /
+`--rise`): my choice, so the two states read apart at a glance and neither
+collides with the yellow selection — the user asked for "the same kind of
+highlight", not expressly the same colour. The row keeps its place in the
+sort (under the never-in-band split when it has 0 days). On the 2026-12-04
+data SHLD is the only one; XPH (▲20) and XBI (▲21) are already 领先中.
+Checked in a browser in all three languages. — ETF section.
