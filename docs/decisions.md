@@ -800,3 +800,34 @@ highlight", not expressly the same colour. The row keeps its place in the
 sort (under the never-in-band split when it has 0 days). On the 2026-12-04
 data SHLD is the only one; XPH (▲20) and XBI (▲21) are already 领先中.
 Checked in a browser in all three languages. — ETF section.
+
+### 2026-12-07 — ETF list: SMHX, SIL, SLX, IYT added (61 → 65)
+User request, the four named outright. **SMHX** 无晶圆厂半导体 (Fabless)
+(VanEck Fabless Semiconductor, MarketVector US Listed Fabless Semiconductor
+Index, listed 2024-08-27, 22 names): chip designers plus EDA / IP (SNPS +
+CDNS ~12%, ARM), no foundry or equipment names; NVDA + AVGO are ~30% and it
+shares NVDA / AVGO / AMD / QCOM / MRVL with SMH — the name must stay
+different from SMH's 半导体 or the two collapse. **SIL** 白银矿业 (Global X
+Silver Miners) and **SLX** 钢铁 (VanEck Steel, MarketVector Global Steel
+Index) were both looked at and left out on 2026-12-04; the user asked for
+them by name, so they are in, with what that entry held against them still
+true: SIL is ~26% WPM (a streamer, gold as much as silver) and carries
+royalty names (OR, TFPM) and Korea Zinc; SLX's top 25 is ~29% iron-ore
+miners (BHP, RIO twice — the US ADR and the ASX line —, VALE, FMG, MIN)
+beside the steel makers. **IYT** 交通运输 (iShares US Transportation, S&P
+Transportation Select Industry FMC Capped): rail ~33% (UNP 18%), UBER 13%,
+parcel / trucking / logistics, and ~13% airlines that JETS also holds — the
+list had no rail / freight row. All four go under 市值加权 (capped /
+modified; SMHX's weights are not monotone in size — LSCC 5.9% above QCOM
+5.7% — so its index tiers or caps beyond plain cap weight). Holdings lines
+from stockanalysis, 2026-12-07; SIL holds the Toronto lines of WPM / PAAS /
+OR / AG, written as their same-named US tickers, and since the `3M强:` pool
+is the page's US-marked rows only, SIL's line draws from six names (CDE, HL,
+SSRM, BVN, HYMC, SSMR) — most under the leaders' $20 floor. Ranks on the
+2026-12-04 close, 3M / 6M / 12M of 64 scored: IYT 17 / 22 / 16, SLX 37 / 35
+/ 33, SIL 50 / 38 / 52, SMHX 56 / 55 / 35 — none near the top 10, so nothing
+feeds the leaders master yet. All four have more than 253 bars (every window
+ranks from day one). The first run marks them `新` and shifts the other
+rows' markers once. Checked with a full scratch build
+(`scripts/build_etf_rs_page.py`): 64 ranked, SMRZ still short of 64 bars, no
+"English view shows Chinese" line. — ETF section.

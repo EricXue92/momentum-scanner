@@ -16,7 +16,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
 
 
 - **3M ranking file** (`etf_rs.py`, `[etf_rs]`): the fixed `[etf_rs.tickers]`
-  table (ticker = 中文名, 61 entries) is scored **locally** with the same 3M
+  table (ticker = 中文名, 65 entries) is scored **locally** with the same 3M
   algorithm (`compute_us_rs_3m_table`, vs `benchmark` SPY; one yfinance
   batch, no cloud step) and written to `output/TV/US/<date>_ETF_rs_3m.txt`
   as **one `N. TICKER 🟢↑N - 中文名 | 前十大持仓` per line, strongest at the
@@ -147,7 +147,7 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   from it. Each day's score = `rank_etfs` on klines truncated to that day
   (tests pin this), with today's ticker list + adjusted closes, so a past
   day may sit a place off that day's `.txt`. Percentile is within the ETF
-  set (RS ≥ 90 is always ~6 of 61). **Three windows, 3M + 6M + 12M**:
+  set (RS ≥ 90 is always ~6 of 65). **Three windows, 3M + 6M + 12M**:
   `write_trend_chart` computes all three histories (`WEIGHTS_12M_BARS`:
   `0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252`, the quarter weights of
   `us_rs_12m`, scored like the 3M ladder — weighted return minus SPY's,

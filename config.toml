@@ -229,6 +229,11 @@ MLPX = "油气中游管道"
 IHF  = "医疗服务与医保"
 BOAT = "航运"
 SMRZ = "小型模块化核反应堆 (SMR)"   # 2026-10-14 上市, 约 2027-01-15 满 64 根 K 线后才有 3M 名次, 之前不出现在排名里
+# --- 2026-12-07 加入 (用户点名 4 只, 61 → 65 只; 依据见 docs/decisions.md 同日条目) ---
+SMHX = "无晶圆厂半导体 (Fabless)"   # 名字必须和 SMH 的 "半导体" 不同, 否则同名只显示较强的一只
+SIL  = "白银矿业"
+SLX  = "钢铁"
+IYT  = "交通运输"
 # --- 宽基 / 原材料 (2026-09-26 加入; QQQ/IWM/RSP 2026-10-14 移除) ---
 XLB  = "原材料"
 # 2026-10-14 移除: QQQ IWM RSP USO GLD SLV EWJ EWY BTCUSD ETHUSD (不参与计算也不展示)
@@ -314,6 +319,12 @@ MLPX = "WMB、ENB、TRP、LNG、TRGP、KMI、PPL(Pembina)、ET、OKE、MPLX"
 IHF  = "UNH、CVS、ELV、HCA、HUM、VEEV、CI、CNC、LH、DGX"
 BOAT = "FRO、011200(HMM)、9104(商船三井)、1308(海丰国际)、9107(川崎汽船)、0316(东方海外)、INSW、MAERSK.B(马士基)、HAFNI(挪威)、CICOF(中远海控)"
 SMRZ = "IMSR、NNE、OKLO、XE、SMR、GEV、034020(斗山能源)、BWXT、052690(韩国电力技术)、LEU (OKLO / XE / SMR 含互换敞口)"
+# --- 2026-12-07 加入 (stockanalysis holdings 页前十大, 整理日 2026-12-07) ---
+# SIL: 基金持有 WPM / PAAS / OR / AG 的多伦多上市股份, 这里写它们同名的美股代码。SLX: 力拓的美股 ADR 和澳股各占一行。
+SMHX = "NVDA、AVGO、AMD、MPWR、LSCC、SNPS、CDNS、QCOM、MRVL、ALAB"
+SIL  = "WPM、PAAS、CDE、OR、HL、FRES(英)、AG、PE&OLES(墨西哥)、SSRM、DSV(加)"
+SLX  = "NUE、BHP、RIO、RS、STLD、MT、VALE、5401(日本制铁)、RIO(澳)、TS"
+IYT  = "UNP、UBER、CSX、UPS、DAL、FDX、NSC、ODFL、UAL、EXPD"
 # --- 宽基 / 原材料 ---
 XLB  = "LIN、NEM、FCX、ECL、SHW、VMC、MLM、APD、CRH、STLD"
 
@@ -378,6 +389,12 @@ IBB  = "市值加权"
 MLPX = "市值加权"
 IHF  = "市值加权"
 BOAT = "市值加权"
+# 2026-12-07 加入的 4 只 (核对日 2026-12-07, 指数名 + 当日前 25 大权重): 都是带上限的修正市值加权。
+# SMHX 的权重不按市值单调 (LSCC 5.9% 高于 QCOM 5.7%), 指数另有分层 / 上限规则, 仍归此类。
+SMHX = "市值加权"
+SIL  = "市值加权"
+SLX  = "市值加权"
+IYT  = "市值加权"
 # --- 规则加权 ---
 FCG  = "规则加权"
 FFTY = "规则加权"
@@ -460,6 +477,10 @@ MLPX = "Midstream Pipelines"
 IHF  = "Health Care Providers & Managed Care"
 BOAT = "Shipping"
 SMRZ = "Small Modular Reactors (SMR)"
+SMHX = "Fabless Semiconductors"
+SIL  = "Silver Miners"
+SLX  = "Steel"
+IYT  = "Transportation"
 XLB  = "Materials"
 
 # 持仓行的英文术语表: 中文片段 → 英文。英文界面的持仓行 = 上面 [etf_rs.holdings] 的同一行
@@ -511,12 +532,14 @@ XLB  = "Materials"
 "中远海控" = "COSCO Shipping Holdings"
 "斗山能源" = "Doosan Enerbility"
 "韩国电力技术" = "KEPCO E&C"
+"日本制铁" = "Nippon Steel"
 # --- 国家 / 地区 ---
 "(互换)" = "(swap)"
 "(以色列)" = "(Israel)"
 "(伦敦GDR)" = "(London GDR)"
 "(加)" = "(Canada)"
 "(巴西)" = "(Brazil)"
+"(墨西哥)" = "(Mexico)"
 "(挪威)" = "(Norway)"
 "(波兰)" = "(Poland)"
 "(澳)" = "(Australia)"
