@@ -102,12 +102,14 @@ def test_ticker_above_base_floor_kept_regardless_of_gap():
 
 def test_config_exposes_adr_bypass_knobs():
     """[morning_gap] must ship the knobs with the agreed defaults, so a revert
-    is a config edit rather than a code change."""
+    is a config edit rather than a code change. Since 2026-12-07 the base
+    floor is 4.0 again and the relaxed floor is 3.5 (was 3.0)."""
     import tomllib
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
     cfg = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
     s = cfg["morning_gap"]
+    assert s["min_adr_percent"] == 4.0
     assert s["adr_bypass_gap_percent"] == 10.0
-    assert s["adr_bypass_min_percent"] == 3.0
+    assert s["adr_bypass_min_percent"] == 3.5

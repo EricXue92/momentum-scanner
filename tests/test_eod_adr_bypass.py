@@ -115,6 +115,7 @@ def test_eod_without_bypass_args_is_unchanged(monkeypatch):
 
 
 def test_config_enables_bypass_only_for_setup_and_earnings_gap():
+    """Relaxed floor 3.5 since 2026-12-07 (was 3.0)."""
     import tomllib
     from pathlib import Path
 
@@ -123,6 +124,6 @@ def test_config_enables_bypass_only_for_setup_and_earnings_gap():
     by_key = {g["key"]: g for g in cfg["longs"]}
     for key in ("the_setup", "earnings_gap"):
         assert by_key[key]["adr_bypass_gap_percent"] == 10.0
-        assert by_key[key]["adr_bypass_min_percent"] == 3.0
+        assert by_key[key]["adr_bypass_min_percent"] == 3.5
     for key in ("high_volume", "gap_up", "new_high_52w", "top_gainers"):
         assert "adr_bypass_gap_percent" not in by_key[key]

@@ -3242,10 +3242,10 @@ def main() -> int:
         if not morning_cfg:
             logger.error("[HK Morning Gap] No [hk_morning_gap] config section found")
             return 1
-        # Inherit ADR settings from [hk_settings] if not overridden — HK
-        # long-side baseline is min_adr_percent=3.5, lower than US's 4.0.
+        # Inherit ADR settings from [hk_settings] if not overridden — the HK
+        # long-side baseline (4.0 since 2026-12-07, same as the US).
         hk_settings = config.get("hk_settings") or {}
-        morning_cfg.setdefault("min_adr_percent", hk_settings.get("min_adr_percent", 3.5))
+        morning_cfg.setdefault("min_adr_percent", hk_settings.get("min_adr_percent", 4.0))
         morning_cfg.setdefault("adr_days", hk_settings.get("adr_days", 20))
 
         _log_section(f"[HK Morning Gap] Running: {morning_cfg['name']}")

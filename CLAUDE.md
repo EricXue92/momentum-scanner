@@ -97,16 +97,19 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   never waived. **Recent IPOs** (< 200 completed bars, ≥ 50) skip SMA200 and
   gate on SMA50 alone, which then can NOT be waived by the gap bypass (it is
   the only floor); < 50 bars → dropped (→ decisions 2026-10-21).
-  **ADR% floor relaxes for big gappers**: gap ≥ `adr_bypass_gap_percent` →
-  floor drops from `min_adr_percent` to `adr_bypass_min_percent` (US: 10% →
-  3.0; HK wired but off — its base is already 3.0). US morning-gap overrides
-  `[morning_gap].min_adr_percent = 3.0`, so the US bypass is currently a
-  no-op; EOD stays at 4.0 (→ decisions 2026-10-21). **EOD carries the same
-  bypass for US Longs `the_setup` + `earnings_gap` only** (per-group
-  `[[longs]]` keys `adr_bypass_gap_percent` / `adr_bypass_min_percent`, 10%
-  → 3.0; gap = latest completed daily bar's Open vs prior Close,
-  `_daily_gaps`; → decisions 2026-08-27). Every other EOD ADR% call (other
-  Longs groups, Leaders, RS, Shorts) is untouched. **Pre-market volume
+  **Every ADR% floor is 4.0** (→ decisions 2026-12-07): `[settings]`,
+  `[morning_gap]`, `[hk_settings]` (HK Longs / IPO / morning-gap),
+  `[hk_shorts]`, `[etf_rs.leaders]`, and the code-side fallbacks for an
+  unset key. **The one exception is the big-gap ADR% bypass**: gap ≥
+  `adr_bypass_gap_percent` → floor drops from `min_adr_percent` to
+  `adr_bypass_min_percent` (10% → 3.5; 3.0 before 2026-12-07). It is on in
+  three places: US morning-gap (`[morning_gap]`; HK is wired but off —
+  `[hk_morning_gap]` ships the keys commented out) and, at EOD, US Longs
+  `the_setup` + `earnings_gap` only (per-group `[[longs]]` keys; gap =
+  latest completed daily bar's Open vs prior Close, `_daily_gaps`; →
+  decisions 2026-08-27). `the_setup` requires gap ≥ 10%, so its effective
+  floor is 3.5. Every other EOD ADR% call (other Longs groups, Leaders, RS,
+  Shorts) has no bypass path at all. **Pre-market volume
   gate** (US negative offsets only, `_filter_pre_market_volume`,
   `[morning_gap].min_pre_volume_ratio` = 0.05, 0 = off): Futu `pre_volume`
   (carried on `GapQuote.pre_volume`) must be ≥ ratio × 20d avg volume (→

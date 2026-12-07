@@ -158,7 +158,7 @@ min_price = 20.0
 #### min_dollar_volume = 100_000_000
 
 min_dollar_volume = 50_000_000
-min_adr_percent = 3.5
+min_adr_percent = 4.0
 # 只卡新进名字 (已在名单里的仍只走上面的下限 + SMA50 首破): 收盘价严格高于这些均线,
 # 且全美股 3M RS 百分位 >= 阈值 (云端 data/us_rs_3m 的 rs_percentile)。[] / 0 = 关。
 entry_above_sma = [50, 200]
@@ -577,8 +577,10 @@ min_rs_percentile = 0
 # 低波动大盘股财报跳空 — 如 CRM 2026-08-27 gap +11.9% / 收盘 +22.6%, 但
 # ADR% 3.74 < 4.0 — 否则 EOD 永远扫不出来。仅 TheSetup / EarningsGap 启用;
 # 删掉这两行 (或 gap_percent 设 0) 即关闭。
+# 2026-12-07 起放宽后的门槛是 3.5 (原 3.0); 其余 ADR% 门槛一律 4.0。
+# TheSetup 的入选条件本身就是 gap ≥ 10%, 所以本组 ADR% 实际门槛 = 3.5。
 adr_bypass_gap_percent = 10.0
-adr_bypass_min_percent = 3.0
+adr_bypass_min_percent = 3.5
 
 # EarningsGap: 财报日用 filters_any —— 其中每个代码各跑一次 screen (filters + 该代码), 结果取并集。
 # earningsdate_today 只匹配"今天"发财报的票 (盘前发 → 今天跳空); 昨天盘后发、今天跳空的票
@@ -590,7 +592,7 @@ name = "Earnings Gap"
 filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","sh_relvol_o1.5","ta_gap_u5","ta_sma50_pa","ta_sma200_pa"]
 filters_any = ["earningsdate_today","earningsdate_yesterdayafter"]
 adr_bypass_gap_percent = 10.0   # 大 gap ADR% 旁路, 说明见 TheSetup
-adr_bypass_min_percent = 3.0
+adr_bypass_min_percent = 3.5
 
 [[longs]]
 key = "high_volume"
@@ -704,16 +706,16 @@ sma_use_live_price = true
 # gap ≥ 此值时豁免 SMA50 (SMA200 永不豁免); 0 = 关闭豁免。
 sma_bypass_gap_percent = 10.0
 # ADR% 默认继承 [settings] (min_adr_percent / adr_days); 可在此覆盖。
-# 2026-10-21 起覆盖为 3.0 (原继承 4.0): SPCX 盘前 +8% 但 ADR% 3.97 被拦。
-# EOD 各组仍是 [settings] 的 4.0。
-min_adr_percent = 3.0
+# 2026-10-21 → 2026-12-07 曾覆盖为 3.0 (SPCX 盘前 +8% 但 ADR% 3.97 被拦);
+# 2026-12-07 起回到 4.0, 与 EOD 各组一致 (所有 ADR% 门槛统一 ≥ 4.0)。
+min_adr_percent = 4.0
 # 大 gap ADR% 旁路: gap ≥ adr_bypass_gap_percent 时, ADR% 门槛放宽到
 # adr_bypass_min_percent (低波动大盘股财报 gap — 如 SNOW 2026-09-03 盘前 +5%
 # 但 ADR% 3.68 < 4.0 — 否则永远报不出来)。gap_percent 设 0 关闭旁路;
 # min_percent 设 0 = gap 够大即完全豁免 ADR%。
-# 基础门槛已是 3.0, 旁路目前等于不生效; 保留以便基础门槛调回时继续兜底。
+# 2026-12-07 起放宽后的门槛是 3.5 (原 3.0); 基础门槛回到 4.0 后旁路重新生效。
 adr_bypass_gap_percent = 10.0
-adr_bypass_min_percent = 3.0
+adr_bypass_min_percent = 3.5
 
 # ════════════════════════════════════════════════════════════
 #  港股 (HK)
@@ -726,9 +728,9 @@ adr_bypass_min_percent = 3.0
 min_market_cap          = 300_000_000     # HKD
 min_dollar_volume       = 100_000_000     # HKD; 价 × 20日均量 (美股 2026-11-26 降到 $50M, 港股不变)
 min_avg_volume          = 1_000_000       # 5 个长线组统一日均量, 与 Shorts 一致 (2026-10-03 前 500K)
-# ADR% 调低至 3.0 (US 用 4.0)。HK 蓝筹波动率结构性偏低 — 在"放过百强股"
-# 和"还能筛掉静态低波动股"之间取折中。
-min_adr_percent         = 3.0
+# ADR% 与美股一致 4.0 (2026-12-07 前为 3.0 — 当时的理由: HK 蓝筹波动率结构性
+# 偏低)。长线 5 组 / HK IPO / HK Morning Gap 都读这个值。
+min_adr_percent         = 4.0
 min_price               = 50.0            # HKD (2026-10-03 前 20)
 # RS 闸 (对齐美股结构, vs HSI, 云端 IBD 算法), 按组分工:
 #   事件组 EarningsGap/HighVolume/GapUp → 仅 12M (min_rs_percentile_longs, ≙ 美股 Longs)
@@ -751,7 +753,7 @@ name = "HK Short Candidates"
 # 3M RS 单闸 (对齐美股 Shorts): 在 yfinance 批量下载前先筛 universe;
 # 表中缺失的票保留; 缺省继承 [hk_settings].min_rs_percentile_longs_3m; 设 0 关闭。
 min_rs_percentile_3m = 90
-min_adr_percent = 4.0                 # 显式写出: 缺省继承 [settings] 的 4.0 (美股值), 不是 [hk_settings] 的 3.0
+min_adr_percent = 4.0                 # 显式写出: 缺省继承 [settings] (美股值), 不是 [hk_settings]
 min_avg_volume = 1_000_000            # 日均成交量 (股) — Shorts 独有
 min_market_cap = 50_000_000            # HKD
 min_dollar_volume = 50_000_000         # HKD; 2026-09-23 放宽到 5000 万 (美股 Shorts 2026-12-06 另降到 $20M, 港股不变)
@@ -825,12 +827,11 @@ offset_tolerance_minutes = 2
 # 同美股: 趋势闸比较基准用实时价 (港股仅盘后, 即 last_price), gap ≥ 10% 豁免 SMA50。
 sma_use_live_price = true
 sma_bypass_gap_percent = 10.0
-# min_adr_percent / adr_days 默认继承 [hk_settings] (3.0% / 20d); 可在此覆盖。
+# min_adr_percent / adr_days 默认继承 [hk_settings] (4.0% / 20d); 可在此覆盖。
 # 大 gap ADR% 旁路 (同美股 adr_bypass_gap_percent / adr_bypass_min_percent)
-# 代码已接线但此处不启用: HK 基线已是 3.0, 放宽到 3.0 是无效操作;
-# 若要启用需配一个更低的 min_percent, 例如:
+# 代码已接线但此处不启用 (港股从未开过); 若要与美股一致, 取消注释:
 # adr_bypass_gap_percent = 10.0
-# adr_bypass_min_percent = 2.0
+# adr_bypass_min_percent = 3.5
 
 
 # ════════════════════════════════════════════════════════════
