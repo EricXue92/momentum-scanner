@@ -158,7 +158,7 @@ min_price = 20.0
 #### min_dollar_volume = 100_000_000
 
 min_dollar_volume = 50_000_000
-min_adr_percent = 4.0
+min_adr_percent = 3.5
 # 只卡新进名字 (已在名单里的仍只走上面的下限 + SMA50 首破): 收盘价严格高于这些均线,
 # 且全美股 3M RS 百分位 >= 阈值 (云端 data/us_rs_3m 的 rs_percentile)。[] / 0 = 关。
 entry_above_sma = [50, 200]
@@ -828,10 +828,11 @@ offset_tolerance_minutes = 2
 sma_use_live_price = true
 sma_bypass_gap_percent = 10.0
 # min_adr_percent / adr_days 默认继承 [hk_settings] (4.0% / 20d); 可在此覆盖。
-# 大 gap ADR% 旁路 (同美股 adr_bypass_gap_percent / adr_bypass_min_percent)
-# 代码已接线但此处不启用 (港股从未开过); 若要与美股一致, 取消注释:
-# adr_bypass_gap_percent = 10.0
-# adr_bypass_min_percent = 3.5
+# 大 gap ADR% 旁路 (同美股): gap ≥ adr_bypass_gap_percent 时 ADR% 门槛从 4.0
+# 放宽到 adr_bypass_min_percent。2026-12-07 起启用 (此前基线是 3.0, 没开过);
+# gap_percent 设 0 或删掉这两行即关闭。
+adr_bypass_gap_percent = 10.0
+adr_bypass_min_percent = 3.5
 
 
 # ════════════════════════════════════════════════════════════

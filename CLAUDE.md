@@ -97,14 +97,16 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   never waived. **Recent IPOs** (< 200 completed bars, ≥ 50) skip SMA200 and
   gate on SMA50 alone, which then can NOT be waived by the gap bypass (it is
   the only floor); < 50 bars → dropped (→ decisions 2026-10-21).
-  **Every ADR% floor is 4.0** (→ decisions 2026-12-07): `[settings]`,
+  **Every scan's ADR% floor is 4.0** (→ decisions 2026-12-07): `[settings]`,
   `[morning_gap]`, `[hk_settings]` (HK Longs / IPO / morning-gap),
-  `[hk_shorts]`, `[etf_rs.leaders]`, and the code-side fallbacks for an
-  unset key. **The one exception is the big-gap ADR% bypass**: gap ≥
+  `[hk_shorts]`, and the code-side fallbacks for an unset key. The ETF
+  leaders master keeps its own 3.5 (`[etf_rs.leaders]`, a retention floor
+  too — 4.0 would cut the held list). **The one exception in the scans is
+  the big-gap ADR% bypass**: gap ≥
   `adr_bypass_gap_percent` → floor drops from `min_adr_percent` to
   `adr_bypass_min_percent` (10% → 3.5; 3.0 before 2026-12-07). It is on in
-  three places: US morning-gap (`[morning_gap]`; HK is wired but off —
-  `[hk_morning_gap]` ships the keys commented out) and, at EOD, US Longs
+  four places: US and HK morning-gap (`[morning_gap]`, `[hk_morning_gap]`
+  — HK since 2026-12-07) and, at EOD, US Longs
   `the_setup` + `earnings_gap` only (per-group `[[longs]]` keys; gap =
   latest completed daily bar's Open vs prior Close, `_daily_gaps`; →
   decisions 2026-08-27). `the_setup` requires gap ≥ 10%, so its effective

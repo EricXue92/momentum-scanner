@@ -113,3 +113,7 @@ def test_config_exposes_adr_bypass_knobs():
     assert s["min_adr_percent"] == 4.0
     assert s["adr_bypass_gap_percent"] == 10.0
     assert s["adr_bypass_min_percent"] == 3.5
+    # HK morning-gap carries the same bypass since 2026-12-07.
+    hk = cfg["hk_morning_gap"]
+    assert hk["adr_bypass_gap_percent"] == 10.0
+    assert hk["adr_bypass_min_percent"] == 3.5

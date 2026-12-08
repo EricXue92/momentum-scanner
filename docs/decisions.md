@@ -841,16 +841,19 @@ stay. The 2026-12-04 note on SIL (~26% WPM) stands if silver miners come up
 again — SILJ was the other fund looked at then. — ETF section.
 
 ### 2026-12-07 — every ADR% floor set to 4.0, big-gap bypass floor 3.0 → 3.5
-User: "所有的 ADR% 筛选条件都改成 ADR% >= 4.0". Four floors sat lower and
-moved: `[morning_gap].min_adr_percent` 3.0 → 4.0 (undoes 2026-10-21's SPCX
-override), `[hk_settings].min_adr_percent` 3.0 → 4.0 (HK Longs, HK IPO and HK
-morning-gap, which inherits it), `[etf_rs.leaders].min_adr_percent` 3.5 → 4.0
-(undoes 2026-11-05; it is a retention floor too, so held names under 4.0
-leave the master on the next run — on the 2026-12-04 close that is 7 of the
-13: BAH, BBIO, BIIB, ELAN, PSN, ROIV, VVV, all between 3.52 and 3.93).
-`[settings]` and `[hk_shorts]` were
-already 4.0. Code fallbacks for an unset key follow: HK IPO and HK
-morning-gap 3.5 → 4.0, `etf_rs_leaders.DEFAULT_MIN_ADR_PERCENT` 3.5 → 4.0.
+User: "所有的 ADR% 筛选条件都改成 ADR% >= 4.0". The scan floors that sat
+lower moved: `[morning_gap].min_adr_percent` 3.0 → 4.0 (undoes 2026-10-21's
+SPCX override) and `[hk_settings].min_adr_percent` 3.0 → 4.0 (HK Longs, HK
+IPO and HK morning-gap, which inherits it). `[settings]` and `[hk_shorts]`
+were already 4.0. Code fallbacks for an unset key follow: HK IPO and HK
+morning-gap 3.5 → 4.0.
+**The ETF leaders master stays at 3.5** (2026-11-05 stands). The first pass
+took `[etf_rs.leaders].min_adr_percent` to 4.0 with the rest (commit
+841c92c); it is a retention floor too, and on the 2026-12-04 close 4.0 would
+have removed 7 of the 13 held names (BAH, BBIO, BIIB, ELAN, PSN, ROIV, VVV,
+all between 3.52 and 3.93). Shown that list, the user took it back the same
+day ("美股 ETF 龙头累积名单也退回到 adr% >= 3.5") — before any us-eod ran on
+4.0, so the master was never cut.
 **The big-gap bypass stays on, with its relaxed floor raised 3.0 → 3.5**
 (user, same day, after a first pass that had switched it off: "大 gap 旁路可以
 放宽到 3.5, 其他保持 4.0"): `adr_bypass_min_percent = 3.5` at gap ≥ 10% in
@@ -860,7 +863,10 @@ is no longer a no-op. TheSetup's entry is gap ≥ 10%, so its effective floor
 is 3.5. Of the cases that produced the bypass, CRM (3.74) and SNOW (3.68)
 still pass at a ≥ 10% gap; SPCX (+8% pre-market, 3.97) is dropped again —
 under the gap threshold. HK morning-gap never had the bypass on (its base
-was 3.0) and still does not; the keys sit commented out in
-`[hk_morning_gap]`. Not touched: `adr_mult` (`[rs_line]`, a reversal
+was 3.0, so a 3.0 relaxed floor was a no-op); with the base at 4.0 the user
+asked for it too, later the same day ("港股 Morning Gap 的旁路也打开, 3.5"):
+`[hk_morning_gap]` now carries `adr_bypass_gap_percent = 10.0` /
+`adr_bypass_min_percent = 3.5`, through the wiring `run_hk_morning_gap`
+already had. HK EOD groups have no bypass path. Not touched: `adr_mult` (`[rs_line]`, a reversal
 multiple in ADR units, not a floor). — Invariants / morning-gap bullet, ETF
 section.
