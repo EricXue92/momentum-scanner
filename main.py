@@ -1349,13 +1349,28 @@ def run_morning_gap(
     today_et = now_et.date()
     single = _is_flat_frame(daily_data)  # frame shape, not survivor count
 
-    # Phase 3: Dollar volume filter
+    # Phase 3: Dollar volume filter. A gap above
+    # `dollar_volume_bypass_gap_percent` relaxes the floor to
+    # `dollar_volume_bypass_min` — the figure is built from the bars before
+    # the gap, so a thin name's breakout day can never lift it (MBX
+    # 2026-12-09). Keys unset = no bypass.
     min_dv = config.get("min_dollar_volume", 0)
     if min_dv > 0:
+        dv_bypass_pct = config.get("dollar_volume_bypass_gap_percent", 0)
+        dv_bypass_min = config.get("dollar_volume_bypass_min", 0)
         tickers = _filter_dollar_volume_from_data(
-            tickers, daily_data, min_dv, market_open, today_et, single
+            tickers, daily_data, min_dv, market_open, today_et, single,
+            gaps={t: q.gap for t, q in quotes.items()},
+            bypass_gap_pct=dv_bypass_pct, bypass_min=dv_bypass_min,
         )
-        logger.info(f"  {len(tickers)} after dollar volume filter (>= ${min_dv:,.0f})")
+        logger.info(
+            f"  {len(tickers)} after dollar volume filter (>= ${min_dv:,.0f}"
+            + (
+                f", floor ${dv_bypass_min:,.0f} at gap>={dv_bypass_pct}%"
+                if dv_bypass_pct else ""
+            )
+            + ")"
+        )
     if not tickers:
         return offset, []
 
@@ -1866,12 +1881,24 @@ def _filter_dollar_volume_from_data(
     single: bool | None = None,
     days: int = 20,
     ipo_drops: set[str] | None = None,
+    gaps: dict[str, float] | None = None,
+    bypass_gap_pct: float | None = None,
+    bypass_min: float | None = None,
 ) -> list[str]:
     """Filter tickers by dollar volume using a pre-downloaded yfinance DataFrame.
     Dollar volume = latest close price * N-day average volume.
     Strict: tickers with insufficient data are dropped. When `ipo_drops` is
     given, tickers dropped for missing/insufficient yfinance history are
-    recorded there."""
+    recorded there.
+
+    Big-gap bypass (US morning-gap only; same shape as the ADR% knob): a
+    ticker whose live gap (from `gaps`) is >= `bypass_gap_pct` (> 0) is
+    judged against the relaxed `bypass_min` floor instead of
+    `min_dollar_volume`; `bypass_min` 0 waives the gate for it. Intraday the
+    figure is prior close x the average of the bars BEFORE the gap, so a
+    thinly traded name's breakout day can never move it (MBX 2026-12-09:
+    $27.9M at every scan, +64% on 7.76M shares by the close). Every other
+    call site passes none of the three and is unaffected."""
     if not tickers:
         return []
     if single is None:
@@ -1892,8 +1919,25 @@ def _filter_dollar_volume_from_data(
 
             price = closes.iloc[-1]
             avg_vol = volumes.iloc[-days:].mean()
+            dollar_vol = price * avg_vol
 
-            if price * avg_vol >= min_dollar_volume:
+            gap = gaps.get(ticker) if gaps else None
+            bypassed = (
+                bypass_gap_pct is not None
+                and bypass_gap_pct > 0
+                and bypass_min is not None
+                and gap is not None
+                and gap >= bypass_gap_pct
+            )
+            floor = bypass_min if bypassed else min_dollar_volume
+            if dollar_vol >= floor:
+                if bypassed and dollar_vol < min_dollar_volume:
+                    logger.info(
+                        f"  {ticker}: dollar volume ${dollar_vol:,.0f} < "
+                        f"${min_dollar_volume:,.0f} but gap {gap:.1f}% >= "
+                        f"{bypass_gap_pct}%, floor relaxed to "
+                        f"${bypass_min:,.0f}, keeping"
+                    )
                 result.append(ticker)
         except (KeyError, TypeError):
             logger.warning(f"  yfinance: failed to process {ticker}, dropping")

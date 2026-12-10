@@ -698,6 +698,14 @@ pre_volume_bypass_ratio = 0.02
 ## dollar volume 的开关 
 ######## min_dollar_volume = 100_000_000
 min_dollar_volume = 50_000_000
+# 大 gap 成交额旁路 (同 ADR% 旁路的形状, 盘前盘后所有 offset 都生效): gap ≥
+# dollar_volume_bypass_gap_percent 时门槛从 min_dollar_volume 放宽到
+# dollar_volume_bypass_min。盘中的成交额 = 昨收 × gap 之前 20 日均量, 平时
+# 成交清淡的票突破当天永远抬不动它 (MBX 2026-12-09: 48.99 × 56.9 万股 =
+# $27.9M, 当天 9 次扫描全被 $50M 砍掉, 收盘 +64% / 776 万股)。
+# gap_percent 设 0 (或删掉两行) 关闭旁路; min 设 0 = gap 够大即完全豁免。
+dollar_volume_bypass_gap_percent = 10.0
+dollar_volume_bypass_min = 20_000_000
 scan_offsets = [-20, -10, -5, 5, 10, 15, 20, 25, 30]
 offset_tolerance_minutes = 2
 # 趋势闸 (SMA50/SMA200) 的比较基准: true = 盘前/实时价, false = 昨收 (旧行为)。

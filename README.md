@@ -225,7 +225,7 @@ Nine scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20
 | SMA50 / SMA200 trend | **live price** above both; gap ≥ 10% waives SMA50 only — SMA200 is never waived                   | ✓   | ✓    |
 | Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume (the institutional-buying signature)   | —   | ✓    |
 
-The averages always come from completed daily bars; only the comparison uses the live price. A recent IPO with 50–199 completed bars has no SMA200 yet: it is gated on SMA50 alone, which the gap waiver then cannot lift; under 50 bars it is dropped. All knobs are in `[morning_gap]` (`min_pre_volume_ratio`, `pre_volume_bypass_*`, `min_adr_percent`, `sma_use_live_price`, `sma_bypass_gap_percent`, `adr_bypass_*`) and affect morning-gap only. The `adr_bypass_*` pair relaxes the ADR% floor to 3.5% when the gap is ≥ 10%. Requires FutuOpenD with US Lv1 quotes — there is no Finviz fallback.
+The averages always come from completed daily bars; only the comparison uses the live price. A recent IPO with 50–199 completed bars has no SMA200 yet: it is gated on SMA50 alone, which the gap waiver then cannot lift; under 50 bars it is dropped. All knobs are in `[morning_gap]` (`min_pre_volume_ratio`, `pre_volume_bypass_*`, `min_adr_percent`, `sma_use_live_price`, `sma_bypass_gap_percent`, `adr_bypass_*`, `dollar_volume_bypass_*`) and affect morning-gap only. The `adr_bypass_*` pair relaxes the ADR% floor to 3.5% when the gap is ≥ 10%; the `dollar_volume_bypass_*` pair relaxes the dollar-volume floor from $50M to $20M at the same gap. Requires FutuOpenD with US Lv1 quotes — there is no Finviz fallback.
 
 ## HK Screeners
 

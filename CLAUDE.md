@@ -111,7 +111,14 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   latest completed daily bar's Open vs prior Close, `_daily_gaps`; →
   decisions 2026-08-27). `the_setup` requires gap ≥ 10%, so its effective
   floor is 3.5. Every other EOD ADR% call (other Longs groups, Leaders, RS,
-  Shorts) has no bypass path at all. **Pre-market volume
+  Shorts) has no bypass path at all. **Big-gap dollar-volume bypass** (US
+  morning-gap only, every offset): gap ≥ `dollar_volume_bypass_gap_percent`
+  (10) → the floor drops from `min_dollar_volume` ($50M) to
+  `dollar_volume_bypass_min` ($20M); same shape as the ADR% knob
+  (gap_percent 0 / keys unset = off, min 0 = waived).
+  `_filter_dollar_volume_from_data` takes the gap args from
+  `run_morning_gap` alone — EOD and HK call sites pass none (→ decisions
+  2026-12-10). **Pre-market volume
   gate** (US negative offsets only, `_filter_pre_market_volume`,
   `[morning_gap].min_pre_volume_ratio` = 0.05, 0 = off): Futu `pre_volume`
   (carried on `GapQuote.pre_volume`) must be ≥ ratio × 20d avg volume (→

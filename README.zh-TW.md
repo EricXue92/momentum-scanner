@@ -225,7 +225,7 @@ Shorts 有**自己的一套下限**,比多頭側低:價格 > $5(不是 $20)、�
 | SMA50 / SMA200 趨勢 | **實時價**站上兩條均線;gap ≥ 10% 只豁免 SMA50——SMA200 永不豁免       | ✓    | ✓    |
 | 盤中累計量          | 09:30 ET 起的累計成交量 ≥ 20 日均量(機構買入的特徵)                  | —    | ✓    |
 
-均線本身始終用已完成的日線計算;只有比較基準用實時價。已完成日線只有 50–199 根的新股還沒有 SMA200:只按 SMA50 過閘,此時 gap 豁免對它無效;不足 50 根直接丟棄。所有旋鈕都在 `[morning_gap]`(`min_pre_volume_ratio`、`pre_volume_bypass_*`、`min_adr_percent`、`sma_use_live_price`、`sma_bypass_gap_percent`、`adr_bypass_*`),只影響 Morning Gap。`adr_bypass_*`:gap ≥ 10% 時 ADR% 門檻放寬到 3.5%。需要 FutuOpenD 在線並有美股 Lv1 行情——沒有 Finviz 兜底。
+均線本身始終用已完成的日線計算;只有比較基準用實時價。已完成日線只有 50–199 根的新股還沒有 SMA200:只按 SMA50 過閘,此時 gap 豁免對它無效;不足 50 根直接丟棄。所有旋鈕都在 `[morning_gap]`(`min_pre_volume_ratio`、`pre_volume_bypass_*`、`min_adr_percent`、`sma_use_live_price`、`sma_bypass_gap_percent`、`adr_bypass_*`、`dollar_volume_bypass_*`),只影響 Morning Gap。`adr_bypass_*`:gap ≥ 10% 時 ADR% 門檻放寬到 3.5%;`dollar_volume_bypass_*`:同樣的 gap 下成交額門檻從 $50M 放寬到 $20M。需要 FutuOpenD 在線並有美股 Lv1 行情——沒有 Finviz 兜底。
 
 ## 港股篩選器
 

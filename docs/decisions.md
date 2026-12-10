@@ -870,3 +870,20 @@ asked for it too, later the same day ("港股 Morning Gap 的旁路也打开, 3.
 already had. HK EOD groups have no bypass path. Not touched: `adr_mult` (`[rs_line]`, a reversal
 multiple in ADR units, not a floor). — Invariants / morning-gap bullet, ETF
 section.
+
+### 2026-12-10 — MBX: a thin name's breakout day never cleared the $50M floor
+MBX opened +39.8% on 2026-12-09 and closed +64% on 7.76M shares; none of the
+day's nine morning-gap scans (3 pre-market, 6 post-open) emitted it. The
+dollar-volume gate is prior close × the 20d average of the bars *before* the
+gap: 48.99 × 568,570 = $27.9M < $50M. EOD `the_setup` caught it the next
+morning only because the gap day itself lifted both terms (80.38 × 900,180 =
+$72.4M). Every other gate passed on replay (ADR%, SMA50/200 on the live
+price, 20d avg volume 568K ≥ 500K). The log carried no MBX line at all —
+discovery and the dollar-volume filter name no drops — so the verdict was
+recomputed from Yahoo bars, not read off the log. → Big-gap dollar-volume
+bypass for US morning-gap (user: "放宽到20M"): `[morning_gap]`
+`dollar_volume_bypass_gap_percent = 10.0` / `dollar_volume_bypass_min =
+20_000_000`, same shape as the ADR% and pre-volume knobs, on at every
+offset. A relaxed keep is logged with the figure. Not touched: the $50M base
+floor, HK morning-gap, every EOD dollar-volume call. — Invariants /
+morning-gap bullet.
