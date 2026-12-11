@@ -172,35 +172,131 @@ Names already in the cross-day master that **re-fire an event group today** (The
 
 ### ETF Strength Ranking
 
-A daily sector / theme rotation view: a fixed list of 64 ETFs (US sectors and themes) ranked by 3-month relative strength. The list is read for sector strength, not traded, so each row is picked for **purity of exposure** — fund size and volume are not criteria.
+A daily sector / theme rotation view: a fixed list of 64 ETFs (US sectors and themes) ranked by strength relative to SPY, over three windows at once — 3, 6 and 12 months. The result is a web page, rebuilt after every US close:
 
-- **Scoring:** the same 3M RS formula as stocks (`0.4·R21 + 0.3·R42 + 0.3·R63`, relative to SPY). The percentile is **within the ETF list**, not the stock universe. An ETF with fewer than 64 daily bars has no 3M score and stays out of the ranking until it has one (the run logs it; SMRZ, listed 2026-10-14, joins around mid-January 2027).
-- **When:** a soft step at the end of every `us-eod` run (a failure never affects EOD); rerun alone with `--mode etf-rs`. Computed locally — one yfinance batch, no cloud step.
-- **Output:** `output/TV/US/<date>_ETF_rs_3m.txt`, one ETF per line, **strongest first**, as `N. TICKER rank-change - name | top-10 holdings` (`N.` = rank):
+**<https://ericxue92.github.io/momentum-scanner/>**
 
-  ```
-  1. XLP = - 必需消费 | WMT、COST、PG、KO、PM、TGT、MO、CL、PEP、MDLZ
-     3M强: DLTR > WMT > COST > TGT > PG
-  2. XLV 🟢↑3 - 医疗保健 | LLY、JNJ、ABBV、MRK、UNH、TMO、AMGN、GILD、ABT、PFE
-     3M强: REGN > MRNA > CAH > GILD > MCK
-  3. IBIT 🔴↓1 - 比特币 | 不适用: 主要资产为比特币
-  ```
+The list is read for sector strength, not traded, so each row is picked for **purity of exposure** — fund size and volume are not criteria.
+
+#### The page: two tables
+
+The page answers two questions: which ETFs have stayed ahead, and which are strongest today. The examples below are from the 2026-12-10 close.
+
+**Persistent leaders** (left) counts the days, out of the last 63 sessions (~3 months), on which an ETF ranked inside the top 10 on **both** the 3M and the 6M window; most days first. It keeps a long-time leader in view through a short dip that today's ranking has already dropped. This table always uses 3M and 6M — the window switch of the other table does not change it.
+
+|   # | ETF                            | Days | Rank today 3M / 6M | 10-day move (3M rank) | Status   |
+| --: | ------------------------------ | ---: | :----------------: | :-------------------: | -------- |
+|   1 | **BUG** Cybersecurity          |   52 |       1 / 1        |          ▲11          | Leading  |
+|   2 | **WCLD** Cloud Software (SaaS) |   42 |       12 / 4       |          ▲15          | Rising   |
+|   3 | **XLV** Health Care            |   40 |       5 / 3        |           =           | Leading  |
+|   7 | **IBIT** Bitcoin               |   29 |      63 / 59       |          ▼12          | Fading   |
+|   – | **SHLD** Defense Tech          |    0 |       3 / 20       |          ▲26          | Emerging |
+
+The status comes from today's ranks and the 3M rank's change over the last 10 sessions — the first row of this table that applies:
+
+| Status       | Rule                                                                             | On the page      |
+| ------------ | -------------------------------------------------------------------------------- | ---------------- |
+| **Leading**  | in the top 10 today on both 3M and 6M                                            | row filled green |
+| **Emerging** | not leading, but 3M rank in the top 10 after climbing ≥ 15 places in 10 sessions | row filled blue  |
+| **Rising**   | not leading; 3M rank up ≥ 3 places in 10 sessions                                | —                |
+| **Fading**   | not leading; 3M rank down ≥ 3 places in 10 sessions                              | —                |
+| **Flat**     | not leading; 3M rank moved less than 3 places in 10 sessions                     | —                |
+
+- The day count is also drawn as a thin bar (full = 63 days); on equal days, the lower sum of today's 3M and 6M ranks comes first.
+- ETFs with no day inside both top 10s in the last 63 sessions sit unranked at the end of the table, and only Emerging is shown there — a name that has just climbed into the 3M top 10 usually has 0 days, because its 6M rank lags (SHLD above).
+- Clicking a row jumps to that ETF in the daily ranking and highlights it.
+
+**Daily ranking** (right) is sorted by RS on the window picked in its header — `3M RS` (default), `6M RS` or `12M RS`, remembered in the browser.
+
+|   # | 1-day move | ETF                            |  RS | Excess | Rank 3M / 6M / 12M |
+| --: | :--------: | ------------------------------ | --: | -----: | :----------------: |
+|   1 |     –      | **BUG** Cybersecurity          |  99 | +29.4% |     1 / 1 / 1      |
+|   2 |     –      | **IBB** Biotech (cap-weighted) |  97 | +12.6% |     2 / 2 / 3      |
+|   3 |     ▲1     | **SHLD** Defense Tech          |  96 | +12.2% |    3 / 20 / 26     |
+
+- **RS** is a 0–99 score, 99 the strongest: it ranks the ETFs of the list by excess return, within this list only, not against the whole market — so only six or seven ETFs ever sit at RS ≥ 90.
+- **Excess** = the ETF's weighted return minus SPY's; above zero means it beat SPY.
+- **Rank 3M / 6M / 12M** puts the three windows side by side, which shows whether a name is strong only in the short term or across all three (SHLD above: 3rd on 3M, around 20th on 6M and 12M).
+- Under every ETF come two more lines: its top-10 holdings, and `Strongest holdings (3M):` — the strongest of its main US-listed holdings over 3 months, strongest first (the `3M强:` line of the ranking file; see Local files below).
+- Two dividers split the table: "RS below 90" and "Rank 21 and below".
+
+The rest of the page:
+
+- **How to read this page:** a panel under the title, closed by default, with the RS and excess definitions, the three formulas, the rule behind each status, the number of sessions in the history and the build date.
+- **Data date:** the intro line reads "Data as of the `<date>` US close, N ETFs".
+- **Language:** an `EN | 简体 | 繁體` switch at the top right, English by default, remembered in the browser. English ETF names come from `[etf_rs.names_en]`; English holdings are derived from the one `[etf_rs.holdings]` table through the `[etf_rs.terms_en]` glossary; Traditional Chinese is converted with OpenCC (`s2hk`). Page only — the `.txt` files stay in Simplified Chinese.
+- **Weighting tag (currently off):** `[etf_rs.weighting]` classifies every ETF; the page draws it as a small tag after the ticker only when `[etf_rs].show_weighting = true` (default `false`).
+
+#### How the three windows are scored
+
+The three windows share one method and differ only in how far back they look: recent gains count more, the weighted return is computed for the ETF and for SPY, their difference is the excess, and the excess ranks the list and gives the RS. `R21` is the return over the last 21 trading days, and so on.
+
+| Window           | Weighted return                            | Minimum bars | Used by                                                        |
+| ---------------- | ------------------------------------------ | -----------: | -------------------------------------------------------------- |
+| 3M (short term)  | `0.4·R21 + 0.3·R42 + 0.3·R63`              |           64 | the page, the ranking file, the `3M强:` line, the leaders list |
+| 6M (medium term) | `0.4·R42 + 0.3·R84 + 0.3·R126`             |          127 | the page only                                                  |
+| 12M (long term)  | `0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252` |          253 | the page only                                                  |
+
+- 3M is the same formula as the stocks' 3M RS, and 12M uses the quarter weights of the stocks' 12M table. 6M and 12M exist on the page only — no file or gate uses them.
+- An ETF without enough daily bars has no rank on that window. Under 64 bars it stays out of the ranking (the run logs it): SMRZ, listed 2026-10-14, joins around mid-January 2027, which is why the page currently shows 63. An ETF listed for less than a year has no 12M rank.
+- **History is recomputed:** every run fetches 2 years of daily bars and rescores each past trading day from the same klines (the page keeps ~250 sessions; no state file), and both tables are computed in the page from that history. Past days use today's ticker list and adjusted closes, so a past day can sit a place or two off that day's `.txt`.
+- **Same name = same instrument:** tickers with an identical name collapse to the strongest one (e.g. the former GDXU / NUGT pair; the current table has no duplicate names, the rule stays in place); the log lists what was hidden.
+
+#### When it updates
+
+- **Online:** a GitHub Actions workflow (`etf_rs_page.yml`) rebuilds the page in the cloud after each US close and deploys it to GitHub Pages, independent of the local machine — the same chain as locally, `3M强:` line included. When a rebuild produces no page, the previous one stays live.
+- **Locally:** a soft step at the end of every `us-eod` run (a failure never affects EOD); rerun alone with `--mode etf-rs`. ETF scores are computed locally from yfinance daily bars, with no cloud step; the run writes the local copy of the page and the files below.
+
+#### Local files
+
+| File                                    | What it is                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output/Reports/ETF/etf_rs_trend.html`  | the local copy of the page: one self-contained file, overwritten every run (the name is historical — the line chart was removed on 2026-12-01) |
+| `output/TV/US/<date>_ETF_rs_3m.txt`     | the 3M ranking as human-readable text                                                                                                          |
+| `output/TV/US/ETF_rs_leaders.txt`       | the cumulative leaders watchlist, a TradingView import                                                                                         |
+| `output/TV/US/<date>_ETF_rs_new.txt`    | names the leaders list gained that day (absent when nothing is new)                                                                            |
+| `output/TV/US/<date>_ETF_rs_pruned.txt` | names the leaders list dropped that day (absent when nothing was pruned)                                                                       |
+
+**The ranking file** has one ETF per line, **strongest first**, as `N. TICKER rank-change - name | top-10 holdings` (`N.` = rank), followed by an indented `3M强:` line:
+
+```
+1. XLP = - 必需消费 | WMT、COST、PG、KO、PM、TGT、MO、CL、PEP、MDLZ
+   3M强: DLTR > WMT > COST > TGT > PG
+2. XLV 🟢↑3 - 医疗保健 | LLY、JNJ、ABBV、MRK、UNH、TMO、AMGN、GILD、ABT、PFE
+   3M强: REGN > MRNA > CAH > GILD > MCK
+3. IBIT 🔴↓1 - 比特币 | 不适用: 主要资产为比特币
+```
 
 - **Rank change:** the marker after the ticker compares with the most recent earlier day's file: `🟢↑N` up N places, `🔴↓N` down N, `=` unchanged, `新` new to the list. A same-day rerun still compares with the previous day; with no earlier file (first run, or a gap longer than the 5-day retention) the marker is omitted.
-- **Human-readable, not a TradingView import** — this ranking file is the only non-comma `.txt` in `TV/US/`. The full scored table (rank / score / percentile) goes to the EOD log.
-- **Maintenance:** a new ETF needs one line in each of four tables — `[etf_rs.tickers]` (`TICKER = "name"`, the Chinese name the `.txt` uses), `[etf_rs.holdings]` (static, hand-maintained top-10 holdings; no API refresh; missing entry → segment omitted), `[etf_rs.names_en]` (the page's English name) and `[etf_rs.weighting]` (one of 等权 / 市值加权 / 规则加权 / 主动管理 / 单一资产). A new Chinese fragment in a holdings line also needs a `[etf_rs.terms_en]` entry. A test reads the real `config.toml` and fails on a missing `names_en`, `weighting` or `terms_en` line.
-- **Strongest holdings line:** under every ETF row, an indented `   3M强: A > B > C > D > E` lists the ETF's **US-listed** constituents ranked by the same 3M formula vs SPY (within the ETF, top `top_n` = 5; fewer when fewer score, no line when none; a constituent with fewer than 64 daily bars has no 3M score and takes no part). Constituents come from stockanalysis.com's holdings page (free tier = top 25 by weight), cached per day under `output/state/`, with yfinance's top-10 as fallback (line marked ` (前十大)`). ETFs without stock holdings (IBIT) have no line. Config `[etf_rs.holdings_rs]`; soft — a failure writes the files without the line.
-- **Leaders watchlist:** the strongest constituents (the `3M强:` lines) of the top `top_etfs` (10) ETFs of the ranking are merged, in rank order, into a cumulative TradingView list `output/TV/US/ETF_rs_leaders.txt` — undated, comma-separated, cumulative, never aged out (delete it to reset). Names it did not have yet are also written to `<date>_ETF_rs_new.txt` (absent when nothing is new; a same-day rerun grows the master but keeps the first run's file). **Entry-only gates:** a new name must close strictly above SMA50 and SMA200 (`entry_above_sma`) and have a market-wide 3M RS percentile ≥ 90 in the cloud US 3M table (`entry_min_rs_percentile_3m`; a ticker missing from the table is not judged) — these never remove a name already on the list. **Deduped against the EOD master:** a name in `eod_seen_US.txt` is not added, and a listed name leaves the day it appears there (logged only, not written to the pruned file). The master is also **pruned** every run (after the day's additions): a name whose close has sat below SMA50 for ≥ 2 consecutive sessions **and** whose latest close is below the low of the first session under the line is removed and recorded in `<date>_ETF_rs_pruned.txt` (comma-separated; absent when nothing was pruned; a same-day rerun merges into it); a close back above the line restarts the count, missing / short / stale data keeps the name, and a pruned name returns the next day it is in a top ETF's top 5 again and clears the entry gates and floors. Three floors apply at entry and to the existing list: latest close ≥ $20, 20-day average dollar volume (close × volume) ≥ $50M, and 20-day ADR% ≥ 3.5 (fewer than 20 bars is not judged) — a candidate under any is not added that day, an existing name under any is pruned. Config `[etf_rs.leaders]` (`top_etfs`, `prune`, `sma_period`, `min_price`, `min_dollar_volume`, `min_adr_percent`, `entry_above_sma`, `entry_min_rs_percentile_3m`); no ntfy.
-- **RS tables page:** the same step also writes `output/Reports/ETF/etf_rs_trend.html` (one self-contained file, overwritten every run; the name is historical — the line chart was removed on 2026-12-01). It recomputes each past trading day's score from the same klines (2 years fetched, ~250 days kept, no state file), so it is not limited by the 5-day `.txt` retention, and shows two tables side by side:
-  - **Persistent leaders** (持续走强, left): the number of the last 63 trading days (~3 months) on which an ETF ranked inside the top 10 on both the 3M and the 6M window, also drawn as a thin bar, with today's two ranks, the 3M rank's 10-day change and a state. It keeps a long-time leader in view through a short dip that today's ranking has already dropped. States: **Leading** (领先中) = inside the top 10 on both windows today (these rows are filled light green); else **Emerging** (有潜力) = 3M rank inside the top 10 after climbing ≥ 15 places over the last 10 sessions (filled light blue); otherwise **Rising** (回升中) / **Fading** (回落中) when the 3M rank moved ≥ 3 places over the last 10 sessions, else **Flat** (走平). Clicking a row jumps to that ETF in the other table and highlights it.
-  - **Daily ranking** (当日排名, right): the ranking on a window picked on the page — **3M** (the ranking file's own), **6M** (`0.4·R42 + 0.3·R84 + 0.3·R126` vs SPY, 127 bars minimum; page-only — no file or gate uses it) or **12M** (`0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252` vs SPY, 253 bars minimum — an ETF listed for less than a year has no 12M rank) — with the day-over-day move, the 0–99 RS percentile, the excess return, the rank on all three windows, each ETF's top-10 holdings and its `3M强:` line.
-  - **Language:** an `EN | 简体 | 繁體` switch at the top right, English by default, remembered in the browser. English ETF names come from `[etf_rs.names_en]`; English holdings are derived from the one `[etf_rs.holdings]` table through the `[etf_rs.terms_en]` glossary; Traditional Chinese is converted with OpenCC (`s2hk`). Page only — the `.txt` files stay in Simplified Chinese.
-  - **How to read this page:** a panel, closed by default, holds the RS and excess-return definitions, the three formulas, the rule behind each state and the build date. The intro line carries the data date as "as of the `<date>` US close".
-  - **Weighting tag (currently off):** `[etf_rs.weighting]` classifies every ETF; the page draws it as a small tag after the ticker only when `[etf_rs].show_weighting = true` (default `false`).
-  - **History:** past days use today's ticker list and adjusted closes, so a past day can sit a place or two off that day's `.txt`.
-  - **GitHub Pages:** also published at <https://ericxue92.github.io/momentum-scanner/> — a GitHub Actions workflow (`etf_rs_page.yml`) rebuilds it in the cloud after each US close (same chain as locally, holdings line included) and deploys it, independent of the local machine.
-- **Same name = same instrument:** tickers with an identical name collapse to the strongest one (e.g. the former GDXU / NUGT pair; the current table has no duplicate names, the rule stays in place); the log lists what was hidden.
-- Ranking snapshot only: a same-day rerun overwrites; no dedup, no Webull mirror, no Futu/TV sync.
+- **Human-readable, not a TradingView import** — it is the only non-comma `.txt` in `TV/US/`. The full scored table (rank / score / percentile) goes to the EOD log.
+- **Ranking snapshot only:** a same-day rerun overwrites; no dedup, no Webull mirror, no Futu/TV sync.
+
+**The `3M强:` line** (shared by the page and the ranking file) lists the ETF's **US-listed** constituents ranked by the same 3M formula vs SPY, within the ETF, top `top_n` (5), written `3M强: A > B > C > D > E`.
+
+- Fewer than 5 are listed when fewer score, and there is no line when none does; a constituent with fewer than 64 daily bars has no 3M score and takes no part. ETFs without stock holdings (IBIT) have no line.
+- Constituents come from stockanalysis.com's holdings page (free tier = top 25 by weight), cached per day under `output/state/`, with yfinance's top-10 as fallback (line marked ` (前十大)`).
+- Config `[etf_rs.holdings_rs]`; soft — a failure writes the files without the line.
+
+**The leaders watchlist** merges the `3M强:` lines of the top `top_etfs` (10) ETFs, in rank order, into `ETF_rs_leaders.txt` — undated, comma-separated, cumulative, never aged out (delete it to reset). Names it did not have yet are also written to `<date>_ETF_rs_new.txt` (a same-day rerun grows the master but keeps the first run's file).
+
+- **Entry gates (new names only):** a new name must close strictly above SMA50 and SMA200 (`entry_above_sma`) and have a market-wide 3M RS percentile ≥ 90 in the cloud US 3M table (`entry_min_rs_percentile_3m`; a ticker missing from the table is not judged). These never remove a name already on the list.
+- **Floors (at entry and for the existing list):** latest close ≥ $20, 20-day average dollar volume (close × volume) ≥ $50M, and 20-day ADR% ≥ 3.5 (fewer than 20 bars is not judged). A candidate under any is not added that day; an existing name under any is pruned.
+- **Prune (every run, after the day's additions):** a name whose close has sat below SMA50 for ≥ 2 consecutive sessions **and** whose latest close is below the low of the first session under the line is removed and recorded in `<date>_ETF_rs_pruned.txt` (comma-separated; a same-day rerun merges into it). A close back above the line restarts the count; missing / short / stale data keeps the name. A pruned name returns the next day it is in a top ETF's top 5 again and clears the entry gates and floors.
+- **Deduped against the EOD master:** a name in `eod_seen_US.txt` is not added, and a listed name leaves the day it appears there (logged only, not written to the pruned file).
+- Config `[etf_rs.leaders]` (`top_etfs`, `prune`, `sma_period`, `min_price`, `min_dollar_volume`, `min_adr_percent`, `entry_above_sma`, `entry_min_rs_percentile_3m`); no ntfy.
+
+#### Maintaining the list
+
+A new ETF needs one line in each of four tables:
+
+| Table                | What goes in                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `[etf_rs.tickers]`   | `TICKER = "name"` — the Chinese name used by the `.txt` and the page's Chinese views     |
+| `[etf_rs.holdings]`  | static, hand-maintained top-10 holdings; no API refresh; missing entry → segment omitted |
+| `[etf_rs.names_en]`  | the page's English name                                                                  |
+| `[etf_rs.weighting]` | the weighting scheme, one of `等权` / `市值加权` / `规则加权` / `主动管理` / `单一资产`  |
+
+A new Chinese fragment in a holdings line also needs a `[etf_rs.terms_en]` entry. A test reads the real `config.toml` and fails on a missing `names_en`, `weighting` or `terms_en` line.
 
 ### US Morning Gap
 
