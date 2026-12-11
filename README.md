@@ -76,7 +76,7 @@ Applied after Finviz discovery, on yfinance daily bars. Thresholds live in `[set
 | Dollar Volume | price × 20-day avg volume ≥ $50M (Shorts: ≥ $20M)                | Longs, Leaders, RS, Shorts, IPO, Morning Gap |
 | ADR%          | mean(`(High − Low) / Close`) × 100 over 20 completed bars ≥ 4.0% | same                                         |
 
-ADR% (Kullamägi-style) measures how much a stock moves _now_; it replaced the old Finviz `beta > 1.5` filter, which penalised in-play mid/large caps. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap (unified 2026-12-07; Morning Gap and HK used to sit at 3.0%). Two things sit at 3.5%: the big-gap bypass below, and the ETF leaders watchlist's own floor.
+ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_; it replaced the old Finviz `beta > 1.5` filter, which penalised in-play mid/large caps. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap (unified 2026-12-07; Morning Gap and HK used to sit at 3.0%). Two things sit at 3.5%: the big-gap bypass below, and the ETF leaders watchlist's own floor.
 
 **Big-gap bypass (TheSetup / EarningsGap only):** when the day's opening gap is ≥ 10%, the ADR% floor relaxes to 3.5% (3.0% before 2026-12-07) — a low-volatility large cap's earnings gap (CRM 2026-08-27: gap +11.9%, ADR% 3.74) would otherwise never surface. TheSetup itself requires a gap ≥ 10%, so its effective ADR% floor is 3.5%. Per-group keys `adr_bypass_gap_percent` / `adr_bypass_min_percent` in `[[longs]]`; remove them to disable.
 
@@ -128,7 +128,7 @@ Stocks holding up in a weak tape. **Runs only when SPY and QQQ are both down ≥
 
 ### US Shorts
 
-Kullamägi's parabolic blow-off setup: strong names that have run too far, too fast. Re-detected daily (excluded from all dedup) and written to `<date>_Shorts.txt`.
+Kristjan Kullamägi's parabolic blow-off setup: strong names that have run too far, too fast. Re-detected daily (excluded from all dedup) and written to `<date>_Shorts.txt`.
 
 Shorts keep their **own floors**, lower than the long side's: price > $5 (not $20), cap > $50M (not $300M), dollar volume ≥ $20M (not $50M). Only the 500K average volume and the 4.0% ADR% are shared.
 

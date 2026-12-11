@@ -76,7 +76,7 @@ Finviz 選股之後,基於 yfinance 日線套用。閾值在 `[settings]`。
 | Dollar Volume | 價 × 20 日均量 ≥ $50M(Shorts:≥ $20M)                            | Longs、Leaders、RS、Shorts、IPO、Morning Gap |
 | ADR%          | 最近 20 根完整 bar 的 mean(`(High − Low) / Close`) × 100 ≥ 4.0% | 同上                                         |
 
-ADR%(Kullamägi 式)衡量一隻股票**當下**的波動幅度;它取代了過去的 Finviz `beta > 1.5` 過濾——後者容易誤殺正活躍的中大盤票。所有掃描的 ADR% 門檻都是 4.0%——美股和港股、EOD 和 Morning Gap(2026-12-07 統一;此前 Morning Gap 和港股是 3.0%)。有兩處是 3.5%:下面的大 gap 旁路,以及 ETF 龍頭累積名單自己的門檻。
+ADR%(Kristjan Kullamägi 式)衡量一隻股票**當下**的波動幅度;它取代了過去的 Finviz `beta > 1.5` 過濾——後者容易誤殺正活躍的中大盤票。所有掃描的 ADR% 門檻都是 4.0%——美股和港股、EOD 和 Morning Gap(2026-12-07 統一;此前 Morning Gap 和港股是 3.0%)。有兩處是 3.5%:下面的大 gap 旁路,以及 ETF 龍頭累積名單自己的門檻。
 
 **大 gap 旁路(僅 TheSetup / EarningsGap):**當日開盤 gap ≥ 10% 時,ADR% 門檻放寬到 3.5%(2026-12-07 前為 3.0%)——否則低波動大盤股的財報跳空(CRM 2026-08-27:gap +11.9%,ADR% 3.74)永遠掃不出來。TheSetup 的入選條件本身就是 gap ≥ 10%,所以該組的 ADR% 門檻實際是 3.5%。在 `[[longs]]` 對應組內用 `adr_bypass_gap_percent` / `adr_bypass_min_percent` 配置;刪掉即關閉。
 
@@ -128,7 +128,7 @@ Oliver Kell 的動量/突破 setup。6 組互斥——靠前的組優先,每隻 
 
 ### 美股 Shorts
 
-Kullamägi 的拋物線衝頂做空 setup:找短期漲得太多太快的強勢股。每天重新檢出(不參與任何去重),輸出到 `<date>_Shorts.txt`。
+Kristjan Kullamägi 的拋物線衝頂做空 setup:找短期漲得太多太快的強勢股。每天重新檢出(不參與任何去重),輸出到 `<date>_Shorts.txt`。
 
 Shorts 有**自己的一套下限**,比多頭側低:價格 > $5(不是 $20)、市值 > $50M(不是 $300M)、dollar volume ≥ $20M(不是 $50M)。和多頭側共用的只有 500K 日均量和 4.0% 的 ADR%。
 
