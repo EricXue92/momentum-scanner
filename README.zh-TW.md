@@ -2,7 +2,7 @@
 
 # 每日選股掃描流水線 (Daily Stock Screener Pipeline)
 
-一套定時運行的美股 + 港股動量掃描器。每天按 O'Neil / Kell / Kullamägi 的方法篩出做多與做空候選,給一份固定 ETF 名單做 3 個月相對強度排名,並導出 TradingView、Webull、Futu(富途牛牛)自選列表。
+一套定時運行的美股 + 港股動量掃描器。每天按 William O'Neil / Oliver Kell / Kristjan Kullamägi 的方法篩出做多與做空候選,給一份固定 ETF 名單做 3 個月相對強度排名,並導出 TradingView、Webull、Futu(富途牛牛)自選列表。
 
 ## 目錄
 

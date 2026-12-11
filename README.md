@@ -2,7 +2,7 @@
 
 # Daily Stock Screener Pipeline
 
-A scheduled momentum scanner for US and HK stocks. Every day it screens long and short candidates following the O'Neil / Kell / Kullamägi playbook, ranks a fixed ETF list by 3-month relative strength, and exports watchlists for TradingView, Webull, and Futu (moomoo).
+A scheduled momentum scanner for US and HK stocks. Every day it screens long and short candidates following the William O'Neil / Oliver Kell / Kristjan Kullamägi playbook, ranks a fixed ETF list by 3-month relative strength, and exports watchlists for TradingView, Webull, and Futu (moomoo).
 
 ## Table of Contents
 
