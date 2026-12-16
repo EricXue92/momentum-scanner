@@ -40,12 +40,6 @@ from rs_line import (  # noqa: E402
     is_enabled,
     params_from_config,
 )
-from us_short_setups import (  # noqa: E402
-    compute_short_setups,
-    is_enabled as short_setups_enabled,
-    params_from_config as short_setup_params,
-    render_csv,
-)
 from us_rs_12m import (  # noqa: E402
     COL_TICKER,
     compute_us_rs_12m_table,
@@ -191,13 +185,15 @@ def _publish_short_setups(
     klines: dict[str, pd.DataFrame], session: date, today: date, config: dict
 ) -> None:
     """Soft: the RS tables are already written and gate the whole us-eod, so
-    nothing here may fail the job."""
+    nothing here may fail the job. The import is inside for the same reason."""
     try:
-        if not short_setups_enabled(config):
+        import us_short_setups as setups
+
+        if not setups.is_enabled(config):
             logger.info("[Cloud RS] Short setups disabled in config")
             return
-        table = compute_short_setups(klines, session, short_setup_params(config))
-        text = render_csv(table, session)
+        table = setups.compute_short_setups(klines, session, setups.params_from_config(config))
+        text = setups.render_csv(table, session)
         _DATA_DIR_SETUPS.mkdir(parents=True, exist_ok=True)
         out = _DATA_DIR_SETUPS / f"{today.isoformat()}.csv"
         out.write_text(text)

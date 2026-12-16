@@ -45,6 +45,9 @@ _SECTION = "us_short_setups"
 _OHLCV = ["open", "high", "low", "close", "volume"]
 _MIN_BARS = 90
 _GAP_LOOKBACK = 40
+# Fewer usable tickers than this = broken input, not a quiet day. Short
+# history and halts normally cost a few percent of the universe.
+_MIN_EVALUATED_SHARE = 0.5
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,7 @@ def _bars(kline: pd.DataFrame | None, session: date) -> pd.DataFrame | None:
     idx = pd.DatetimeIndex(pd.to_datetime(kline["time_key"]))
     bars = kline[_OHLCV].astype(float).set_axis(idx.tz_localize(None).normalize()).dropna()
     bars = bars[bars["volume"] > 0]
+    bars = bars[~bars.index.duplicated(keep="last")].sort_index()
     if len(bars) < _MIN_BARS or bars.index[-1].date() != session:
         return None
     return bars
@@ -179,19 +183,26 @@ def compute_short_setups(
 ) -> pd.DataFrame:
     """One row per (ticker, setup) that fires on `session`, most extended
     first. `klines` are `us_rs_3m.fetch_us_klines_yf(include_ohlcv=True)`
-    frames; an unusable one costs only its own ticker. Market cap is not
-    checked here (no cloud source)."""
+    frames; an unusable one costs only its own ticker, but RuntimeError when
+    most are: an empty table must mean "no hits", not "not computed". Market
+    cap is not checked here (no cloud source)."""
     rows: list[dict] = []
     errors: list[str] = []
+    evaluated = 0
     for ticker, kline in klines.items():
         try:
             bars = _bars(kline, session)
             if bars is not None:
                 rows.extend(_ticker_rows(ticker, bars, params))
+                evaluated += 1
         except Exception as e:
             errors.append(f"{ticker}: {type(e).__name__}: {e}")
     if errors:
         logger.warning(f"[Short setups] {len(errors)} ticker(s) failed, e.g. {errors[0]}")
+    summary = f"{evaluated}/{len(klines)} tickers had usable bars for {session}"
+    logger.info(f"[Short setups] {summary}")
+    if evaluated < _MIN_EVALUATED_SHARE * len(klines):
+        raise RuntimeError(summary)
     table = pd.DataFrame(rows, columns=COLUMNS)
     return table.sort_values(
         ["extension_pct", "ticker"], ascending=[False, True], ignore_index=True

@@ -8,6 +8,7 @@ the workflow's first `workflow_dispatch` run.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -403,20 +404,38 @@ def test_12m_files_are_pruned_with_the_same_retention(monkeypatch, tmp_path):
 # --- short setups (Wedge Drop / EMA Crossback), same job (2026-12-16) --------
 
 
+def _ohlcv(daily: float) -> pd.DataFrame:
+    k = _trend(100, daily)
+    return k.assign(open=k.close, high=k.close * 1.01, low=k.close * 0.99, volume=1e6)
+
+
 def test_short_setups_are_published_with_the_session_even_without_hits(monkeypatch, tmp_path):
-    _patch_12m(monkeypatch, tmp_path, {"UP": _trend(100, 0.002), "DOWN": _trend(100, -0.002)})
+    _patch_12m(monkeypatch, tmp_path, {"UP": _ohlcv(0.002), "DOWN": _ohlcv(-0.002)})
     assert cloud.main() == 0
     text = (tmp_path / "isolated_setups" / "2026-05-22.csv").read_text()
     assert text.startswith("# session=2026-05-21\n")  # the data day, not the run date
 
 
-def test_short_setups_failure_does_not_touch_the_rs_tables(monkeypatch, tmp_path):
-    _patch_12m(monkeypatch, tmp_path, {"UP": _trend(100, 0.002), "DOWN": _trend(100, -0.002)})
-    monkeypatch.setattr(cloud, "compute_short_setups", lambda *a, **k: 1 / 0)
+@pytest.mark.parametrize("fault", ["raises", "import error", "close-only klines"])
+def test_short_setups_failure_does_not_touch_the_rs_tables(monkeypatch, tmp_path, fault):
+    bars = _trend if fault == "close-only klines" else lambda _, daily: _ohlcv(daily)
+    _patch_12m(monkeypatch, tmp_path, {"UP": bars(100, 0.002), "DOWN": bars(100, -0.002)})
+    if fault == "raises":
+        import us_short_setups
+        monkeypatch.setattr(us_short_setups, "compute_short_setups", lambda *a, **k: 1 / 0)
+    elif fault == "import error":
+        monkeypatch.setitem(sys.modules, "us_short_setups", None)
     assert cloud.main() == 0
     assert (tmp_path / "3m" / "2026-05-22.csv").exists()
     assert (tmp_path / "12m" / "2026-05-22.csv").exists()
     assert not (tmp_path / "isolated_setups" / "2026-05-22.csv").exists()
+
+
+def test_short_setups_are_not_imported_with_the_cloud_script():
+    """A broken import there must not stop the RS tables from being built."""
+    code = "import sys; sys.path.insert(0, 'scripts'); import compute_us_rs_3m_cloud; " \
+           "sys.exit('us_short_setups' in sys.modules or 'futu_sync' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], cwd=_REPO_ROOT).returncode == 0
 
 
 def test_both_downloads_ask_for_ohlcv(monkeypatch, tmp_path):

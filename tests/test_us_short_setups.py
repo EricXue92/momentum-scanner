@@ -60,8 +60,34 @@ def test_second_day_below_is_not_a_new_wedge_drop():
     assert ("SNDK", WEDGE) not in _hits("2026-10-07")
 
 
-def test_break_without_lower_high_is_not_a_wedge_drop():
-    assert ("PLTR", WEDGE) not in _hits("2026-10-16")  # the top is inside the prior 5 bars
+@pytest.mark.parametrize("day,ticker", [("2026-08-24", "SNDK"), ("2026-09-02", "PLTR")])
+def test_break_without_lower_high_is_not_a_wedge_drop(day, ticker):
+    """Both pass every other rule (ADR and extension included); the recent
+    top is inside the prior 5 bars."""
+    assert (ticker, WEDGE) not in _hits(day)
+
+
+# Every numeric crossback limit out of the way, so only the EMA state decides.
+_WIDE = dict(
+    crossback_min_pos_atr=-9, crossback_max_pos_atr=9, crossback_max_ema_gap_atr=9,
+    crossback_min_drop_pct=0, crossback_max_retrace_pct=999, crossback_max_rel_volume=99,
+)
+
+
+def test_crossback_needs_ema10_below_ema20():
+    assert ("SNDK", CROSSBACK) not in _hits("2026-08-28", **_WIDE)
+
+
+def test_crossback_needs_a_falling_ema20():
+    assert ("INTC", CROSSBACK) not in _hits("2026-08-11")
+
+
+def test_crossback_needs_a_wedge_drop_that_passed_the_floors():
+    """SNDK's ADR% was 4.84 on its 10-06 Wedge Drop and is above 4.9 now."""
+    assert ("SNDK", CROSSBACK) in _hits("2026-10-28", min_adr_percent=4.8)
+    assert ("SNDK", CROSSBACK) not in _hits("2026-10-28", min_adr_percent=4.9)
+    t = compute_short_setups(_klines("2026-10-28"), date(2026, 10, 28), P)
+    assert t.set_index("ticker").loc["SNDK", "adr_pct"] > 4.9
 
 
 # Actual values. SNDK 10-06: extension 14.985, ADR 4.84. INTC 10-28: pos -0.460, EMA gap
@@ -117,9 +143,48 @@ def test_crossback_carries_its_wedge_drops_extension():
     assert row.extension_pct == pytest.approx(20.14, abs=0.02)  # not that day's own 7.15
 
 
+def test_crossback_extension_comes_from_the_latest_of_several_wedge_drops():
+    t = compute_short_setups(_klines("2026-08-11"), date(2026, 8, 11), SetupParams(**_WIDE))
+    row = t[(t.ticker == "SNDK") & (t.setup == CROSSBACK)].iloc[0]
+    assert row.extension_pct == pytest.approx(16.21, abs=0.02)  # the earlier one: 25.52
+
+
+@pytest.mark.parametrize("day,noted", [("2026-08-27", True), ("2026-10-06", False)])
+def test_sma50_and_gap_down_notes(day, noted):
+    row = compute_short_setups(_klines(day), date.fromisoformat(day), P).set_index("ticker").loc["SNDK"]
+    assert bool(row.sma50_down) is noted and bool(row.gap_down) is noted
+
+
 def test_halted_ticker_is_skipped():
-    """Its last bar is a genuine Wedge Drop, but not this session's."""
-    assert compute_short_setups(_klines("2026-10-06"), date(2026, 10, 7), P).empty
+    """SNDK's last bar is a genuine Wedge Drop, but not this session's."""
+    k = _klines("2026-10-07")
+    k["SNDK"] = _klines("2026-10-06")["SNDK"]
+    assert "SNDK" not in set(compute_short_setups(k, date(2026, 10, 7), P).ticker)
+
+
+def test_repeated_last_bar_does_not_hide_the_break():
+    """Yahoo sometimes returns the latest day twice; "yesterday" would then
+    already be below the EMAs."""
+    k = {t: pd.concat([b, b.tail(1)], ignore_index=True) for t, b in _klines("2026-10-06").items()}
+    assert set(compute_short_setups(k, date(2026, 10, 6), P).ticker) == {"SNDK", "INTC"}
+
+
+def _close_only(b: pd.DataFrame) -> pd.DataFrame:
+    return b[["time_key", "close"]]
+
+
+def _last_volume_missing(b: pd.DataFrame) -> pd.DataFrame:
+    b = b.copy()
+    b.loc[b.index[-1], "volume"] = float("nan")
+    return b
+
+
+@pytest.mark.parametrize("damage", [_close_only, _last_volume_missing])
+def test_mostly_unusable_universe_raises_instead_of_looking_quiet(damage):
+    """Two real Wedge Drops that day: an empty table would read as "no hits"."""
+    k = {t: damage(b) for t, b in _klines("2026-10-06").items()}
+    with pytest.raises(RuntimeError, match="0/3"):
+        compute_short_setups(k, date(2026, 10, 6), P)
 
 
 def test_unusable_klines_do_not_cost_the_others():
@@ -127,17 +192,26 @@ def test_unusable_klines_do_not_cost_the_others():
     k["CLOSEONLY"] = k["SNDK"][["time_key", "close"]]
     k["SHORT"] = k["SNDK"].tail(89)
     k["NONE"] = None
+    k["OK"] = k["PLTR"]
     gap = k["INTC"].copy()
     gap.loc[gap.index[50], "high"] = float("nan")
     k["INTC"] = gap
     assert set(compute_short_setups(k, date(2026, 10, 6), P).ticker) == {"SNDK", "INTC"}
 
 
-def test_tickers_that_raise_are_counted_in_a_warning(monkeypatch, caplog):
-    """An empty table caused by a bug must not look like a quiet day."""
+def test_a_ticker_that_raises_is_warned_about_and_costs_only_itself(monkeypatch, caplog):
+    real = us_short_setups._ticker_rows
+    monkeypatch.setattr(
+        us_short_setups, "_ticker_rows", lambda t, *a: 1 / 0 if t == "PLTR" else real(t, *a)
+    )
+    assert set(compute_short_setups(_klines("2026-10-06"), date(2026, 10, 6), P).ticker) == {"SNDK", "INTC"}
+    assert "1 ticker(s) failed" in caplog.text and "ZeroDivisionError" in caplog.text
+
+
+def test_every_ticker_raising_is_an_error(monkeypatch):
     monkeypatch.setattr(us_short_setups, "_ticker_rows", lambda *a: 1 / 0)
-    assert compute_short_setups(_klines("2026-10-06"), date(2026, 10, 6), P).empty
-    assert "3 ticker(s) failed" in caplog.text and "ZeroDivisionError" in caplog.text
+    with pytest.raises(RuntimeError, match="0/3"):
+        compute_short_setups(_klines("2026-10-06"), date(2026, 10, 6), P)
 
 
 def test_empty_result_keeps_the_columns():
