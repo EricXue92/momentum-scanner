@@ -916,6 +916,9 @@ longs_top_gainers = "TopGainers"
 # eod_repeat: 老票复燃汇总。默认不同步 —— 想同步先在牛牛客户端手建
 # 同名分组 (API 建不了组)，再取消下面这行的注释。
 # eod_repeat = "Repeat"
+# Wedge Drop / EMA Crossback 做空候选: 同上, 手建分组后取消注释。
+# us_wedge_drop = "WedgeDrop"
+# us_ema_crossback = "EMACrossback"
 shorts = "Shorts"
 rs = "RS"
 leaders = "Leaders"
@@ -967,6 +970,8 @@ longs_new_high_52w = "NewHigh52W"
 longs_top_gainers  = "TopGainers"
 # eod_repeat: 同上 —— 需先在 TV 网页手建同名列表后再取消注释。
 # eod_repeat        = "Repeat"
+# us_wedge_drop     = "WedgeDrop"
+# us_ema_crossback  = "EMACrossback"
 shorts             = "Shorts"
 rs                 = "RS"
 leaders            = "Leaders"

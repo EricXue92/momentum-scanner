@@ -3185,6 +3185,19 @@ def main() -> int:
             except Exception as e:
                 logger.warning(f"[HK EOD] Pipeline failed: {e}")
 
+        # --- Wedge Drop / EMA Crossback short candidates (US, soft side-step) ---
+        # Computed cloud-side next to the RS tables; no dedup, like Shorts.
+        _log_section("[Short setups] Wedge Drop / EMA Crossback")
+        try:
+            from us_short_setups import run_us_short_setups
+            run_us_short_setups(
+                config, output_dir, today_date, fmt,
+                write_watchlist=write_watchlist, write_webull=_write_webull,
+                futu_sync=_futu_sync, tv_sync=_tv_sync,
+            )
+        except Exception as e:
+            logger.warning(f"[Short setups] failed, no lists written: {e}")
+
         # --- ETF 3M RS ranking (US, snapshot, soft side-step) ---
         # Fixed [etf_rs].tickers list scored with the 3M algorithm vs SPY →
         # TV/US/<date>_ETF_rs_3m.txt, strongest first. Ranking only: no dedup,

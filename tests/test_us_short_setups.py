@@ -165,6 +165,136 @@ def test_parse_rejects_anything_else(bad):
         parse_csv(bad)
 
 
+# --- local lists (us-eod) ----------------------------------------------------
+
+ROWS = [("INTC", WEDGE, 20.1), ("SNDK", WEDGE, 15.0), ("ABC", CROSSBACK, 31.0)]
+
+
+def _csv(session: str, rows) -> str:
+    table = pd.DataFrame(
+        [[t, setup, ext, 100.0, 5.0, 6e7, 0.8, True, False] for t, setup, ext in rows], columns=COLUMNS
+    )
+    return render_csv(table, date.fromisoformat(session))
+
+
+@pytest.fixture
+def served(monkeypatch):
+    """`served({run_date: body | None | Exception})` replaces the HTTP GET;
+    an unlisted date is a 404. Futu is unavailable unless a test says so."""
+    files: dict = {}
+
+    def get(url: str):
+        serve.urls.append(url)
+        body = files.get(url.rsplit("/", 1)[1].removesuffix(".csv"))
+        if isinstance(body, Exception):
+            raise body
+        return body
+
+    def serve(new: dict) -> None:
+        files.clear()
+        files.update(new)
+
+    serve.urls = []
+    monkeypatch.setattr(us_short_setups, "_get_text", get)
+    monkeypatch.setattr(us_short_setups, "expected_session", lambda: date(2026, 10, 6))
+    monkeypatch.setattr(us_short_setups, "get_market_caps_futu", lambda *a, **k: None)
+    return serve
+
+
+def _run(tmp_path: Path, enabled: bool = True, synced: list | None = None) -> dict[str, list[str]]:
+    import main
+
+    def sync(config, key, tickers, market):
+        if synced is not None:
+            synced.append((key, tickers, market))
+
+    return us_short_setups.run_us_short_setups(
+        {"us_short_setups": {"enabled": enabled}, "futu": {"enabled": True}},
+        tmp_path, date(2026, 10, 7), "comma",
+        write_watchlist=main.write_watchlist, write_webull=main._write_webull,
+        futu_sync=sync, tv_sync=sync,
+    )
+
+
+def test_writes_both_lists_strongest_extension_first(served, tmp_path):
+    served({"2026-10-07": _csv("2026-10-06", ROWS)})
+    synced: list = []
+    assert _run(tmp_path, synced=synced) == {WEDGE: ["INTC", "SNDK"], CROSSBACK: ["ABC"]}
+    us = tmp_path / "TV/US"
+    assert (us / "2026_10_07_WedgeDrop.txt").read_text() == "INTC,SNDK\n"
+    assert (us / "2026_10_07_EMACrossback.txt").read_text() == "ABC\n"
+    assert (tmp_path / "Webull/US/2026_10_07_WedgeDrop.txt").read_text() == "INTC\nSNDK\n"
+    assert ("us_wedge_drop", ["INTC", "SNDK"], "US") in synced
+    assert ("us_ema_crossback", ["ABC"], "US") in synced
+
+
+def test_previous_file_is_used_only_when_its_session_is_current(served, tmp_path):
+    served({"2026-10-07": None, "2026-10-06": _csv("2026-10-06", ROWS)})
+    assert _run(tmp_path)[WEDGE] == ["INTC", "SNDK"]
+
+
+def test_stale_session_writes_nothing_and_warns(served, tmp_path, caplog):
+    """Yesterday's break is not today's signal: no stale fallback."""
+    served({"2026-10-07": _csv("2026-10-05", ROWS)})
+    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+    assert not list(tmp_path.rglob("*.txt"))
+    warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert any("2026-10-05" in m and "2026-10-06" in m for m in warned)
+
+
+@pytest.mark.parametrize("body", ["<html>oops</html>", OSError("down")])
+def test_bad_body_or_network_error_is_soft(served, tmp_path, body):
+    served({"2026-10-07": body})
+    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+
+
+def test_zero_hit_rerun_keeps_the_earlier_file(served, tmp_path):
+    served({"2026-10-07": _csv("2026-10-06", ROWS)})
+    _run(tmp_path)
+    served({"2026-10-07": _csv("2026-10-06", [])})
+    _run(tmp_path)
+    assert (tmp_path / "TV/US/2026_10_07_WedgeDrop.txt").read_text() == "INTC,SNDK\n"
+
+
+def test_zero_hits_is_not_reported_as_missing(served, tmp_path, caplog):
+    served({"2026-10-07": _csv("2026-10-06", [])})
+    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+@pytest.mark.parametrize("caps,kept", [
+    (None, ["INTC", "SNDK"]),  # Futu unavailable
+    ({"INTC": 4e11}, ["INTC", "SNDK"]),  # SNDK unknown → kept
+    ({"INTC": 4e11, "SNDK": 2.9e8}, ["INTC"]),
+    ({"INTC": 4e11, "SNDK": 3.0e8}, ["INTC", "SNDK"]),
+])
+def test_market_cap_floor_drops_only_known_small_caps(served, tmp_path, monkeypatch, caps, kept):
+    monkeypatch.setattr(us_short_setups, "get_market_caps_futu", lambda *a, **k: caps)
+    served({"2026-10-07": _csv("2026-10-06", ROWS)})
+    assert _run(tmp_path)[WEDGE] == kept
+
+
+def test_disabled_does_not_fetch(served, tmp_path):
+    served({"2026-10-07": _csv("2026-10-06", ROWS)})
+    assert _run(tmp_path, enabled=False) == {WEDGE: [], CROSSBACK: []}
+    assert served.urls == []
+
+
+def test_master_is_neither_read_nor_written(served, tmp_path):
+    master = tmp_path / "state/eod_seen_US.txt"
+    master.parent.mkdir()
+    master.write_text("INTC\n")
+    served({"2026-10-07": _csv("2026-10-06", ROWS)})
+    assert _run(tmp_path)[WEDGE] == ["INTC", "SNDK"]
+    assert master.read_text() == "INTC\n"
+
+
+def test_main_calls_it_softly_before_the_etf_step():
+    src = (ROOT / "main.py").read_text()
+    call, etf = src.index("run_us_short_setups("), src.index("# --- ETF 3M RS ranking")
+    assert call < etf and "[Short setups] failed" in src[call:etf]
+
+
 # --- config ------------------------------------------------------------------
 
 
@@ -172,3 +302,11 @@ def test_config_section_matches_the_defaults():
     cfg = tomllib.loads((ROOT / "config.toml").read_text())
     assert is_enabled(cfg) and params_from_config(cfg) == P
     assert not is_enabled({})
+
+
+def test_sync_mappings_ship_commented_out():
+    text = (ROOT / "config.toml").read_text()
+    cfg = tomllib.loads(text)
+    for section in (cfg["futu"]["groups"], cfg["tv_sync"]["lists"]):
+        assert "us_wedge_drop" not in section and "us_ema_crossback" not in section
+    assert text.count('# us_wedge_drop') == 2 and text.count('# us_ema_crossback') == 2

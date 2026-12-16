@@ -10,7 +10,8 @@ that was the only feature that separated outcomes (→ decisions 2026-12-16).
 A watchlist, not an entry signal.
 
 Split like the RS tables: `compute_short_setups` runs in the US RS cloud job
-(`scripts/compute_us_rs_3m_cloud.py`) on the klines it already downloads.
+(`scripts/compute_us_rs_3m_cloud.py`) on the klines it already downloads;
+`run_us_short_setups` turns the published CSV into lists at the end of us-eod.
 Thresholds: `[us_short_setups]` in config.toml, read cloud-side from the repo,
 so a change must be pushed to take effect.
 """
@@ -19,11 +20,16 @@ from __future__ import annotations
 
 import io
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, fields
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from futu_sync import get_market_caps_futu
+from us_rs_12m import expected_session
 
 logger = logging.getLogger("momentum_scanner")
 
@@ -216,3 +222,127 @@ def parse_csv(text: str) -> tuple[date, pd.DataFrame]:
     if missing:
         raise ValueError(f"missing columns: {sorted(missing)}")
     return session, table[COLUMNS]
+
+
+# --- local lists (us-eod) ----------------------------------------------------
+
+_CSV_URL = (
+    "https://raw.githubusercontent.com/EricXue92/momentum-scanner/main/"
+    "data/us_short_setups/{date}.csv"
+)
+# Files are named by run date; a weekend or holiday rerun needs an older one.
+_WALK_BACK_DAYS = 3
+_HTTP_TIMEOUT_SEC = 30.0
+_HTTP_RETRY_DELAYS = (10.0,)
+
+# setup → (file stem, Futu / TradingView mapping key)
+_OUTPUTS = {
+    WEDGE: ("WedgeDrop", "us_wedge_drop"),
+    CROSSBACK: ("EMACrossback", "us_ema_crossback"),
+}
+
+
+def _get_text(url: str) -> str | None:
+    """Body, or None on 404. Raises on a network failure."""
+    from rs_rating import _get
+
+    return _get(url, _HTTP_TIMEOUT_SEC, _HTTP_RETRY_DELAYS)
+
+
+def fetch_current_table(today: date, session: date) -> pd.DataFrame | None:
+    """The published table for `session`, or None.
+
+    Unlike the RS tables there is deliberately no stale fallback: yesterday's
+    break is not today's signal. No wait loop either — the file is committed
+    together with the 12M RS table, whose freshness wait already ran."""
+    newest: date | None = None
+    for back in range(_WALK_BACK_DAYS + 1):
+        url = _CSV_URL.format(date=(today - timedelta(days=back)).isoformat())
+        try:
+            text = _get_text(url)
+            if text is None:
+                continue
+            published, table = parse_csv(text)
+        except Exception as e:
+            logger.warning(f"[Short setups] {url} unusable: {type(e).__name__}: {e}")
+            continue
+        if published == session:
+            return table
+        newest = max(newest or published, published)
+    logger.warning(
+        f"[Short setups] No table for session {session} "
+        f"(newest published: {newest or 'none'}) — no lists today"
+    )
+    return None
+
+
+def apply_market_cap_floor(
+    table: pd.DataFrame, caps: dict[str, float] | None, floor: float
+) -> pd.DataFrame:
+    """Drop only tickers known to be below `floor`: at $50M+ traded a day a
+    missing cap is a lookup gap, hardly ever a micro cap."""
+    if caps is None:
+        logger.warning("[Short setups] Futu market caps unavailable — cap floor not applied")
+        return table
+    unknown = sorted(set(table["ticker"]) - set(caps))
+    if unknown:
+        logger.info(f"[Short setups] No market cap, kept: {','.join(unknown)}")
+    small = table["ticker"].map(lambda t: t in caps and caps[t] < floor).astype(bool)
+    if small.any():
+        logger.info(
+            f"[Short setups] Dropped below ${floor:,.0f} cap: {','.join(table['ticker'][small])}"
+        )
+    return table[~small]
+
+
+def run_us_short_setups(
+    config: dict,
+    output_dir: Path,
+    today: date,
+    fmt: str,
+    *,
+    write_watchlist: Callable,
+    write_webull: Callable,
+    futu_sync: Callable,
+    tv_sync: Callable,
+) -> dict[str, list[str]]:
+    """us-eod side-step: fetch the cloud table and write
+    `TV/US/<date>_WedgeDrop.txt` / `_EMACrossback.txt` (+ Webull mirror), most
+    extended first. Never consults the cross-day masters: names re-detect by
+    design, like Shorts. The writers are passed in, as for `run_hk_eod`."""
+    lists: dict[str, list[str]] = {setup: [] for setup in _OUTPUTS}
+    if not is_enabled(config):
+        return lists
+    table = fetch_current_table(today, expected_session())
+    if table is None:
+        return lists
+
+    if not table.empty:
+        futu = config.get("futu") or {}
+        caps = None
+        if futu.get("enabled"):
+            caps = get_market_caps_futu(
+                sorted(set(table["ticker"])), market="US",
+                host=futu.get("host", "127.0.0.1"), port=futu.get("port", 11111),
+            )
+        table = apply_market_cap_floor(table, caps, params_from_config(config).min_market_cap)
+
+    us_dir = output_dir / "TV" / "US"
+    us_dir.mkdir(parents=True, exist_ok=True)
+    for setup, (stem, sync_key) in _OUTPUTS.items():
+        hits = table[table["setup"] == setup]
+        tickers = lists[setup] = list(hits["ticker"])
+        for row in hits.itertuples():
+            logger.info(
+                f"  [{stem}] {row.ticker}: extension {row.extension_pct:.1f}%, "
+                f"base {row.tight_atr:.1f} ATR"
+                + (", SMA50 down" if row.sma50_down else "")
+                + (", gap down" if row.gap_down else "")
+            )
+        dated = us_dir / f"{today:%Y_%m_%d}_{stem}.txt"
+        write_watchlist(tickers, dated, fmt)
+        logger.info(f"[{stem}] Final: {len(tickers)} tickers -> {dated}")
+        write_webull(tickers, dated, output_dir)
+        futu_sync(config, sync_key, tickers, "US")
+        tv_sync(config, sync_key, tickers, "US")
+    return lists
