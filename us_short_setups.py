@@ -3,8 +3,8 @@
 * **Wedge Drop** — after an extension above EMA20 and a lower high, the close
   breaks below both EMA10 and EMA20. Listed on the day of the break.
 * **Wedge Drop Setup** — the same, one step earlier: not broken yet, the close
-  at most 0.5 ATR above EMA20. About a third break the next day, 70% within
-  five; it holds ~77% of the next day's Wedge Drops.
+  at most 0.25 ATR above EMA20. About 40% break the next day, 75% within
+  five; it holds ~half of the next day's Wedge Drops.
 * **EMA Crossback (downside)** — after a Wedge Drop, a weak rally back to the
   declining EMA10/EMA20. Listed while it sits there, before any rejection.
 
@@ -65,7 +65,7 @@ class SetupParams:
     min_market_cap: float = 300_000_000  # applied locally
     extension_min_pct: float = 10.0
     extension_lookback: int = 20
-    setup_max_pos_atr: float = 0.5  # (close - EMA20) / ATR
+    setup_max_pos_atr: float = 0.25  # (close - EMA20) / ATR
     crossback_wedge_lookback: int = 30
     crossback_max_ema_gap_atr: float = 1.0
     crossback_min_pos_atr: float = -0.5

@@ -914,12 +914,13 @@ the next open minus the same-day mean of all names passing the floors
 
 - **Wedge Drop Setup**, added the same day (user: best caught the day *before*
   the break). Same extension and lower high, not yet below both EMAs, close at
-  most X ATR above EMA20. X = 0.5: median 11 names a day, 34% break the next
-  day, 70% within five, and it holds 77% of the next day's Wedge Drops,
-  including all three examples. 0.25 is shorter (6, 41%) but holds 51% and
-  misses INTC; 1.0 holds 96% at 20 a day. Adding a tight base, low volume or
-  close < EMA10 halves the list without raising the hit rate. 20-day figure
-  −0.9% (−1.8 … +0.1): it is for setting alerts.
+  most X ATR above EMA20. **X = 0.25** (user: shorter and more accurate):
+  median 6 names a day, 41% break the next day, 75% within five; it holds 51%
+  of the next day's Wedge Drops and misses INTC 10-05 (0.48 ATR), which shows
+  up on the break instead. 0.5: 11 a day, 34%, holds 77%; 1.0: 20 a day, 24%,
+  holds 96%. Adding a tight base, low volume or close < EMA10 to the 0.5 list
+  halves it without raising the hit rate. 20-day figure at 0.25: −1.1%
+  (−2.3 … +0.1): it is for setting alerts.
 
 Limits: no delisted names, no historical market cap, no costs, 20+ variants
 tried.

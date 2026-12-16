@@ -70,7 +70,6 @@ def test_break_without_lower_high_is_not_a_wedge_drop(day, ticker):
 
 @pytest.mark.parametrize("eve,break_day,ticker", [
     ("2026-10-05", "2026-10-06", "SNDK"),
-    ("2026-10-05", "2026-10-06", "INTC"),
     ("2026-10-29", "2026-10-30", "PLTR"),
 ])
 def test_wedge_drop_is_listed_as_a_setup_the_day_before_and_moves_on_the_break(eve, break_day, ticker):
@@ -88,6 +87,7 @@ def test_setup_needs_a_lower_high_and_no_break_yet(day):
 
 def test_setup_distance_and_extension_limits_decide():
     """INTC 10-05 closes 0.48 ATR above EMA20; PLTR 10-29 had extended 10.89%."""
+    assert ("INTC", WEDGE_SETUP) not in _hits("2026-10-05")  # the 0.25 default (user, 2026-12-16)
     assert ("INTC", WEDGE_SETUP) in _hits("2026-10-05", setup_max_pos_atr=0.49)
     assert ("INTC", WEDGE_SETUP) not in _hits("2026-10-05", setup_max_pos_atr=0.47)
     assert ("PLTR", WEDGE_SETUP) in _hits("2026-10-29", extension_min_pct=10.8)

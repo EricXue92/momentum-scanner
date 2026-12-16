@@ -149,7 +149,7 @@ Shorts 有**自己的一套下限**,比多头侧低:价格 > $5(不是 $20)、�
 
 Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,不是进场信号。** 每天重新检出(不参与任何去重),冲高幅度最大的排最前。
 
-- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`。破位前的阶段:冲高与更低的高点同下,还没有同时跌破两条 EMA,收盘至多高出 EMA20 0.5 ATR(`setup_max_pos_atr`)。回测中约三分之一次日破位、70% 在五天内破位,适合用来提前设提醒。
+- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`。破位前的阶段:冲高与更低的高点同下,还没有同时跌破两条 EMA,收盘至多高出 EMA20 0.25 ATR(`setup_max_pos_atr`,调大则更全但更长)。回测中约 40% 次日破位、75% 在五天内破位,适合用来提前设提醒。
 - **Wedge Drop** → `<date>_WedgeDrop.txt`。近 20 日收盘曾高出 EMA20 ≥ 10%;前 5 日最高价低于再往前 20 日的最高价(更低的高点);今天收盘同时低于 EMA10 和 EMA20,而昨天没有。
 - **EMA Crossback** → `<date>_EMACrossback.txt`。近 30 个交易日内有过 Wedge Drop;EMA10 < EMA20 且 EMA20 向下,两者相距 ≤ 1 ATR;收盘距 EMA20 在 −0.5 到 +0.2 ATR 之间;40 日内跌幅 ≥ 15%,之后缩量反弹 ≥ 3 天、收复 ≤ 50%。在被拒绝*之前*列出。
 

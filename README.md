@@ -149,7 +149,7 @@ While the US market is open, today's incomplete bar is left out of all four. Mar
 
 Three consecutive stages of Oliver Kell's down cycle, as **lists for chart review, not entry signals**. Re-detected daily (excluded from all dedup), most extended name first.
 
-- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`. The stage before the break: same extension and lower high, not yet below both EMAs, close at most 0.5 ATR above EMA20 (`setup_max_pos_atr`). In the backtest about a third broke the next day and 70% within five, so use it to set alerts.
+- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`. The stage before the break: same extension and lower high, not yet below both EMAs, close at most 0.25 ATR above EMA20 (`setup_max_pos_atr`; raise it for a longer, more complete list). In the backtest about 40% broke the next day and 75% within five, so use it to set alerts.
 - **Wedge Drop** → `<date>_WedgeDrop.txt`. The close stood ≥ 10% above EMA20 within the last 20 sessions; the high of the prior 5 sessions is below the high of the 20 before them (lower high); today's close is below both EMA10 and EMA20, and yesterday's was not.
 - **EMA Crossback** → `<date>_EMACrossback.txt`. A Wedge Drop within the last 30 sessions; EMA10 < EMA20 with EMA20 falling, at most 1 ATR apart; the close within −0.5 … +0.2 ATR of EMA20; a drop of ≥ 15% inside 40 sessions, then ≥ 3 sessions of rally that retraced ≤ 50% on below-average volume. Listed *before* any rejection.
 
