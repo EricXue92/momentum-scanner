@@ -912,6 +912,15 @@ the next open minus the same-day mean of all names passing the floors
 - With a 1 ATR stop and a 2 ATR target both average about zero. → A
   chart-review list, not an entry signal.
 
+- **Wedge Drop Setup**, added the same day (user: best caught the day *before*
+  the break). Same extension and lower high, not yet below both EMAs, close at
+  most X ATR above EMA20. X = 0.5: median 11 names a day, 34% break the next
+  day, 70% within five, and it holds 77% of the next day's Wedge Drops,
+  including all three examples. 0.25 is shorter (6, 41%) but holds 51% and
+  misses INTC; 1.0 holds 96% at 20 a day. Adding a tight base, low volume or
+  close < EMA10 halves the list without raising the hit rate. 20-day figure
+  −0.9% (−1.8 … +0.1): it is for setting alerts.
+
 Limits: no delisted names, no historical market cap, no costs, 20+ variants
 tried.
 

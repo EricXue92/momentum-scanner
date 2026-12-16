@@ -15,7 +15,7 @@ Current floors (long-side, IPO and morning-gap):
 US price ≥ $5 (`sh_price_o5`) and cap ≥ $50M (`cap_microover`) — $5 is
 intended, not $20; HK Shorts have no price floor, cap ≥ HK$50M and avg
 volume ≥ 1M (`[hk_shorts]`).
-**US short setups** (Wedge Drop / EMA Crossback, `[us_short_setups]`) have the
+**US short setups** (Wedge Drop Setup / Wedge Drop / EMA Crossback, `[us_short_setups]`) have the
 long-side floors plus their own dollar-volume basis: price > $20, cap ≥ $300M,
 ADR% ≥ 4.0, avg volume ≥ 500K, 20-day mean of close × volume ≥ $50M (as the
 ETF leaders master; every other scan uses latest close × avg volume).
@@ -230,7 +230,8 @@ k-line fetch.
   The local step (`run_us_short_setups`, end of us-eod, soft) accepts only a
   file whose `# session=` equals `expected_session()` — **no stale fallback**,
   unlike the RS tables: yesterday's break is not today's signal. Output
-  `<date>_WedgeDrop.txt` / `<date>_EMACrossback.txt` is ordered by extension
+  `<date>_{WedgeDropSetup,WedgeDrop,EMACrossback}.txt` (Setup = near EMA20,
+  not broken yet; a name moves to WedgeDrop on the break) is ordered by extension
   above EMA20 (the only feature with an edge in the backtest) and, like
   Shorts, excluded from all dedup. Thresholds are read cloud-side: a config
   change needs a push. Market cap is checked locally via Futu; unknown = kept.

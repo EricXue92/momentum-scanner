@@ -2,10 +2,13 @@
 
 * **Wedge Drop** — after an extension above EMA20 and a lower high, the close
   breaks below both EMA10 and EMA20. Listed on the day of the break.
+* **Wedge Drop Setup** — the same, one step earlier: not broken yet, the close
+  at most 0.5 ATR above EMA20. About a third break the next day, 70% within
+  five; it holds ~77% of the next day's Wedge Drops.
 * **EMA Crossback (downside)** — after a Wedge Drop, a weak rally back to the
   declining EMA10/EMA20. Listed while it sits there, before any rejection.
 
-Both are sorted by how far price had extended above EMA20: in the backtest
+All are sorted by how far price had extended above EMA20: in the backtest
 that was the only feature that separated outcomes (→ decisions 2026-12-16).
 A watchlist, not an entry signal.
 
@@ -34,6 +37,7 @@ from us_rs_12m import expected_session
 logger = logging.getLogger("momentum_scanner")
 
 WEDGE = "wedge_drop"
+WEDGE_SETUP = "wedge_drop_setup"
 CROSSBACK = "ema_crossback"
 
 COLUMNS = [
@@ -61,6 +65,7 @@ class SetupParams:
     min_market_cap: float = 300_000_000  # applied locally
     extension_min_pct: float = 10.0
     extension_lookback: int = 20
+    setup_max_pos_atr: float = 0.5  # (close - EMA20) / ATR
     crossback_wedge_lookback: int = 30
     crossback_max_ema_gap_atr: float = 1.0
     crossback_min_pos_atr: float = -0.5
@@ -147,28 +152,38 @@ def _ticker_rows(ticker: str, bars: pd.DataFrame, p: SetupParams) -> list[dict]:
     atr = pd.concat([h - l, (h - prev).abs(), (l - prev).abs()], axis=1).max(axis=1).rolling(14).mean()
     below = (c < e10) & (c < e20)
     extension = ((c / e20 - 1) * 100).rolling(p.extension_lookback).max()
-    lower_high = h.shift(1).rolling(5).max() < h.shift(6).rolling(20).max()
+    extended = extension >= p.extension_min_pct
+    # Highest high of the 5 bars ending here vs. of the 20 before them.
+    lower_high = h.rolling(5).max() < h.shift(5).rolling(20).max()
     wedge = (
         gate & below & ~below.shift(fill_value=True)
-        & (extension >= p.extension_min_pct) & lower_high
+        & extended & lower_high.shift(fill_value=False)
     )
+    atr_now = float(atr.iloc[-1])
 
     found: list[tuple[str, float]] = []
     if wedge.iloc[-1]:
         found.append((WEDGE, extension.iloc[-1]))
+    elif (
+        not below.iloc[-1] and extended.iloc[-1] and lower_high.iloc[-1]
+        and (c.iloc[-1] - e20.iloc[-1]) / atr_now <= p.setup_max_pos_atr
+    ):
+        found.append((WEDGE_SETUP, extension.iloc[-1]))
     prior = wedge.iloc[-(p.crossback_wedge_lookback + 1):-1]
-    if prior.any() and _is_crossback(bars, e10, e20, float(atr.iloc[-1]), p):
+    if prior.any() and _is_crossback(bars, e10, e20, atr_now, p):
         found.append((CROSSBACK, extension.loc[prior[prior].index[-1]]))
     if not found:
         return []
 
     sma50 = c.rolling(50).mean()
-    before = c.shift(1).rolling(5)
+    # The base: the last 5 closes, without the break bar itself.
+    end = -1 if wedge.iloc[-1] else None
+    base = c.iloc[:end].iloc[-5:]
     notes = {
         "close": round(float(c.iloc[-1]), 2),
         "adr_pct": round(float(adr.iloc[-1]), 2),
         "dollar_volume": round(float(dollar_volume.iloc[-1])),
-        "tight_atr": round(float((before.max() - before.min()).iloc[-1] / atr.iloc[-2]), 2),
+        "tight_atr": round(float((base.max() - base.min()) / atr.iloc[:end].iloc[-1]), 2),
         "sma50_down": bool(sma50.iloc[-1] < sma50.iloc[-11]),
         "gap_down": bool(((o / prev - 1) * 100).iloc[-_GAP_LOOKBACK:].min() <= -p.gap_down_pct),
     }
@@ -248,6 +263,7 @@ _HTTP_RETRY_DELAYS = (10.0,)
 
 # setup → (file stem, Futu / TradingView mapping key)
 _OUTPUTS = {
+    WEDGE_SETUP: ("WedgeDropSetup", "us_wedge_drop_setup"),
     WEDGE: ("WedgeDrop", "us_wedge_drop"),
     CROSSBACK: ("EMACrossback", "us_ema_crossback"),
 }
@@ -318,8 +334,8 @@ def run_us_short_setups(
     tv_sync: Callable,
 ) -> dict[str, list[str]]:
     """us-eod side-step: fetch the cloud table and write
-    `TV/US/<date>_WedgeDrop.txt` / `_EMACrossback.txt` (+ Webull mirror), most
-    extended first. Never consults the cross-day masters: names re-detect by
+    `TV/US/<date>_{WedgeDropSetup,WedgeDrop,EMACrossback}.txt` (+ Webull
+    mirror), most extended first. Never consults the cross-day masters: names re-detect by
     design, like Shorts. The writers are passed in, as for `run_hk_eod`."""
     lists: dict[str, list[str]] = {setup: [] for setup in _OUTPUTS}
     if not is_enabled(config):

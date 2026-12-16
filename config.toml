@@ -663,7 +663,7 @@ perf_large_cap = 50     # ≥ $10B
 perf_mid_cap = 200      # $2B–$10B
 perf_small_cap = 300    # $50M–$2B
 
-# 美股做空候选 (Oliver Kell): Wedge Drop / EMA Crossback。云端计算 (GitHub Actions),
+# 美股做空候选 (Oliver Kell): Wedge Drop (及破位前的 Setup) / EMA Crossback。云端计算 (GitHub Actions),
 # 改数值要 push 后才影响下一次云端计算; enabled 和 min_market_cap 在本地即时生效。
 [us_short_setups]
 enabled = true
@@ -674,6 +674,7 @@ min_dollar_volume = 50_000_000    # 近 20 日 收盘×成交量 的均值
 min_market_cap = 300_000_000      # 本地用 Futu 判断; 查不到则保留
 extension_min_pct = 10.0          # 近 extension_lookback 日收盘高出 EMA20 的最大幅度
 extension_lookback = 20
+setup_max_pos_atr = 0.5           # 即将破位名单: 收盘至多高出 EMA20 多少 ATR (0.25 更短更准, 1.0 更全)
 crossback_wedge_lookback = 30     # 之前多少个交易日内须有 Wedge Drop
 crossback_max_ema_gap_atr = 1.0
 crossback_min_pos_atr = -0.5      # (收盘 − EMA20) / ATR
@@ -917,6 +918,7 @@ longs_top_gainers = "TopGainers"
 # 同名分组 (API 建不了组)，再取消下面这行的注释。
 # eod_repeat = "Repeat"
 # Wedge Drop / EMA Crossback 做空候选: 同上, 手建分组后取消注释。
+# us_wedge_drop_setup = "WedgeDropSetup"
 # us_wedge_drop = "WedgeDrop"
 # us_ema_crossback = "EMACrossback"
 shorts = "Shorts"
@@ -970,6 +972,7 @@ longs_new_high_52w = "NewHigh52W"
 longs_top_gainers  = "TopGainers"
 # eod_repeat: 同上 —— 需先在 TV 网页手建同名列表后再取消注释。
 # eod_repeat        = "Repeat"
+# us_wedge_drop_setup = "WedgeDropSetup"
 # us_wedge_drop     = "WedgeDrop"
 # us_ema_crossback  = "EMACrossback"
 shorts             = "Shorts"

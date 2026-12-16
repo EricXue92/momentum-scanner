@@ -1,7 +1,7 @@
 # 美股做空候选: Wedge Drop / EMA Crossback —— 设计
 
 日期: 2026-12-16
-状态: 用户已批准 (2026-12-16); 已实现, 待合并
+状态: 用户已批准 (2026-12-16; 同日追加 Wedge Drop Setup 名单)
 
 ## 1. 意图
 
@@ -9,6 +9,8 @@
 
 - **Wedge Drop**: 冲高 (Exhaustion Extension) 后回落, 反弹出更低的高点, 然后
   收盘同时跌破 10/20 EMA。上升趋势结束的信号。
+- **Wedge Drop Setup**: 同一形态, 但**还没跌破**, 收盘已贴近 20 EMA。用户要求尽量在
+  破位前一天就看到。
 - **EMA Crossback (Downside)**: Wedge Drop 之后, 弱势反弹回到向下的 10/20 EMA
   附近。在被拒绝**之前**列出, 方便提前盯。
 
@@ -16,7 +18,7 @@
 
 ## 2. 目标 / 非目标 / 反目标
 
-**目标**: 每个 us-eod 产出两个名单, 冲高幅度大的排前面。
+**目标**: 每个 us-eod 产出三个名单, 冲高幅度大的排前面。
 
 **非目标 (第一版)**: 港股; 财报日期提示; ntfy 推送; 进出场价位; 做多的 Wedge Pop。
 
@@ -61,6 +63,15 @@ ADR% 用项目统一口径 `mean((High − Low) / Close, 20 日) × 100`;
 
 同一只票可能多次触发, 这是有意的 (不去重, 与 Shorts 一致)。
 
+### Wedge Drop Setup (全部满足)
+
+1. 同 Wedge Drop 第 1 条
+2. 更低的高点: 近 5 日 (含今天) 最高价 < 再往前 20 日的最高价
+3. 今天收盘**没有**同时低于 10 和 20 EMA
+4. 收盘至多高出 20 EMA 0.5 ATR
+
+破位当天它从这个名单移到 Wedge Drop 名单。
+
 ### EMA Crossback (全部满足)
 
 1. 之前 30 个交易日内 (不含今天) 有过满足基础门槛的 Wedge Drop
@@ -73,7 +84,7 @@ ADR% 用项目统一口径 `mean((High − Low) / Close, 20 日) × 100`;
 
 ### 只记录、不过滤
 
-收紧程度 (破位前 5 日收盘极差 ÷ ATR)、50MA 是否向下、近 40 日是否有 gap down ≥ 8%。
+收紧程度 (最近 5 日收盘极差 ÷ ATR; Wedge Drop 不含破位当天)、50MA 是否向下、近 40 日是否有 gap down ≥ 8%。
 
 ## 5. 数据流
 
@@ -99,7 +110,7 @@ ADR% 用项目统一口径 `mean((High − Low) / Close, 20 日) × 100`;
 
 ## 6. 输出
 
-- `output/TV/US/<date>_WedgeDrop.txt`、`output/TV/US/<date>_EMACrossback.txt`, 以及
+- `output/TV/US/<date>_WedgeDropSetup.txt`、`output/TV/US/<date>_WedgeDrop.txt`、`output/TV/US/<date>_EMACrossback.txt`, 以及
   Webull 镜像。沿用 `write_watchlist`: 空名单不写文件, 也不删旧文件。
 - 按冲高幅度从高到低排; Crossback 用它最近一次 Wedge Drop 的冲高幅度。
 - 日志每只一行, 写出冲高幅度和记录项。
@@ -123,6 +134,17 @@ ADR% 用项目统一口径 `mean((High − Low) / Close, 20 日) × 100`;
 | └ 收紧 ≤ 1 ATR | 1,057 | −0.2% (−1.9 ~ +1.6) | – |
 | Crossback (有 Wedge Drop 在前) | 845 | +0.2% (−1.5 ~ +2.0) | 3 / 11 |
 
+Wedge Drop Setup, 按 "收盘至多高出 20 EMA 多少 ATR" 取值 (同一时期):
+
+| 上限 | 每日中位数 / 90 分位 | 次日破位 | 5 日内破位 | 提前一天覆盖的 Wedge Drop |
+|---|---|---|---|---|
+| 0.25 | 6 / 15 | 41% | 75% | 51% |
+| **0.5** | 11 / 26 | 34% | 70% | 77% |
+| 1.0 | 20 / 45 | 24% | 61% | 96% |
+
+取 0.5 (用户选定)。再加收紧、缩量或收盘低于 10 EMA, 名单减半但次日破位率不变。它的
+20 日超额为 −0.9% (−1.8 ~ +0.1), 不显著: 用途是提前设提醒。
+
 结论: 冲高幅度有区分度, 所以用来**排序**; "收紧" 没有, 所以只记录。Crossback 整体
 看不出优势, 保留是因为它顺着 Wedge Drop 往下跟踪, 名单短。止损 1 ATR / 止盈 2 ATR
 的机械交易, 两者平均都在 0 附近。**这是看图名单, 不是进场信号。**
@@ -134,7 +156,7 @@ ADR% 用项目统一口径 `mean((High − Low) / Close, 20 日) × 100`;
 
 - 规则: 每个条件各有一个刚好通过和刚好不通过的用例。
 - 真实例子 (固定日线数据): Wedge Drop 命中 SNDK 2026-10-06、INTC 2026-10-06、
-  PLTR 2026-10-30; Crossback 命中 INTC 2026-10-28。
+  PLTR 2026-10-30; Setup 在各自前一天 (10-05、10-05、10-29) 命中; Crossback 命中 INTC 2026-10-28。
 - 云端: 本扫描抛异常时 RS 两张表仍发布; 0 命中时仍写出带 Session 的文件。
 - 本地: Session 过期 → 不写名单; Futu 不可用 → 保留全部; 任何失败不改变 us-eod
   退出码; `eod_seen_US.txt` 不变。

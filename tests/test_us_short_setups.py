@@ -19,6 +19,7 @@ from us_short_setups import (
     COLUMNS,
     CROSSBACK,
     WEDGE,
+    WEDGE_SETUP,
     SetupParams,
     compute_short_setups,
     is_enabled,
@@ -65,6 +66,40 @@ def test_break_without_lower_high_is_not_a_wedge_drop(day, ticker):
     """Both pass every other rule (ADR and extension included); the recent
     top is inside the prior 5 bars."""
     assert (ticker, WEDGE) not in _hits(day)
+
+
+@pytest.mark.parametrize("eve,break_day,ticker", [
+    ("2026-10-05", "2026-10-06", "SNDK"),
+    ("2026-10-05", "2026-10-06", "INTC"),
+    ("2026-10-29", "2026-10-30", "PLTR"),
+])
+def test_wedge_drop_is_listed_as_a_setup_the_day_before_and_moves_on_the_break(eve, break_day, ticker):
+    assert (ticker, WEDGE_SETUP) in _hits(eve) and (ticker, WEDGE) not in _hits(eve)
+    assert (ticker, WEDGE_SETUP) not in _hits(break_day) and (ticker, WEDGE) in _hits(break_day)
+
+
+@pytest.mark.parametrize("day", [
+    "2026-09-28",  # near EMA20, but the top is inside the last 5 bars
+    "2026-10-07",  # already below both EMAs since the day before
+])
+def test_setup_needs_a_lower_high_and_no_break_yet(day):
+    assert ("SNDK", WEDGE_SETUP) not in _hits(day)
+
+
+def test_setup_distance_and_extension_limits_decide():
+    """INTC 10-05 closes 0.48 ATR above EMA20; PLTR 10-29 had extended 10.89%."""
+    assert ("INTC", WEDGE_SETUP) in _hits("2026-10-05", setup_max_pos_atr=0.49)
+    assert ("INTC", WEDGE_SETUP) not in _hits("2026-10-05", setup_max_pos_atr=0.47)
+    assert ("PLTR", WEDGE_SETUP) in _hits("2026-10-29", extension_min_pct=10.8)
+    assert ("PLTR", WEDGE_SETUP) not in _hits("2026-10-29", extension_min_pct=11.0)
+
+
+def test_setup_base_includes_today_and_the_wedge_drops_does_not():
+    def tight(day, setup):
+        t = compute_short_setups(_klines(day), date.fromisoformat(day), P)
+        return t[(t.ticker == "PLTR") & (t.setup == setup)].tight_atr.iloc[0]
+    assert tight("2026-10-29", WEDGE_SETUP) == pytest.approx(0.28, abs=0.01)
+    assert tight("2026-10-30", WEDGE) == pytest.approx(0.28, abs=0.01)  # the same five closes
 
 
 # Every numeric crossback limit out of the way, so only the EMA state decides.
@@ -250,7 +285,8 @@ def test_parse_rejects_anything_else(bad):
 
 # --- local lists (us-eod) ----------------------------------------------------
 
-ROWS = [("INTC", WEDGE, 20.1), ("SNDK", WEDGE, 15.0), ("ABC", CROSSBACK, 31.0)]
+ROWS = [("INTC", WEDGE, 20.1), ("SNDK", WEDGE, 15.0), ("ABC", CROSSBACK, 31.0), ("XYZ", WEDGE_SETUP, 25.0)]
+NONE = {WEDGE_SETUP: [], WEDGE: [], CROSSBACK: []}
 
 
 def _csv(session: str, rows) -> str:
@@ -299,16 +335,20 @@ def _run(tmp_path: Path, enabled: bool = True, synced: list | None = None) -> di
     )
 
 
-def test_writes_both_lists_strongest_extension_first(served, tmp_path):
+def test_writes_the_lists_strongest_extension_first(served, tmp_path):
     served({"2026-10-07": _csv("2026-10-06", ROWS)})
     synced: list = []
-    assert _run(tmp_path, synced=synced) == {WEDGE: ["INTC", "SNDK"], CROSSBACK: ["ABC"]}
+    assert _run(tmp_path, synced=synced) == {
+        WEDGE_SETUP: ["XYZ"], WEDGE: ["INTC", "SNDK"], CROSSBACK: ["ABC"],
+    }
     us = tmp_path / "TV/US"
     assert (us / "2026_10_07_WedgeDrop.txt").read_text() == "INTC,SNDK\n"
+    assert (us / "2026_10_07_WedgeDropSetup.txt").read_text() == "XYZ\n"
     assert (us / "2026_10_07_EMACrossback.txt").read_text() == "ABC\n"
     assert (tmp_path / "Webull/US/2026_10_07_WedgeDrop.txt").read_text() == "INTC\nSNDK\n"
     assert ("us_wedge_drop", ["INTC", "SNDK"], "US") in synced
     assert ("us_ema_crossback", ["ABC"], "US") in synced
+    assert ("us_wedge_drop_setup", ["XYZ"], "US") in synced
 
 
 def test_previous_file_is_used_only_when_its_session_is_current(served, tmp_path):
@@ -319,7 +359,7 @@ def test_previous_file_is_used_only_when_its_session_is_current(served, tmp_path
 def test_stale_session_writes_nothing_and_warns(served, tmp_path, caplog):
     """Yesterday's break is not today's signal: no stale fallback."""
     served({"2026-10-07": _csv("2026-10-05", ROWS)})
-    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+    assert _run(tmp_path) == NONE
     assert not list(tmp_path.rglob("*.txt"))
     warned = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert any("2026-10-05" in m and "2026-10-06" in m for m in warned)
@@ -328,7 +368,7 @@ def test_stale_session_writes_nothing_and_warns(served, tmp_path, caplog):
 @pytest.mark.parametrize("body", ["<html>oops</html>", OSError("down")])
 def test_bad_body_or_network_error_is_soft(served, tmp_path, body):
     served({"2026-10-07": body})
-    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+    assert _run(tmp_path) == NONE
 
 
 def test_zero_hit_rerun_keeps_the_earlier_file(served, tmp_path):
@@ -341,7 +381,7 @@ def test_zero_hit_rerun_keeps_the_earlier_file(served, tmp_path):
 
 def test_zero_hits_is_not_reported_as_missing(served, tmp_path, caplog):
     served({"2026-10-07": _csv("2026-10-06", [])})
-    assert _run(tmp_path) == {WEDGE: [], CROSSBACK: []}
+    assert _run(tmp_path) == NONE
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
 
@@ -359,7 +399,7 @@ def test_market_cap_floor_drops_only_known_small_caps(served, tmp_path, monkeypa
 
 def test_disabled_does_not_fetch(served, tmp_path):
     served({"2026-10-07": _csv("2026-10-06", ROWS)})
-    assert _run(tmp_path, enabled=False) == {WEDGE: [], CROSSBACK: []}
+    assert _run(tmp_path, enabled=False) == NONE
     assert served.urls == []
 
 
@@ -391,5 +431,6 @@ def test_sync_mappings_ship_commented_out():
     text = (ROOT / "config.toml").read_text()
     cfg = tomllib.loads(text)
     for section in (cfg["futu"]["groups"], cfg["tv_sync"]["lists"]):
-        assert "us_wedge_drop" not in section and "us_ema_crossback" not in section
-    assert text.count('# us_wedge_drop') == 2 and text.count('# us_ema_crossback') == 2
+        assert not {"us_wedge_drop_setup", "us_wedge_drop", "us_ema_crossback"} & set(section)
+    for key in ("us_wedge_drop_setup", "us_wedge_drop ", "us_ema_crossback"):
+        assert text.count(f"# {key}") == 2
