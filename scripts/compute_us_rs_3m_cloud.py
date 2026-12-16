@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Cloud-side US RS compute (3M + 12M) — runs in GitHub Actions weekday cron.
+"""Cloud-side US RS compute (3M + 12M, plus short setups) — runs in GitHub Actions weekday cron.
 
 One ~18-month yfinance download of the nasdaqtrader universe feeds both
 tables:
   data/us_rs_3m/<today>.csv   3M (+RS-line) — scored on the last 6 months
   data/us_rs_12m/<today>.csv  12M IBD-style (us_rs_12m.compute_us_rs_12m_table)
+and, as a soft extra that can never fail the job:
+  data/us_short_setups/<today>.csv  Wedge Drop / EMA Crossback (us_short_setups)
 
 Exits 1, publishing NOTHING, on:
   - no universe (nasdaqtrader down and no previously published table)
@@ -38,6 +40,12 @@ from rs_line import (  # noqa: E402
     is_enabled,
     params_from_config,
 )
+from us_short_setups import (  # noqa: E402
+    compute_short_setups,
+    is_enabled as short_setups_enabled,
+    params_from_config as short_setup_params,
+    render_csv,
+)
 from us_rs_12m import (  # noqa: E402
     COL_TICKER,
     compute_us_rs_12m_table,
@@ -56,6 +64,7 @@ logger = logging.getLogger("compute_us_rs_3m_cloud")
 
 _DATA_DIR = _REPO_ROOT / "data" / "us_rs_3m"
 _DATA_DIR_12M = _REPO_ROOT / "data" / "us_rs_12m"
+_DATA_DIR_SETUPS = _REPO_ROOT / "data" / "us_short_setups"
 _RETENTION_DAYS = 14
 _COVERAGE_THRESHOLD = 0.5
 
@@ -164,7 +173,7 @@ def _refresh_stale(klines: dict[str, pd.DataFrame], session: date) -> list[str]:
     logger.warning(
         f"[Cloud RS] {len(stale)}/{len(klines)} tickers lack the {session} bar — one re-fetch"
     )
-    again = fetch_us_klines_yf(stale, period=_PERIOD, recover=False)
+    again = fetch_us_klines_yf(stale, period=_PERIOD, recover=False, include_ohlcv=True)
     still: list[str] = []
     for t in stale:
         new = again.get(t)
@@ -176,6 +185,26 @@ def _refresh_stale(klines: dict[str, pd.DataFrame], session: date) -> list[str]:
         still.append(t)
     logger.info(f"[Cloud RS] re-fetch: {len(stale) - len(still)}/{len(stale)} now current")
     return still
+
+
+def _publish_short_setups(
+    klines: dict[str, pd.DataFrame], session: date, today: date, config: dict
+) -> None:
+    """Soft: the RS tables are already written and gate the whole us-eod, so
+    nothing here may fail the job."""
+    try:
+        if not short_setups_enabled(config):
+            logger.info("[Cloud RS] Short setups disabled in config")
+            return
+        table = compute_short_setups(klines, session, short_setup_params(config))
+        text = render_csv(table, session)
+        _DATA_DIR_SETUPS.mkdir(parents=True, exist_ok=True)
+        out = _DATA_DIR_SETUPS / f"{today.isoformat()}.csv"
+        out.write_text(text)
+        counts = table["setup"].value_counts().to_dict()
+        logger.info(f"[Cloud RS] Wrote short setups: {counts or 'no hits'}, session {session} → {out}")
+    except Exception:
+        logger.exception("[Cloud RS] Short setups failed — RS tables are unaffected")
 
 
 def main() -> int:
@@ -201,7 +230,8 @@ def main() -> int:
         return 1
 
     # 3. Fetch the full universe (curl_cffi auto-active in CI environment).
-    klines = fetch_us_klines_yf(universe, period=_PERIOD)
+    # OHLCV: the RS tables read only the closes, the short setups need the rest.
+    klines = fetch_us_klines_yf(universe, period=_PERIOD, include_ohlcv=True)
     if not klines:
         logger.error("[Cloud RS] yfinance returned no klines")
         return 1
@@ -268,7 +298,10 @@ def main() -> int:
     table_12m.to_csv(out_12m, index_label=COL_TICKER)
     logger.info(f"[Cloud RS] Wrote 12M: {len(table_12m)} tickers, session {session} → {out_12m}")
 
-    # 9. Prune old files.
+    # 9. Short setups, from the same klines.
+    _publish_short_setups(klines, session, today, _cfg)
+
+    # 10. Prune old files.
     pruned = _prune_old_files(today) + _prune_old_files(today, _DATA_DIR_12M)
     logger.info(f"[Cloud RS] Pruned {pruned} files older than {_RETENTION_DAYS} days")
 

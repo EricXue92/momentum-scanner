@@ -17,6 +17,7 @@ so a change must be pushed to take effect.
 
 from __future__ import annotations
 
+import io
 import logging
 from dataclasses import dataclass, fields
 from datetime import date
@@ -189,3 +190,29 @@ def compute_short_setups(
     return table.sort_values(
         ["extension_pct", "ticker"], ascending=[False, True], ignore_index=True
     )
+
+
+# --- published CSV -----------------------------------------------------------
+
+_HEADER = "# session="
+
+
+def render_csv(table: pd.DataFrame, session: date) -> str:
+    """First line `# session=YYYY-MM-DD`, then the CSV. The session is not a
+    column so that a zero-hit file still says which day it is for."""
+    return f"{_HEADER}{session.isoformat()}\n" + table.to_csv(index=False, columns=COLUMNS)
+
+
+def parse_csv(text: str) -> tuple[date, pd.DataFrame]:
+    """Inverse of `render_csv`; ValueError on anything else."""
+    first, _, body = text.partition("\n")
+    if not first.startswith(_HEADER):
+        raise ValueError(f"no session header: {first[:60]!r}")
+    session = date.fromisoformat(first.removeprefix(_HEADER).strip())
+    # Ticker "NA" is a real symbol, not a missing value.
+    table = pd.read_csv(io.StringIO(body), dtype={"ticker": str}, keep_default_na=False,
+                        na_values={c: [""] for c in COLUMNS[2:]})
+    missing = set(COLUMNS) - set(table.columns)
+    if missing:
+        raise ValueError(f"missing columns: {sorted(missing)}")
+    return session, table[COLUMNS]

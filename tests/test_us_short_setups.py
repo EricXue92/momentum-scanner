@@ -23,6 +23,8 @@ from us_short_setups import (
     compute_short_setups,
     is_enabled,
     params_from_config,
+    parse_csv,
+    render_csv,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,6 +133,36 @@ def test_tickers_that_raise_are_counted_in_a_warning(monkeypatch, caplog):
 
 def test_empty_result_keeps_the_columns():
     assert list(compute_short_setups({}, date(2026, 10, 6), P).columns) == COLUMNS
+
+
+# --- published CSV -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("klines_day", ["2026-10-06", None])  # hits / zero hits
+def test_csv_round_trip_keeps_session_and_rows(klines_day):
+    d = date(2026, 10, 6)
+    t = compute_short_setups(_klines(klines_day) if klines_day else {}, d, P)
+    session, back = parse_csv(render_csv(t, d))
+    assert session == d
+    assert list(back.columns) == COLUMNS
+    assert back.to_dict("records") == t.to_dict("records")
+
+
+def test_ticker_named_NA_survives_the_round_trip():
+    t = pd.DataFrame([["NA", WEDGE, 12.0, 30.0, 5.0, 6e7, 0.8, True, False]], columns=COLUMNS)
+    assert list(parse_csv(render_csv(t, date(2026, 10, 6)))[1].ticker) == ["NA"]
+
+
+@pytest.mark.parametrize("bad", [
+    "",
+    "<html>404</html>",
+    "# session=oops\nticker\n",
+    "# session=2026-10-06\n",
+    "# session=2026-10-06\nfoo,bar\n1,2\n",
+])
+def test_parse_rejects_anything_else(bad):
+    with pytest.raises(ValueError):
+        parse_csv(bad)
 
 
 # --- config ------------------------------------------------------------------

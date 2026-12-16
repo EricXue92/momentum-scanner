@@ -30,6 +30,7 @@ def _isolate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(cloud.time, "sleep", lambda *_: None)
     monkeypatch.setattr(cloud, "_DATA_DIR_12M", tmp_path / "isolated_12m")
     monkeypatch.setattr(cloud, "_DATA_DIR", tmp_path / "isolated_3m")
+    monkeypatch.setattr(cloud, "_DATA_DIR_SETUPS", tmp_path / "isolated_setups")
     monkeypatch.setattr(cloud, "expected_session", lambda: _SESSION[0])
 
 
@@ -397,3 +398,45 @@ def test_12m_files_are_pruned_with_the_same_retention(monkeypatch, tmp_path):
     assert cloud.main() == 0
     assert not (tmp_path / "12m" / "2026-05-07.csv").exists()
     assert (tmp_path / "12m" / "README.md").exists()
+
+
+# --- short setups (Wedge Drop / EMA Crossback), same job (2026-12-16) --------
+
+
+def test_short_setups_are_published_with_the_session_even_without_hits(monkeypatch, tmp_path):
+    _patch_12m(monkeypatch, tmp_path, {"UP": _trend(100, 0.002), "DOWN": _trend(100, -0.002)})
+    assert cloud.main() == 0
+    text = (tmp_path / "isolated_setups" / "2026-05-22.csv").read_text()
+    assert text.startswith("# session=2026-05-21\n")  # the data day, not the run date
+
+
+def test_short_setups_failure_does_not_touch_the_rs_tables(monkeypatch, tmp_path):
+    _patch_12m(monkeypatch, tmp_path, {"UP": _trend(100, 0.002), "DOWN": _trend(100, -0.002)})
+    monkeypatch.setattr(cloud, "compute_short_setups", lambda *a, **k: 1 / 0)
+    assert cloud.main() == 0
+    assert (tmp_path / "3m" / "2026-05-22.csv").exists()
+    assert (tmp_path / "12m" / "2026-05-22.csv").exists()
+    assert not (tmp_path / "isolated_setups" / "2026-05-22.csv").exists()
+
+
+def test_both_downloads_ask_for_ohlcv(monkeypatch, tmp_path):
+    """A close-only re-fetch would silently drop its tickers from the setups."""
+    klines = {f"N{i}": _trend(100, 0.001 * (i + 1)) for i in range(4)}
+    klines["LATE"] = _trend(100, 0.003, end="2026-05-20")
+    _patch_12m(monkeypatch, tmp_path, klines)
+    seen: list = []
+
+    def fake(tickers, **k):
+        seen.append(k.get("include_ohlcv"))
+        return {t: klines[t] for t in tickers}
+
+    monkeypatch.setattr(cloud, "fetch_us_klines_yf", fake)
+    cloud.main()
+    assert seen == [True, True]
+
+
+def test_workflow_prunes_and_commits_the_setups_folder():
+    yml = (_REPO_ROOT / ".github/workflows/update_us_rs_3m.yml").read_text()
+    assert "mkdir -p data/us_rs_12m data/us_short_setups" in yml
+    assert "prune_old_data.py data/us_short_setups --keep 4" in yml
+    assert "git add data/us_rs_3m/ data/us_rs_12m/ data/us_short_setups/" in yml

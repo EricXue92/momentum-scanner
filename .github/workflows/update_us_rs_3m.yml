@@ -34,14 +34,15 @@ jobs:
       - name: Prune old CSVs (keep last 4 days)
         run: |
           uv run python scripts/prune_old_data.py data/us_rs_3m --keep 4
-          mkdir -p data/us_rs_12m
+          mkdir -p data/us_rs_12m data/us_short_setups
           uv run python scripts/prune_old_data.py data/us_rs_12m --keep 4
+          uv run python scripts/prune_old_data.py data/us_short_setups --keep 4
 
       - name: Commit and push
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
-          git add data/us_rs_3m/ data/us_rs_12m/
+          git add data/us_rs_3m/ data/us_rs_12m/ data/us_short_setups/
           if git diff --staged --quiet; then
             echo "Nothing to commit (script failed or produced no new file)"
             exit 0
