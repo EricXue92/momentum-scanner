@@ -126,7 +126,7 @@ def _is_crossback(
 
 def _ticker_rows(ticker: str, bars: pd.DataFrame, p: SetupParams) -> list[dict]:
     o, h, l, c, v = (bars[k] for k in _OHLCV)
-    adr = (h / l - 1).rolling(20).mean() * 100
+    adr = ((h - l) / c).rolling(20).mean() * 100  # as main._filter_adr_percent
     dollar_volume = (c * v).rolling(20).mean()
     gate = (
         (c > p.min_price)

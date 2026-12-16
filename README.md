@@ -9,7 +9,7 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 - [Overview](#overview)
 - [Quick Start](#quick-start)
 - [US Screeners](#us-screeners)
-  - [Shared Gates](#shared-gates) · [RS Gates by Group](#rs-gates-by-group) · [Longs](#longs) · [Leaders](#leaders) · [Conditional RS](#conditional-rs) · [US Shorts](#us-shorts) · [US IPO](#us-ipo) · [EOD Repeat](#eod-repeat) · [ETF Strength Ranking](#etf-strength-ranking) · [US Morning Gap](#us-morning-gap)
+  - [Shared Gates](#shared-gates) · [RS Gates by Group](#rs-gates-by-group) · [Longs](#longs) · [Leaders](#leaders) · [Conditional RS](#conditional-rs) · [US Shorts](#us-shorts) · [US Wedge Drop & EMA Crossback](#us-wedge-drop--ema-crossback) · [US IPO](#us-ipo) · [EOD Repeat](#eod-repeat) · [ETF Strength Ranking](#etf-strength-ranking) · [US Morning Gap](#us-morning-gap)
 - [HK Screeners](#hk-screeners)
   - [HK Baseline](#hk-baseline) · [HK Long-Side Groups](#hk-long-side-groups) · [HK Shorts](#hk-shorts) · [HK IPO](#hk-ipo) · [HK Morning Gap](#hk-morning-gap)
 - [RS Data](#rs-data)
@@ -31,7 +31,7 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 
 | Run            | Schedule                         | Produces                                                                                            |
 | -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| US EOD         | Tue–Sat 10:00                    | Longs (6 groups), Leaders, conditional RS, Shorts, IPO, Repeat, **ETF strength ranking**, RS top-10 |
+| US EOD         | Tue–Sat 10:00                    | Longs (6 groups), Leaders, conditional RS, Shorts, Wedge Drop / EMA Crossback, IPO, Repeat, **ETF strength ranking**, RS top-10 |
 | HK EOD         | Mon–Fri 20:00                    | EarningsGap / HighVolume / GapUp / Leaders / conditional RS, Shorts, IPO, RS top-10                 |
 | US Morning Gap | 9 scans around the 09:30 ET open | pre-market gappers (−20/−10/−5 min) and volume-confirmed post-open gappers (+5…+30 min), ntfy push  |
 | HK Morning Gap | 6 scans after the 09:30 HKT open | post-open gappers (+10…+60 min), ntfy push                                                          |
@@ -144,6 +144,17 @@ Shorts keep their **own floors**, lower than the long side's: price > $5 (not $2
 | Consecutive up days | ≥ 3 higher closes in a row                                                                               |
 
 While the US market is open, today's incomplete bar is left out of all four. Market cap comes from the Futu snapshot (exact value; Finviz strings like `"1.23B"` mis-bucket names near the tier boundaries), falling back to Finviz. Config: `[shorts]`.
+
+### US Wedge Drop & EMA Crossback
+
+Two consecutive stages of Oliver Kell's down cycle, as **lists for chart review, not entry signals**. Re-detected daily (excluded from all dedup), most extended name first.
+
+- **Wedge Drop** → `<date>_WedgeDrop.txt`. The close stood ≥ 10% above EMA20 within the last 20 sessions; the high of the prior 5 sessions is below the high of the 20 before them (lower high); today's close is below both EMA10 and EMA20, and yesterday's was not.
+- **EMA Crossback** → `<date>_EMACrossback.txt`. A Wedge Drop within the last 30 sessions; EMA10 < EMA20 with EMA20 falling, at most 1 ATR apart; the close within −0.5 … +0.2 ATR of EMA20; a drop of ≥ 15% inside 40 sessions, then ≥ 3 sessions of rally that retraced ≤ 50% on below-average volume. Listed *before* any rejection.
+
+Floors: price > $20, cap ≥ $300M, Avg Vol ≥ 500K, ADR% ≥ 4.0%, 20-day mean of close × volume ≥ $50M. No RS gate.
+
+Computed by the US RS cloud job and published to `data/us_short_setups/`; `us-eod` writes the lists only when the file is for the latest completed session. Backtest and caveats: `docs/decisions.md`, 2026-12-16. Config: `[us_short_setups]` (pushed changes take effect on the next cloud run).
 
 ### US IPO
 
@@ -362,7 +373,7 @@ The cloud CSVs also carry `rs_below_ma` / `rs_days_below_ma` / `rs_frac_below_ma
 2. **Across groups** — Longs win over Leaders (HK: `EarningsGap > HighVolume > GapUp > Leaders > RS` within the day).
 3. **Cross-day master** — `output/state/eod_seen_{US,HK,IPO,HKIPO}.txt`. A ticker is emitted once, on first appearance; later runs output only _new_ names. Markets are independent. Delete the file to reset.
 
-**Never checked against the master** (re-detection is the point): Shorts, conditional RS, Morning Gap, and the ranking snapshots (ETF, RS top-10).
+**Never checked against the master** (re-detection is the point): Shorts, Wedge Drop / EMA Crossback, conditional RS, Morning Gap, and the ranking snapshots (ETF, RS top-10).
 
 Two pruners can shrink the US master so weakened names may re-qualify later; both back it up first:
 
@@ -380,7 +391,7 @@ Old names that re-fire an event group are surfaced separately in [EOD Repeat](#e
 ```
 output/
 ├── TV/                        # comma-separated, for TradingView "Import list..."
-│   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,IPO,Repeat}.txt
+│   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDrop,EMACrossback,IPO,Repeat}.txt
 │   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
 │   ├── US/<date>_ETF_rs_3m.txt   # ETF strength ranking — human-readable, NOT an import list
 │   ├── US/ETF_rs_leaders.txt     # cumulative leaders watchlist (undated master, comma-sep); <date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt = the day's additions / removals

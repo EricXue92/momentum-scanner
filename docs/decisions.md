@@ -887,3 +887,38 @@ bypass for US morning-gap (user: "放宽到20M"): `[morning_gap]`
 offset. A relaxed keep is logged with the figure. Not touched: the $50M base
 floor, HK morning-gap, every EOD dollar-volume call. — Invariants /
 morning-gap bullet.
+
+### 2026-12-16 — Wedge Drop / EMA Crossback short lists
+User wanted a scan for Oliver Kell's short setups: a leader extends, makes a
+lower high and breaks EMA10/EMA20 (Wedge Drop), then rallies weakly back to the
+declining EMAs (downside EMA Crossback). `[shorts]` finds the opposite state
+(parabolic, still above its averages), so this is a separate scan. Calibrated
+on the user's examples: SNDK 10-06, INTC 10-06 and PLTR 10-30 (Wedge Drop),
+INTC 10-28 (Crossback).
+
+Backtest, 2024-12 → 2026-12, 5,706 currently listed names; 20-day return from
+the next open minus the same-day mean of all names passing the floors
+(negative = good for a short; 95% interval by week):
+
+- Wedge Drop, extension ≥ 10%: −1.1% (−2.3 … +0.2), n 1,820. Extension ≥ 20%:
+  −3.0% (−5.4 … −0.6), n 600. Extension 10–20%: −0.2%. → The list is **sorted
+  by extension**; the floor stays at 10 because PLTR (10.9) and SNDK (15.0)
+  would miss a 20 floor.
+- A tight base (prior 5 closes within 1 ATR) looked decisive on eight
+  hand-picked breaks and did nothing on the full sample (−0.2%). → Logged, not
+  filtered.
+- Crossback after a Wedge Drop: +0.2% (−1.5 … +2.0), n 845 — no edge overall.
+  Kept because it is short (median 3 a day) and follows up names already listed.
+- With a 1 ATR stop and a 2 ATR target both average about zero. → A
+  chart-review list, not an entry signal.
+
+Limits: no delisted names, no historical market cap, no costs, 20+ variants
+tried.
+
+Choices: computed in the US RS cloud job (user's pick over a local scan: no
+extra Yahoo load at home; price: no list when the job is late or fails, and
+thresholds need a push). Soft there, after the RS tables. Dollar volume is the
+20-day mean of close × volume (user), which is fairer after a sharp drop than
+latest close × average volume; 19 of 1,423 names differ. Market cap via Futu
+instead of an extra ~1,000-row Finviz screen. No stale fallback locally.
+— Floors, Invariants / US short setups.

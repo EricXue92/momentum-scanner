@@ -9,7 +9,7 @@
 - [概览](#概览)
 - [快速开始](#快速开始)
 - [美股筛选器](#美股筛选器)
-  - [共用闸门](#共用闸门) · [各组 RS 闸](#各组-rs-闸) · [Longs](#longs) · [Leaders](#leaders) · [条件 RS 组](#条件-rs-组) · [美股 Shorts](#美股-shorts) · [美股 IPO](#美股-ipo) · [EOD Repeat](#eod-repeat) · [ETF 强度排名](#etf-强度排名) · [美股 Morning Gap](#美股-morning-gap)
+  - [共用闸门](#共用闸门) · [各组 RS 闸](#各组-rs-闸) · [Longs](#longs) · [Leaders](#leaders) · [条件 RS 组](#条件-rs-组) · [美股 Shorts](#美股-shorts) · [美股 Wedge Drop 与 EMA Crossback](#美股-wedge-drop-与-ema-crossback) · [美股 IPO](#美股-ipo) · [EOD Repeat](#eod-repeat) · [ETF 强度排名](#etf-强度排名) · [美股 Morning Gap](#美股-morning-gap)
 - [港股筛选器](#港股筛选器)
   - [港股基线](#港股基线) · [港股长线组](#港股长线组) · [港股 Shorts](#港股-shorts) · [港股 IPO](#港股-ipo) · [港股 Morning Gap](#港股-morning-gap)
 - [RS 数据](#rs-数据)
@@ -31,7 +31,7 @@
 
 | 任务             | 时间                         | 产出                                                                               |
 | ---------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
-| 美股 EOD         | 周二至周六 10:00             | Longs(6 组)、Leaders、条件 RS 组、Shorts、IPO、Repeat、**ETF 强度排名**、RS Top 10 |
+| 美股 EOD         | 周二至周六 10:00             | Longs(6 组)、Leaders、条件 RS 组、Shorts、Wedge Drop / EMA Crossback、IPO、Repeat、**ETF 强度排名**、RS Top 10 |
 | 港股 EOD         | 周一至周五 20:00             | EarningsGap / HighVolume / GapUp / Leaders / 条件 RS 组、Shorts、IPO、RS Top 10    |
 | 美股 Morning Gap | 09:30 ET 开盘前后共 9 次扫描 | 盘前 gapper(−20/−10/−5 分钟)与经成交量确认的盘后 gapper(+5…+30 分钟),ntfy 推送     |
 | 港股 Morning Gap | 09:30 HKT 开盘后 6 次扫描    | 盘后 gapper(+10…+60 分钟),ntfy 推送                                                |
@@ -144,6 +144,17 @@ Shorts 有**自己的一套下限**,比多头侧低:价格 > $5(不是 $20)、�
 | 连续上涨天数  | 收盘连续走高 ≥ 3 天                                                                      |
 
 美股盘中运行时,以上四项都不含当天未走完的 bar。市值取自 Futu 快照(精确值;Finviz 的 `"1.23B"` 这类字符串在分级边界附近容易分错档),取不到再回落 Finviz。配置:`[shorts]`。
+
+### 美股 Wedge Drop 与 EMA Crossback
+
+Oliver Kell 下跌周期里先后出现的两个形态。**这是看图名单,不是进场信号。** 每天重新检出(不参与任何去重),冲高幅度最大的排最前。
+
+- **Wedge Drop** → `<date>_WedgeDrop.txt`。近 20 日收盘曾高出 EMA20 ≥ 10%;前 5 日最高价低于再往前 20 日的最高价(更低的高点);今天收盘同时低于 EMA10 和 EMA20,而昨天没有。
+- **EMA Crossback** → `<date>_EMACrossback.txt`。近 30 个交易日内有过 Wedge Drop;EMA10 < EMA20 且 EMA20 向下,两者相距 ≤ 1 ATR;收盘距 EMA20 在 −0.5 到 +0.2 ATR 之间;40 日内跌幅 ≥ 15%,之后缩量反弹 ≥ 3 天、收复 ≤ 50%。在被拒绝*之前*列出。
+
+下限:价格 > $20、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日 收盘 × 成交量 的均值 ≥ $50M。没有 RS 闸。
+
+由美股 RS 云端任务计算并发布到 `data/us_short_setups/`;只有文件对应最近一个已收盘交易日时,`us-eod` 才写名单。回测与局限见 `docs/decisions.md` 2026-12-16。配置:`[us_short_setups]`(push 后下一次云端运行生效)。
 
 ### 美股 IPO
 
@@ -362,7 +373,7 @@ Shorts 有**自己的一套下限**,比多头侧低:价格 > $5(不是 $20)、�
 2. **跨组**——Longs 优先于 Leaders(港股:当日内 `EarningsGap > HighVolume > GapUp > Leaders > RS`)。
 3. **跨日 master**——`output/state/eod_seen_{US,HK,IPO,HKIPO}.txt`。每只票只在首次出现时输出一次,之后的运行只出**新**票。各市场互相独立。删除该文件即重置。
 
-**从不与 master 比对**(要的就是重复检出):Shorts、条件 RS 组、Morning Gap,以及排名快照(ETF、RS Top 10)。
+**从不与 master 比对**(要的就是重复检出):Shorts、Wedge Drop / EMA Crossback、条件 RS 组、Morning Gap,以及排名快照(ETF、RS Top 10)。
 
 有两个裁剪器会缩减美股 master,让走弱的票日后可以重新入选;两者都会先备份:
 
@@ -380,7 +391,7 @@ Shorts 有**自己的一套下限**,比多头侧低:价格 > $5(不是 $20)、�
 ```
 output/
 ├── TV/                        # 逗号分隔,用于 TradingView "Import list..."
-│   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,IPO,Repeat}.txt
+│   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDrop,EMACrossback,IPO,Repeat}.txt
 │   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
 │   ├── US/<date>_ETF_rs_3m.txt   # ETF 强度排名——给人看的,不是导入列表
 │   ├── US/ETF_rs_leaders.txt     # 龙头累积名单(不带日期的主表,逗号分隔);<date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt 为当天新增 / 移除

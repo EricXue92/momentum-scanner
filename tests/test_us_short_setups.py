@@ -64,12 +64,12 @@ def test_break_without_lower_high_is_not_a_wedge_drop():
     assert ("PLTR", WEDGE) not in _hits("2026-10-16")  # the top is inside the prior 5 bars
 
 
-# Actual values. SNDK 10-06: extension 14.985. INTC 10-28: pos -0.460, EMA gap
+# Actual values. SNDK 10-06: extension 14.985, ADR 4.84. INTC 10-28: pos -0.460, EMA gap
 # 0.806, drop 33.577, 4 bars since the low, 25.4% retraced, rel. volume 0.857,
 # last Wedge Drop 14 sessions earlier.
 @pytest.mark.parametrize("day,hit,ok,bad", [
     ("2026-10-06", ("SNDK", WEDGE), {"extension_min_pct": 14.9}, {"extension_min_pct": 15.1}),
-    ("2026-10-06", ("SNDK", WEDGE), {"min_adr_percent": 4.9}, {"min_adr_percent": 5.1}),
+    ("2026-10-06", ("SNDK", WEDGE), {"min_adr_percent": 4.8}, {"min_adr_percent": 4.9}),
     ("2026-10-06", ("SNDK", WEDGE), {"min_price": 207}, {"min_price": 208}),
     ("2026-10-06", ("SNDK", WEDGE), {"min_avg_volume": 69e6}, {"min_avg_volume": 70e6}),
     ("2026-10-06", ("SNDK", WEDGE), {"min_dollar_volume": 14.8e9}, {"min_dollar_volume": 15.0e9}),
@@ -90,6 +90,15 @@ def test_each_threshold_decides(day, hit, ok, bad):
 def test_price_floor_is_strict():
     close = float(_klines("2026-10-06")["SNDK"]["close"].iloc[-1])
     assert ("SNDK", WEDGE) not in _hits("2026-10-06", min_price=close)
+
+
+def test_adr_is_the_projects_definition():
+    """(High - Low) / Close, as `main._filter_adr_percent` — High / Low - 1
+    reads higher, so the same 4.0 floor would be looser here."""
+    bars = _klines("2026-10-06")["SNDK"].tail(20)
+    expected = ((bars.high - bars.low) / bars.close).mean() * 100
+    t = compute_short_setups(_klines("2026-10-06"), date(2026, 10, 6), P)
+    assert t.set_index("ticker").loc["SNDK", "adr_pct"] == pytest.approx(expected, abs=0.01)
 
 
 # --- table -------------------------------------------------------------------
