@@ -53,7 +53,7 @@ Results are written as dated `.txt` watchlists (TradingView comma-separated, Web
 
 ```bash
 uv sync                                              # install
-uv run main.py --mode us-eod                         # US EOD (Longs/Leaders/RS/Shorts/IPO/Repeat + ETF ranking)
+uv run main.py --mode us-eod                         # US EOD (Longs/Leaders/RS/Shorts/Wedge Drop/EMA Crossback/IPO/Repeat + ETF ranking)
 uv run main.py --mode hk-eod                         # HK EOD (long side + Shorts + IPO)
 uv run main.py --mode morning-gap                    # US gap scan (clean-exits outside its ET window)
 uv run main.py --mode hk-morning-gap                 # HK gap scan (post-open only)
@@ -93,7 +93,7 @@ Doctrine: **event groups check long-term strength (12M ≥ 90); everything else 
 | US Shorts                                                         | `min_rs_percentile_shorts` = 0 (off)    | **90**                          |
 | US IPO (≥ 64 days of history)                                     | —                                       | **90**                          |
 | US IPO (< 64 days of history)                                     | —                                       | no RS — 4-week gain > 20%       |
-| Morning Gap, ETF ranking                                          | —                                       | —                               |
+| Wedge Drop / EMA Crossback, Morning Gap, ETF ranking              | —                                       | —                               |
 
 - Tickers **missing** from an RS table are kept, not dropped.
 - A failed table fetch walks back ≤ 3 days of cache, then passes through ungated with a warning — never a hard failure.
@@ -152,6 +152,8 @@ Three consecutive stages of Oliver Kell's down cycle, as **lists for chart revie
 - **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`. The stage before the break: same extension and lower high, not yet below both EMAs, close at most 0.25 ATR above EMA20 (`setup_max_pos_atr`; raise it for a longer, more complete list). In the backtest about 40% broke the next day and 75% within five, so use it to set alerts.
 - **Wedge Drop** → `<date>_WedgeDrop.txt`. The close stood ≥ 10% above EMA20 within the last 20 sessions; the high of the prior 5 sessions is below the high of the 20 before them (lower high); today's close is below both EMA10 and EMA20, and yesterday's was not.
 - **EMA Crossback** → `<date>_EMACrossback.txt`. A Wedge Drop within the last 30 sessions; EMA10 < EMA20 with EMA20 falling, at most 1 ATR apart; the close within −0.5 … +0.2 ATR of EMA20; a drop of ≥ 15% inside 40 sessions, then ≥ 3 sessions of rally that retraced ≤ 50% on below-average volume. Listed *before* any rejection.
+
+The stages are not a one-way street: in the backtest about half of the Setup names had already broken down once in the prior 30 sessions and bounced (they broke again as often as fresh ones), and about one in ten was in EMACrossback on the same day.
 
 Floors: price > $20, cap ≥ $300M, Avg Vol ≥ 500K, ADR% ≥ 4.0%, 20-day mean of close × volume ≥ $50M. No RS gate.
 
@@ -424,6 +426,7 @@ Fires after every watchlist write (`[futu]`). Soft-fail: a failure logs a warnin
 2. Create the 18 custom groups by hand in the Futu client (the API cannot create groups):
    - US: `TheSetup`, `EarningsGap`, `HighVolume`, `GapUp`, `NewHigh52W`, `TopGainers`, `Leaders`, `Shorts`, `RS`, `IPO`
    - HK: `HKShorts`, `HKEarningsGap`, `HKHighVolume`, `HKGapUp`, `HKLeaders`, `HKRS`, `HKIPO`, `HKMorningGap`
+   - Optional: `WedgeDropSetup`, `WedgeDrop`, `EMACrossback` — create them, then uncomment their lines in `[futu.groups]` (same for `[tv_sync.lists]`)
 
 All groups are append-only — clear them in the client when full (Futu limits: 500/group, 2,000 for active traders). US morning-gap names sync into `EarningsGap`.
 

@@ -53,7 +53,7 @@
 
 ```bash
 uv sync                                              # 安装
-uv run main.py --mode us-eod                         # 美股 EOD (Longs/Leaders/RS/Shorts/IPO/Repeat + ETF 排名)
+uv run main.py --mode us-eod                         # 美股 EOD (Longs/Leaders/RS/Shorts/Wedge Drop/EMA Crossback/IPO/Repeat + ETF 排名)
 uv run main.py --mode hk-eod                         # 港股 EOD (长线组 + Shorts + IPO)
 uv run main.py --mode morning-gap                    # 美股缺口扫描 (不在 ET 窗口内会干净退出)
 uv run main.py --mode hk-morning-gap                 # 港股缺口扫描 (仅盘后)
@@ -93,7 +93,7 @@ ADR%(Kristjan Kullamägi 式)衡量一只股票**当下**的波动幅度;它取�
 | 美股 Shorts                                                       | `min_rs_percentile_shorts` = 0(关) | **90**                          |
 | 美股 IPO(历史 ≥ 64 天)                                            | —                                  | **90**                          |
 | 美股 IPO(历史 < 64 天)                                            | —                                  | 无 RS——4 周涨幅 > 20%           |
-| Morning Gap、ETF 排名                                             | —                                  | —                               |
+| Wedge Drop / EMA Crossback、Morning Gap、ETF 排名                 | —                                  | —                               |
 
 - RS 表里**查不到**的 ticker 保留,不丢弃。
 - RS 表拉取失败时先回退最多 3 天的缓存,再不行就不过闸直接放行并告警——绝不硬失败。
@@ -152,6 +152,8 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 - **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`。破位前的阶段:冲高与更低的高点同下,还没有同时跌破两条 EMA,收盘至多高出 EMA20 0.25 ATR(`setup_max_pos_atr`,调大则更全但更长)。回测中约 40% 次日破位、75% 在五天内破位,适合用来提前设提醒。
 - **Wedge Drop** → `<date>_WedgeDrop.txt`。近 20 日收盘曾高出 EMA20 ≥ 10%;前 5 日最高价低于再往前 20 日的最高价(更低的高点);今天收盘同时低于 EMA10 和 EMA20,而昨天没有。
 - **EMA Crossback** → `<date>_EMACrossback.txt`。近 30 个交易日内有过 Wedge Drop;EMA10 < EMA20 且 EMA20 向下,两者相距 ≤ 1 ATR;收盘距 EMA20 在 −0.5 到 +0.2 ATR 之间;40 日内跌幅 ≥ 15%,之后缩量反弹 ≥ 3 天、收复 ≤ 50%。在被拒绝*之前*列出。
+
+三个阶段不是只走一遍:回测里 Setup 名单约一半的票在近 30 个交易日内已经破位过一次、又弹了回来(再次破位的比例与首次相当),约十分之一当天同时出现在 EMACrossback。
 
 下限:价格 > $20、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日 收盘 × 成交量 的均值 ≥ $50M。没有 RS 闸。
 
@@ -424,6 +426,7 @@ output/
 2. 在 Futu 客户端里手动建好 18 个自定义分组(API 不能新建分组):
    - 美股:`TheSetup`、`EarningsGap`、`HighVolume`、`GapUp`、`NewHigh52W`、`TopGainers`、`Leaders`、`Shorts`、`RS`、`IPO`
    - 港股:`HKShorts`、`HKEarningsGap`、`HKHighVolume`、`HKGapUp`、`HKLeaders`、`HKRS`、`HKIPO`、`HKMorningGap`
+   - 可选:`WedgeDropSetup`、`WedgeDrop`、`EMACrossback`——建好后在 `[futu.groups]` 里取消对应行的注释(`[tv_sync.lists]` 同理)
 
 所有分组都是 append-only——满了就在客户端手动清空(Futu 上限:500/组,活跃交易户 2,000)。美股 Morning Gap 的票同步进 `EarningsGap`。
 
