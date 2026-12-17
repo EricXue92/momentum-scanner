@@ -7,6 +7,11 @@ the ETF set*, not against the ~6000-stock Fred6725 universe. Computed locally:
 ~50 tickers is a single yfinance batch, well under the home-IP throttle that
 pushed the stock-universe compute to GitHub Actions.
 
+The dated ranking file is **off** in config (``[etf_rs].write_txt = false``,
+user 2026-12-17 → decisions): the RS tables page shows the same ranking, so a
+run writes the page and the leaders watchlist only, and the leaders step gets
+the ranking text from memory. What follows describes the file when it is on.
+
 Output: ``output/TV/US/<YYYY_MM_DD>_ETF_rs_3m.txt`` — one ETF per line,
 strongest at the top, ``TICKER 🟢↑N - 中文名 | 前十大持仓`` (``🟢↑N`` / ``🔴↓N`` /
 ``=`` / ``新`` = rank change vs the latest earlier snapshot **of the same
@@ -281,6 +286,25 @@ def _format_line(ticker: str, name: str, holdings: str, marker: str = "",
     return f"{line} | {holdings}" if holdings else line
 
 
+def format_ranking(
+    table: pd.DataFrame,
+    names: dict[str, str],
+    holdings: dict[str, str],
+    prev_ranks: dict[str, int] | None = None,
+    extras: dict[str, str] | None = None,
+) -> str:
+    """The ranking as text (see ``write_ranking`` for the line format). The
+    leaders step parses this text when no file is written."""
+    lines = []
+    for i, t in enumerate(table.index, start=1):
+        marker = rank_delta_marker(prev_ranks.get(t), i) if prev_ranks is not None else ""
+        lines.append(_format_line(t, names.get(t, ""), holdings.get(t, ""), marker, rank=i))
+        extra = (extras or {}).get(t)
+        if extra:
+            lines.append(f"   {extra}")
+    return "\n".join(lines) + "\n"
+
+
 def write_ranking(
     table: pd.DataFrame,
     names: dict[str, str],
@@ -305,14 +329,7 @@ def write_ranking(
     target = output_dir / "TV" / "US"
     target.mkdir(parents=True, exist_ok=True)
     out = target / f"{today.strftime('%Y_%m_%d')}_{stem}.txt"
-    lines = []
-    for i, t in enumerate(table.index, start=1):
-        marker = rank_delta_marker(prev_ranks.get(t), i) if prev_ranks is not None else ""
-        lines.append(_format_line(t, names.get(t, ""), holdings.get(t, ""), marker, rank=i))
-        extra = (extras or {}).get(t)
-        if extra:
-            lines.append(f"   {extra}")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text(format_ranking(table, names, holdings, prev_ranks, extras))
     return out
 
 
@@ -330,8 +347,10 @@ def _log_table(table: pd.DataFrame, names: dict[str, str],
 
 def run_etf_rs(cfg: dict, output_dir: Path, today: date,
                holdings_rs: bool = True) -> Path | None:
-    """Entry point for us-eod / ``--mode etf-rs``. Returns the written path,
-    or None when disabled, unconfigured, or nothing could be scored. Never
+    """Entry point for us-eod / ``--mode etf-rs``. Returns the ranking file's
+    path — with ``write_txt = false`` (the shipped config) no such file is
+    written and it is the RS tables page's path instead (None when the page
+    failed) — or None when disabled, unconfigured, or nothing could be scored. Never
     raises on data problems (a fetch that returns nothing is a warning).
     ``holdings_rs=False`` skips the per-ETF strongest-holdings line
     (``etf_holdings_rs``) — the cloud Pages build passes it, so GitHub
@@ -386,27 +405,39 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
     no_holdings = [t for t in table.index if t not in holdings]
     if no_holdings:
         logger.info(f"[{_LABEL}] no holdings configured for: {no_holdings}")
-    prev_ranks = read_previous_ranks(output_dir, today)
-    if prev_ranks is None:
-        logger.info(f"[{_LABEL}] no earlier snapshot before {today}; rank-change markers omitted")
-    out = write_ranking(table, names, holdings, output_dir, today, prev_ranks, extras=extras)
-    if out is None:
+    if table.empty:
         logger.warning(f"[{_LABEL}] nothing scored; no file written")
         return None
+    write_txt = bool(cfg.get("write_txt", True))
+    out: Path | None = None
+    ranking_text: str | None = None
+    if write_txt:
+        prev_ranks = read_previous_ranks(output_dir, today)
+        if prev_ranks is None:
+            logger.info(f"[{_LABEL}] no earlier snapshot before {today}; rank-change markers omitted")
+        out = write_ranking(table, names, holdings, output_dir, today, prev_ranks, extras=extras)
+    else:
+        # No new snapshots → a leftover one is not "the previous day"; the
+        # page shows the day-on-day change.
+        prev_ranks = None
+        ranking_text = format_ranking(table, names, holdings, extras=extras)
     _log_table(table, names, prev_ranks)
-    logger.info(f"[{_LABEL}] {len(table)} ETFs ranked -> {out}")
+    logger.info(f"[{_LABEL}] {len(table)} ETFs ranked"
+                + (f" -> {out}" if write_txt else " (write_txt = false, no ranking file)"))
     # Cumulative watchlist of the top ETFs' strongest constituents
-    # (etf_rs_leaders): reads the ranking file just written. Soft.
+    # (etf_rs_leaders): reads the ranking file just written, or the same text
+    # from memory when there is no file. Soft.
     try:
         import etf_rs_leaders
-        etf_rs_leaders.run_leaders(cfg.get("leaders", {}), output_dir, today, out)
+        etf_rs_leaders.run_leaders(cfg.get("leaders", {}), output_dir, today, out, ranking_text)
     except Exception as e:
         logger.warning(f"[{_LABEL}] leaders watchlist failed, ranking unaffected: {e}")
     # Trend page (Reports/ETF/etf_rs_trend.html): same klines, same order as
-    # the .txt. Soft — a render failure must not cost the ranking.
+    # the ranking. Soft — a render failure must not cost the ranking.
+    page: Path | None = None
     try:
         import etf_rs_chart
-        etf_rs_chart.write_trend_chart(
+        page = etf_rs_chart.write_trend_chart(
             klines, list(table.index), benchmark, names, holdings, output_dir, today,
             top_n=int(cfg.get("chart_top_n", 20)), extras=extras,
             names_en=_text_table(cfg.get("names_en", {}), upper_keys=True),
@@ -417,4 +448,4 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
         )
     except Exception as e:
         logger.warning(f"[{_LABEL}] trend chart failed, ranking unaffected: {e}")
-    return out
+    return out if write_txt else page

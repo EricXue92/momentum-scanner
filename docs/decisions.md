@@ -932,3 +932,12 @@ thresholds need a push). Soft there, after the RS tables. Dollar volume is the
 latest close × average volume; 19 of 1,423 names differ. Market cap via Futu
 instead of an extra ~1,000-row Finviz screen. No stale fallback locally.
 — Floors, Invariants / US short setups.
+
+### 2026-12-17 — daily ETF ranking file switched off
+User: `<date>_ETF_rs_3m.txt` need not be generated locally every day, and
+`ETF_rs_leaders.txt` should be updated only when it changes. The second was
+already so (every write follows an addition or a removal; now pinned by a
+test). → `[etf_rs].write_txt = false`. The RS tables page carries the same
+ranking, day-on-day change, holdings and `3M强:` line. The leaders step used to
+read that file back, so it now gets the same text from memory. A switch rather
+than a removal: `true` brings the file back. — ETF section.

@@ -100,7 +100,8 @@ delisted_after_sessions = 10
 
 # ETF 3M RS 排名: 每天 us-eod 末尾对下面固定 ETF 名单跑一遍 3M RS 算法
 # (0.4·R1M + 0.3·R2M + 0.3·R3M, 减去 benchmark 同期得分, 名单内 0-99 百分位),
-# 写 output/TV/US/<date>_ETF_rs_3m.txt: 每行一只 `TICKER - 中文名`, 最强在最上面。
+# 结果看 RS 表格页 (见下)。write_txt = true 时另写 output/TV/US/<date>_ETF_rs_3m.txt:
+# 每行一只 `TICKER - 中文名`, 最强在最上面 (2026-12-17 起关闭; 龙头名单照常更新, 不依赖这个文件)。
 # 排名快照: 同日重跑覆盖, 不进 eod_seen 去重, 不镜像 Webull, 不同步 Futu/TV。
 # 带分数的完整表在 EOD 日志里。手动重跑: `uv run main.py --mode etf-rs`。
 # 1M 周阶梯 (<date>_ETF_rs_1m.txt / "1M强" 行 / 走势页的 1M 窗口) 已于 2026-11-24 全部停用: 排名文件只有 3M。
@@ -118,6 +119,7 @@ delisted_after_sessions = 10
 [etf_rs]
 enabled = true
 benchmark = "SPY"
+write_txt = false         # 是否每天写 <date>_ETF_rs_3m.txt; 2026-12-17 用户: 不需要每天在本地生成
 chart_top_n = 20          # 表格页里加粗并在其后画分隔线的名次数 (键名沿用旧的走势图)
 show_weighting = false    # 页面是否在代码后显示加权方式小标签 ([etf_rs.weighting]); 2026-12-04 用户: 先不显示
 
@@ -137,8 +139,8 @@ top_n = 5                   # 每只 ETF 下面列几只
 cache_max_age_days = 7      # stockanalysis 抓取失败时最多走回几天缓存
 request_delay_sec = 0.8     # 相邻两次 stockanalysis 请求的间隔 (秒)
 
-# 龙头累积名单 (etf_rs_leaders.py): 每天取 3M 排名文件前 top_etfs 只 ETF 的 "3M强" 股票,
-# 合并进 TV/US/ETF_rs_leaders.txt (不带日期、只增不减、逗号分隔可直接导入 TradingView;
+# 龙头累积名单 (etf_rs_leaders.py): 每天取 3M 排名前 top_etfs 只 ETF 的 "3M强" 股票,
+# 合并进 TV/US/ETF_rs_leaders.txt (不带日期、名单有变化才重写、逗号分隔可直接导入 TradingView;
 # 删除即重置), 当天新进的名字另写 TV/US/<date>_ETF_rs_new.txt (无新增不写, 同日重跑保留首次)。
 # 主表每天也会裁剪 (加完当天新名字之后): 收盘连续 ≥ 2 个交易日低于 SMA50, 且最新收盘
 # 低于首次跌破那天的最低价 → 移除, 写 <date>_ETF_rs_pruned.txt; 日后再进前 5 可重新加入。

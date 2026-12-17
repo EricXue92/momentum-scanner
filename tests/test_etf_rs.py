@@ -319,7 +319,7 @@ def test_run_hands_the_ranking_file_to_the_leaders_step(tmp_path, monkeypatch):
         "AAA": _kline(5), "BBB": _kline(20), "SPY": _kline(10)})
     seen = {}
     monkeypatch.setattr(etf_rs_leaders, "run_leaders",
-                        lambda cfg, output_dir, today, path: seen.update(path=path))
+                        lambda cfg, output_dir, today, path, text=None: seen.update(path=path))
     out = etf_rs.run_etf_rs(_cfg(), tmp_path, date(2026, 9, 15))
     assert seen["path"] == out and out.name == "2026_09_15_ETF_rs_3m.txt"
 
@@ -409,3 +409,58 @@ def test_run_holdings_rs_false_skips_step(tmp_path, monkeypatch):
     monkeypatch.setattr(etf_holdings_rs, "compute_extras", never)
     assert etf_rs.run_etf_rs(_cfg(tickers={"AAA": "甲"}), tmp_path, date(2026, 10, 31),
                              holdings_rs=False) is not None
+
+
+# --- write_txt = false: no dated ranking file (2026-12-17) ---
+
+
+def _run_without_txt(tmp_path, monkeypatch):
+    monkeypatch.setattr(etf_rs, "_fetch_klines", lambda *a, **k: {
+        "AAA": _kline(5), "BBB": _kline(20), "SPY": _kline(10)})
+    monkeypatch.setattr(etf_holdings_rs, "compute_extras",
+                        lambda *a, **k: {"AAA": "3M强: X > Y", "BBB": "3M强: Z"})
+    cfg = _cfg(tickers={"AAA": "甲", "BBB": "乙"}, write_txt=False,
+               leaders={"enabled": True, "top_etfs": 10, "entry_above_sma": [],
+                        "entry_min_rs_percentile_3m": 0})
+    return etf_rs.run_etf_rs(cfg, tmp_path, date(2026, 9, 15))
+
+
+def test_write_txt_off_writes_no_ranking_file_but_page_and_leaders_still_run(tmp_path, monkeypatch):
+    out = _run_without_txt(tmp_path, monkeypatch)
+    assert out == tmp_path / "Reports" / "ETF" / "etf_rs_trend.html" and out.exists()
+    assert sorted(p.name for p in (tmp_path / "TV" / "US").iterdir()) == [
+        "2026_09_15_ETF_rs_new.txt", "ETF_rs_leaders.txt"]
+    assert (tmp_path / "TV" / "US" / "ETF_rs_leaders.txt").read_text() == "Z,X,Y\n"
+
+
+def test_write_txt_off_unchanged_leaders_master_is_not_rewritten(tmp_path, monkeypatch):
+    _run_without_txt(tmp_path, monkeypatch)
+    master = tmp_path / "TV" / "US" / "ETF_rs_leaders.txt"
+    stamp = master.stat().st_mtime_ns
+    _run_without_txt(tmp_path, monkeypatch)
+    assert master.stat().st_mtime_ns == stamp
+
+
+def test_write_txt_off_ignores_leftover_snapshots_for_the_log_markers(tmp_path, monkeypatch):
+    # No new files are written, so a leftover one gets older every day: its
+    # ranks must not be shown as "vs the previous day".
+    _write_prev(tmp_path, "2026_09_14", "1. AAA - 甲\n2. BBB - 乙\n")
+    seen = {}
+    monkeypatch.setattr(etf_rs, "_log_table", lambda table, names, prev=None: seen.update(prev=prev))
+    _run_without_txt(tmp_path, monkeypatch)
+    assert seen["prev"] is None
+
+
+def test_write_txt_off_returns_none_when_the_page_failed(tmp_path, monkeypatch):
+    import etf_rs_chart
+
+    def boom(*a, **k):
+        raise RuntimeError("chart exploded")
+    monkeypatch.setattr(etf_rs_chart, "write_trend_chart", boom)
+    assert _run_without_txt(tmp_path, monkeypatch) is None
+
+
+def test_shipped_config_has_the_ranking_file_off():
+    import tomllib
+    with open(Path(__file__).resolve().parents[1] / "config.toml", "rb") as f:
+        assert tomllib.load(f)["etf_rs"]["write_txt"] is False

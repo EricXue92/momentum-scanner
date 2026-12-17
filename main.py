@@ -3200,7 +3200,8 @@ def main() -> int:
 
         # --- ETF 3M RS ranking (US, snapshot, soft side-step) ---
         # Fixed [etf_rs].tickers list scored with the 3M algorithm vs SPY →
-        # TV/US/<date>_ETF_rs_3m.txt, strongest first. Ranking only: no dedup,
+        # RS tables page + leaders watchlist (the dated ranking .txt only with
+        # [etf_rs].write_txt = true). Ranking only: no dedup,
         # no mirror/sync. Failure must not colour the EOD exit code.
         try:
             from etf_rs import run_etf_rs

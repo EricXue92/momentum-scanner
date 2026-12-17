@@ -15,6 +15,14 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
 "Dated files only" and the cleanup rule. Incident history: `docs/decisions.md`.
 
 
+- **The dated ranking file is OFF** (`[etf_rs].write_txt = false`, user
+  decision, → decisions 2026-12-17; the code-side fallback for an unset key is
+  on). A run then writes the RS tables page and the leaders files only: the
+  leaders step gets the same ranking text from memory (`format_ranking` →
+  `run_leaders(ranking_text=)`), the log's Δ column shows `-` (leftover
+  snapshots are not "the previous day"; the page has 较前日), and
+  `run_etf_rs` returns the page's path. The next bullet describes the file
+  when it is on.
 - **3M ranking file** (`etf_rs.py`, `[etf_rs]`): the fixed `[etf_rs.tickers]`
   table (ticker = 中文名, 64 entries) is scored **locally** with the same 3M
   algorithm (`compute_us_rs_3m_table`, vs `benchmark` SPY; one yfinance
@@ -85,13 +93,13 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   the stockanalysis step. Spec:
   `docs/superpowers/specs/2026-10-31-etf-holdings-1m-rs-design.md`.
 - **Leaders watchlist** (`etf_rs_leaders.py`, `[etf_rs.leaders]`): right
-  after the 3M file is written, its first `top_etfs` (10) rows are read
-  back (the **file**, not the in-memory tables, by design) and the symbols
+  after the 3M ranking is formatted, its first `top_etfs` (10) rows are read
+  back (from the **ranking text** — the file when it is on) and the symbols
   of their `3M强:` lines merged in rank order (an ETF without a line
   contributes nothing, no back-fill from rank 11) into
   `output/TV/US/ETF_rs_leaders.txt` — the **master**: undated,
   comma-separated (TradingView import), append-only in order of first
-  appearance, never aged out, delete to reset; hand edits with newlines /
+  appearance, **rewritten only when its names change**, never aged out, delete to reset; hand edits with newlines /
   duplicates are read fine. Names the master lacked go to
   `<date>_ETF_rs_new.txt` (comma-sep; absent when nothing new; a same-day
   rerun grows the master but keeps the first run's file; `TV/US` 5-day

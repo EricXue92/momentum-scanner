@@ -408,7 +408,7 @@ output/
 ├── TV/                        # 逗號分隔,用於 TradingView "Import list..."
 │   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDropSetup,WedgeDrop,EMACrossback,IPO,Repeat}.txt
 │   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
-│   ├── US/<date>_ETF_rs_3m.txt   # ETF 強度排名——給人看的,不是導入列表
+│   ├── US/<date>_ETF_rs_3m.txt   # ETF 強度排名——給人看的,不是導入列表;預設不寫([etf_rs].write_txt)
 │   ├── US/ETF_rs_leaders.txt     # 龍頭累積名單(不帶日期的主表,逗號分隔);<date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt 為當天新增 / 移除
 │   ├── US/<date>_SMA50Pruned.txt   # 當天被 SMA50 自動裁剪移出 master 的票
 │   ├── US/<date>_EMA20Break.txt    # master 裡今天首次收在 EMA20 下方的票

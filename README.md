@@ -408,7 +408,7 @@ output/
 ├── TV/                        # comma-separated, for TradingView "Import list..."
 │   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDropSetup,WedgeDrop,EMACrossback,IPO,Repeat}.txt
 │   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
-│   ├── US/<date>_ETF_rs_3m.txt   # ETF strength ranking — human-readable, NOT an import list
+│   ├── US/<date>_ETF_rs_3m.txt   # ETF strength ranking — human-readable, NOT an import list; off by default ([etf_rs].write_txt)
 │   ├── US/ETF_rs_leaders.txt     # cumulative leaders watchlist (undated master, comma-sep); <date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt = the day's additions / removals
 │   ├── US/<date>_SMA50Pruned.txt   # names the SMA50 auto-prune removed from the master today
 │   ├── US/<date>_EMA20Break.txt    # master names that closed below EMA20 for the first time today

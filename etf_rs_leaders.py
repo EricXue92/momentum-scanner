@@ -9,13 +9,15 @@ line — IBIT, a 404, a fetch failure — contributes nothing and is not
 back-filled from rank 11). The file, not the in-memory tables, is the
 input on purpose: the list is "the names under the first ten rows of the
 file you read every day", and a rerun / a hand-fixed file gives the same
-answer.
+answer. With ``[etf_rs].write_txt = false`` (the shipped config since
+2026-12-17) there is no file: ``etf_rs`` hands over the same text from memory
+(``ranking_text``) and everything below is unchanged.
 
 Two outputs under ``output/TV/US/``, both comma-separated so they import
 into TradingView as they are:
 
 * ``ETF_rs_leaders.txt`` — the **master**: undated, append-only, in order of
-  first appearance; never pruned, never aged out (no ``_RETENTION_RULES``
+  first appearance; rewritten only when its names change; never aged out (no ``_RETENTION_RULES``
   entry matches an undated name). Delete it to reset. Hand edits are
   tolerated (newline- or comma-separated, duplicates dropped on read).
 * ``<date>_ETF_rs_new.txt`` — the day's additions (names the master did not
@@ -202,18 +204,22 @@ def _drop_eod_seen_from_master(output_dir: Path, master: list[str]) -> list[str]
     return kept
 
 
-def _todays_new(cfg: dict, output_dir: Path, ranking_path: Path | None) -> tuple[list[str], list[str]]:
+def _todays_new(cfg: dict, output_dir: Path, ranking_path: Path | None,
+                ranking_text: str | None = None) -> tuple[list[str], list[str]]:
     """``(master, new)``: the master as stored and today's candidates that
     neither it nor the US EOD master holds, in rank order. ``([], [])`` when
-    disabled or the ranking file is missing."""
+    disabled or there is no ranking. ``ranking_text`` (the ranking from
+    memory, when no file is written) wins over ``ranking_path``."""
     if not cfg.get("enabled", True):
         logger.info(f"[{_LABEL}] disabled in config; skipping")
         return [], []
-    if ranking_path is None or not Path(ranking_path).is_file():
-        logger.warning(f"[{_LABEL}] no ranking file to read; skipping")
-        return [], []
+    if ranking_text is None:
+        if ranking_path is None or not Path(ranking_path).is_file():
+            logger.warning(f"[{_LABEL}] no ranking file to read; skipping")
+            return [], []
+        ranking_text = Path(ranking_path).read_text(encoding="utf-8")
     top_etfs = int(cfg.get("top_etfs", DEFAULT_TOP_ETFS))
-    entries = parse_ranking(Path(ranking_path).read_text(encoding="utf-8"))
+    entries = parse_ranking(ranking_text)
     cands = candidates(entries, top_etfs)
     master = load_master(output_dir / "TV" / "US" / MASTER_NAME)
     known = set(master)
@@ -519,13 +525,14 @@ def prune_master(cfg: dict, output_dir: Path, today: date, bars: Bars | None | o
     return drops
 
 
-def run_leaders(cfg: dict, output_dir: Path, today: date, ranking_path: Path | None) -> None:
+def run_leaders(cfg: dict, output_dir: Path, today: date, ranking_path: Path | None,
+                ranking_text: str | None = None) -> None:
     """The daily step: one bar download for master ∪ today's candidates, then
     the gated add (``update_leaders``) and the prune (``prune_master``). No
     download when there is nothing to gate or prune, or when the floors, the
     trend gate and the prune are all off. The RS table is only loaded when
     there is a new name for its gate to judge."""
-    master, new = _todays_new(cfg, output_dir, ranking_path)
+    master, new = _todays_new(cfg, output_dir, ranking_path, ranking_text)
     if not master and not new:
         return
     master = _drop_eod_seen_from_master(output_dir, master)
