@@ -83,11 +83,11 @@ ADR%(Kristjan Kullamägi 式)衡量一隻股票**當下**的波動幅度。所�
 
 ### 各組 RS 閘
 
-口徑:**事件組看長期強度(12M ≥ 90),其餘看近期強度(3M ≥ 90)。** 每組一個獨立旋鈕,設 `0` 即關閉該層。
+口徑:**事件組看長期強度(美股 12M ≥ 85,港股 ≥ 90),其餘看近期強度(3M ≥ 90)。** 每組一個獨立旋鈕,設 `0` 即關閉該層。
 
 | 分組                                                              | 12M 閘                             | 3M 閘                           |
 | ----------------------------------------------------------------- | ---------------------------------- | ------------------------------- |
-| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **90** | —                               |
+| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **85** | —                               |
 | Longs: TheSetup                                                   | 關(組內 `min_rs_percentile = 0`)   | —                               |
 | Leaders                                                           | `min_rs_percentile` = 0(關)        | `min_rs_percentile_3m` = **90** |
 | 條件 RS 組                                                        | `min_rs_percentile_rs` = 0(關)     | **90**                          |

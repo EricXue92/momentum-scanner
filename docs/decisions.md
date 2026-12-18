@@ -941,3 +941,12 @@ test). → `[etf_rs].write_txt = false`. The RS tables page carries the same
 ranking, day-on-day change, holdings and `3M强:` line. The leaders step used to
 read that file back, so it now gets the same text from memory. A switch rather
 than a removal: `true` brings the file back. — ETF section.
+
+### 2026-12-18 — US Longs 12M RS tier 90 → 85
+MPWR gapped +5.25% and closed +8% on 2026-12-16 above SMA50 / SMA200 — a
+Gap Up candidate — with a 12M RS of 87, so the 90 tier cut it; it reached 91
+only a session later, after a further gap. → `[settings].min_rs_percentile_longs
+= 85` (user). US Longs only (five groups; `the_setup` stays ungated): the HK
+event groups stay at 90, the 3M tiers stay at 90, and `min_rs_percentile_rs` /
+`_shorts` stay explicitly 0. Output before this date was produced under 90. —
+RS gating.

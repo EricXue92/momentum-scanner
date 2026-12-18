@@ -83,11 +83,11 @@ ADR%(Kristjan Kullamägi 式)衡量一只股票**当下**的波动幅度。所�
 
 ### 各组 RS 闸
 
-口径:**事件组看长期强度(12M ≥ 90),其余看近期强度(3M ≥ 90)。** 每组一个独立旋钮,设 `0` 即关闭该层。
+口径:**事件组看长期强度(美股 12M ≥ 85,港股 ≥ 90),其余看近期强度(3M ≥ 90)。** 每组一个独立旋钮,设 `0` 即关闭该层。
 
 | 分组                                                              | 12M 闸                             | 3M 闸                           |
 | ----------------------------------------------------------------- | ---------------------------------- | ------------------------------- |
-| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **90** | —                               |
+| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **85** | —                               |
 | Longs: TheSetup                                                   | 关(组内 `min_rs_percentile = 0`)   | —                               |
 | Leaders                                                           | `min_rs_percentile` = 0(关)        | `min_rs_percentile_3m` = **90** |
 | 条件 RS 组                                                        | `min_rs_percentile_rs` = 0(关)     | **90**                          |

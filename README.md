@@ -83,11 +83,11 @@ ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floo
 
 ### RS Gates by Group
 
-Doctrine: **event groups check long-term strength (12M ≥ 90); everything else checks recent strength (3M ≥ 90).** One independent knob per group; `0` disables a layer.
+Doctrine: **event groups check long-term strength (12M ≥ 85 in the US, ≥ 90 in HK); everything else checks recent strength (3M ≥ 90).** One independent knob per group; `0` disables a layer.
 
 | Group                                                             | 12M gate                                | 3M gate                         |
 | ----------------------------------------------------------------- | --------------------------------------- | ------------------------------- |
-| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **90**      | —                               |
+| Longs: EarningsGap / HighVolume / GapUp / NewHigh52W / TopGainers | `min_rs_percentile_longs` = **85**      | —                               |
 | Longs: TheSetup                                                   | off (per-group `min_rs_percentile = 0`) | —                               |
 | Leaders                                                           | `min_rs_percentile` = 0 (off)           | `min_rs_percentile_3m` = **90** |
 | Conditional RS                                                    | `min_rs_percentile_rs` = 0 (off)        | **90**                          |

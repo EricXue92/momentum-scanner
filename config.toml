@@ -29,7 +29,7 @@ adr_days = 20
 #   US IPO(≥64天) → 仅 3M
 #   US IPO(<64天) → 无 RS, 改用方向闸 ipo_min_perf_4w
 min_rs_percentile        = 0   # Leaders 12M (≥80 = top 20%) # 80
-min_rs_percentile_longs  = 90    # Longs 6 组 12M (≥90 = top 10%); TheSetup 组内覆盖为 0
+min_rs_percentile_longs  = 85    # Longs 6 组 12M (≥85 = top 15%; 2026-12-18 由 90 下调, MPWR 12-16 gap 当天 RS 87 被砍); TheSetup 组内覆盖为 0
 min_rs_percentile_rs     = 0     # 条件 RS 组 12M 层已关闭; 只走下方 3M 单闸
 min_rs_percentile_shorts = 0     # US Shorts 12M 层已关闭; 只走下方 3M 单闸
 min_rs_percentile_3m     = 90    # 3M 层 (≥90 = top 10%): Leaders / 条件 RS 组 / Shorts / IPO(≥64天)

@@ -156,8 +156,9 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
 
 Percentile tables are computed daily on **GitHub Actions** and published as CSVs;
 the local pipeline only fetches them. US: `data/us_rs_12m/` (12M, vs SPY) +
-`data/us_rs_3m/` (3M), one job, one ~18mo download (→ decisions 2026-11-14). HK: `data/hk_rs/` (12M+3M, vs HSI). Thresholds: 12M
-tiers 90, 3M tiers 90 in both markets (Leaders / conditional RS / Shorts /
+`data/us_rs_3m/` (3M), one job, one ~18mo download (→ decisions 2026-11-14). HK: `data/hk_rs/` (12M+3M, vs HSI). Thresholds: US
+Longs 12M tier **85** (`[settings].min_rs_percentile_longs`, → decisions
+2026-12-18), HK event groups 12M 90, 3M tiers 90 in both markets (Leaders / conditional RS / Shorts /
 IPO ≥ 64 rows; US `[settings].min_rs_percentile_3m`, HK
 `[hk_settings].min_rs_percentile_longs_3m` + `[hk_shorts].min_rs_percentile_3m`;
 the code-side fallback when a key is unset is 90; → decisions 2026-10-02);
