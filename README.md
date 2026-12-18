@@ -299,7 +299,7 @@ Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{
 | Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 0.5% at +1 min, 2.6% at +5, 15.4% at +30 | —   | ✓    |
 
 - The averages always come from completed daily bars; only the comparison uses the live price.
-- **Daily bars are downloaded once a day per ticker.** Everything built from them (dollar volume, ADR%, SMA50 / SMA200, the 20-day average volume) is fixed before the open, so a scan asks Yahoo only for names no earlier scan of the day has seen (`output/state/gap_daily_bars_{US,HK}_<date>.pkl`). Live price and volume come from Futu on every scan and are never cached. `cache_daily_bars = false` turns it off.
+- **Daily bars are downloaded once a day per ticker.** Everything built from them (dollar volume, ADR%, SMA50 / SMA200, the 20-day average volume) is fixed before the open, so a scan asks Yahoo only for names no earlier scan of the day has seen (`output/state/gap_daily_bars_{US,HK}_<date>.pkl`). Live price and volume come from Futu on every scan and are never cached. Yahoo finalizes a session's daily bar over the hours after the close; a ticker whose latest completed bar still has no close is used by that scan but not cached, so the next scan downloads it again. `cache_daily_bars = false` turns the cache off.
 - A recent IPO with 50–199 completed bars has no SMA200 yet, so it is gated on SMA50 alone and the gap waiver does not apply; under 50 bars it is dropped.
 - Requires FutuOpenD with US Lv1 quotes — there is no Finviz fallback.
 - All knobs are in `[morning_gap]` and affect the US morning-gap scans only.

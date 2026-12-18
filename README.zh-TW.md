@@ -299,7 +299,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 | 盤中累計量          | 09:30 ET 起的累計成交量 ≥ 20 日均量 × 已開盤分鐘 ÷ 390 × 2(`cumulative_volume_pace`):+1 分鐘要 0.5%,+5 分鐘要 2.6%,+30 分鐘要 15.4% | —    | ✓    |
 
 - 均線始終用已完成的日線計算;只有比較基準用實時價。
-- **日線每隻票每天只下載一次。** 用日線算出來的東西(dollar volume、ADR%、SMA50 / SMA200、20 日均量)開盤前就定了,所以每次掃描只向 Yahoo 要當天之前沒見過的新名字(`output/state/gap_daily_bars_{US,HK}_<date>.pkl`)。實時價和成交量每次都取自 Futu,不緩存。`cache_daily_bars = false` 可關閉。
+- **日線每隻票每天只下載一次。** 用日線算出來的東西(dollar volume、ADR%、SMA50 / SMA200、20 日均量)開盤前就定了,所以每次掃描只向 Yahoo 要當天之前沒見過的新名字(`output/state/gap_daily_bars_{US,HK}_<date>.pkl`)。實時價和成交量每次都取自 Futu,不緩存。Yahoo 要在收盤後幾個小時內才陸續把當天日線定稿;最新一根已收盤日線還沒有收盤價的票,當次掃描照用但不寫入緩存,下次掃描重新下載。`cache_daily_bars = false` 可關閉緩存。
 - 已完成日線只有 50–199 根的新股還沒有 SMA200,只按 SMA50 過閘,gap 豁免對它無效;不足 50 根直接丟棄。
 - 需要 FutuOpenD 在線並有美股 Lv1 行情——沒有 Finviz 兜底。
 - 所有旋鈕都在 `[morning_gap]`,只影響美股 Morning Gap。
