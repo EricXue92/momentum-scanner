@@ -36,6 +36,7 @@ from futu_sync import (
 )
 from tv_sync import sync_to_tv
 from cleanup import cleanup_old_outputs
+import gap_bars_cache
 from hk_eod import fetch_hkex_equities, filter_hk_shorts, run_hk_eod
 from net_ready import wait_for_network
 from notify import (
@@ -1280,11 +1281,32 @@ def filter_shorts(
     return total, final
 
 
+def _gap_cache_dir(gap_cfg: dict, output_dir: Path) -> Path | None:
+    """State dir for the morning-gap daily-bar cache, or None when
+    ``cache_daily_bars = false`` (key unset = on)."""
+    return Path(output_dir) / "state" if gap_cfg.get("cache_daily_bars", True) else None
+
+
+def _gap_daily_bars(tickers: list[str], cache_dir: Path | None, market: str, today):
+    """1y of daily bars for a morning-gap scan — needed for SMA200 (≥ 200
+    sessions); dollar volume, ADR% and the 20-day average volume read the
+    trailing 20-30 bars. With ``cache_dir`` each ticker is downloaded once a
+    day (``gap_bars_cache``); without it, every scan downloads, as before."""
+    def download(names):
+        return _yf_download_with_retry(
+            names, period="1y", interval="1d", progress=False,
+            group_by="ticker", threads=False,
+        )
+    path = gap_bars_cache.cache_path(cache_dir, market, today) if cache_dir else None
+    return gap_bars_cache.daily_bars(tickers, path, today, download)
+
+
 def run_morning_gap(
-    config: dict, futu_cfg: dict | None = None
+    config: dict, futu_cfg: dict | None = None, cache_dir: Path | None = None,
 ) -> tuple[int, list[str]]:
     """Run the morning-gap scan. Negative offset = pre-market (skips
     intraday cumulative-volume filter); positive offset = post-open.
+    ``cache_dir`` = state dir of the per-day daily-bar cache (None = off).
     Returns (offset, tickers), or (None, []) if outside scan window."""
     scan_offsets = config.get("scan_offsets", _US_GAP_DEFAULT_OFFSETS)
     tolerance = config.get("offset_tolerance_minutes", 2)
@@ -1336,17 +1358,16 @@ def run_morning_gap(
     # filters. The 1y window is required for SMA200 (needs >=200 trading days);
     # the shorter-window filters (dollar volume, ADR%, avg volume) only need
     # the trailing 20-30 bars and ignore the rest.
-    daily_data = _yf_download_with_retry(
-        tickers, period="1y", interval="1d", progress=False,
-        group_by="ticker", threads=False,
-    )
+    # These bars are completed sessions only, fixed before the open, so each
+    # ticker is downloaded once a day (gap_bars_cache; cache_dir None = off).
+    now_et = datetime.now(ZoneInfo("America/New_York"))
+    market_open = True  # always trim today's partial bar (pre- or post-open)
+    today_et = now_et.date()
+    daily_data = _gap_daily_bars(tickers, cache_dir, "US", today_et)
     if daily_data is None or daily_data.empty:
         logger.warning("  Daily yfinance download failed, exiting")
         return offset, []
 
-    now_et = datetime.now(ZoneInfo("America/New_York"))
-    market_open = True  # always trim today's partial bar (pre- or post-open)
-    today_et = now_et.date()
     single = _is_flat_frame(daily_data)  # frame shape, not survivor count
 
     # Phase 3: Dollar volume filter. A gap above
@@ -1557,7 +1578,7 @@ def _get_hkt_scan_offset(
 
 
 def run_hk_morning_gap(
-    config: dict, futu_cfg: dict | None = None
+    config: dict, futu_cfg: dict | None = None, cache_dir: Path | None = None,
 ) -> tuple[int | None, list[str]]:
     """Run the HK morning-gap scan (post-open only).
 
@@ -1605,17 +1626,14 @@ def run_hk_morning_gap(
     # Phase 2: yfinance daily for 1y (needed for SMA200) — also feeds the
     # dollar-volume / ADR% / avg-vol filters which look at the trailing
     # ~20-30 bars.
-    daily_data = _yf_download_with_retry(
-        tickers, period="1y", interval="1d", progress=False,
-        group_by="ticker", threads=False,
-    )
+    now_hk = datetime.now(ZoneInfo("Asia/Hong_Kong"))
+    market_open = True  # always trim today's partial bar
+    today_hk = now_hk.date()
+    daily_data = _gap_daily_bars(tickers, cache_dir, "HK", today_hk)
     if daily_data is None or daily_data.empty:
         logger.warning("  Daily yfinance download failed, exiting")
         return offset, []
 
-    now_hk = datetime.now(ZoneInfo("Asia/Hong_Kong"))
-    market_open = True  # always trim today's partial bar
-    today_hk = now_hk.date()
     single = _is_flat_frame(daily_data)  # frame shape, not survivor count
 
     # Phase 3: Dollar volume filter (HK$100M default — matches long-side baseline)
@@ -3263,7 +3281,8 @@ def main() -> int:
         _log_section(f"[Morning Gap] Running: {morning_cfg['name']}")
         try:
             offset, tickers = run_morning_gap(
-                morning_cfg, futu_cfg=config.get("futu") or {}
+                morning_cfg, futu_cfg=config.get("futu") or {},
+                cache_dir=_gap_cache_dir(morning_cfg, output_dir),
             )
         except Exception as e:
             logger.warning(f"[Morning Gap] Failed: {e}")
@@ -3345,7 +3364,8 @@ def main() -> int:
         _log_section(f"[HK Morning Gap] Running: {morning_cfg['name']}")
         try:
             offset, yf_tickers = run_hk_morning_gap(
-                morning_cfg, futu_cfg=config.get("futu") or {}
+                morning_cfg, futu_cfg=config.get("futu") or {},
+                cache_dir=_gap_cache_dir(morning_cfg, output_dir),
             )
         except Exception as e:
             logger.warning(f"[HK Morning Gap] Failed: {e}")

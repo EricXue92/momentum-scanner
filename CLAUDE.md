@@ -155,6 +155,17 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   or removing an offset means editing three things together: `scan_offsets`,
   the plist (repo copy **and** the installed one, then reload) and
   `US_GAP_SLOTS` in `schedule_morning_gap_wakes.py` (tests check all three).
+  **Daily bars are cached per day** (`gap_bars_cache.py`, both markets,
+  `cache_daily_bars = true`; → decisions 2026-12-18): every daily-bar gate
+  reads completed sessions only, so a ticker is downloaded from Yahoo once a
+  day into `state/gap_daily_bars_{US,HK}_<date>.pkl` and later scans fetch
+  only unseen names. Must hold: **nothing live is cached** (price / volume
+  stay Futu, every scan); today's partial bar is never stored; a ticker whose
+  last completed bar lacks Close / Volume or lags its peers is used but **not**
+  cached (re-downloaded next scan); the frame keeps the batch shape — a
+  (ticker, field) MultiIndex with all-NaN columns for a name without bars.
+  `run_morning_gap` / `run_hk_morning_gap` cache only when given `cache_dir`
+  (tests pass none, so they never write under `output/`).
 - **Report** — daily LLM generation is OFF (→ decisions 2026-09-17); wiring
   and evidence-prefetch details live in `report/CLAUDE.md`.
 - **Catalyst report (pre-market)** — currently OFF

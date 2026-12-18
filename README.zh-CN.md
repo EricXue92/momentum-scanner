@@ -299,6 +299,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 | 盘中累计量          | 09:30 ET 起的累计成交量 ≥ 20 日均量 × 已开盘分钟 ÷ 390 × 2(`cumulative_volume_pace`):+1 分钟要 0.5%,+5 分钟要 2.6%,+30 分钟要 15.4% | —    | ✓    |
 
 - 均线始终用已完成的日线计算;只有比较基准用实时价。
+- **日线每只票每天只下载一次。** 用日线算出来的东西(dollar volume、ADR%、SMA50 / SMA200、20 日均量)开盘前就定了,所以每次扫描只向 Yahoo 要当天之前没见过的新名字(`output/state/gap_daily_bars_{US,HK}_<date>.pkl`)。实时价和成交量每次都取自 Futu,不缓存。`cache_daily_bars = false` 可关闭。
 - 已完成日线只有 50–199 根的新股还没有 SMA200,只按 SMA50 过闸,gap 豁免对它无效;不足 50 根直接丢弃。
 - 需要 FutuOpenD 在线并有美股 Lv1 行情——没有 Finviz 兜底。
 - 所有旋钮都在 `[morning_gap]`,只影响美股 Morning Gap。
@@ -418,7 +419,7 @@ output/
 ├── hk_rs_<date>.txt           # 每日 RS 最强 Top 10 (港股)
 ├── rs-audit/                  # rs-line 审计报告 + _drop / _keep_ranked sidecar
 ├── Reports/                   # HTML: PostMarket/<date>_us.html、PreMarket/<date>_us_premarket.html (手动运行); ETF/etf_rs_trend.html (每次 us-eod 覆盖)
-├── state/                     # eod_seen_* master、RS / metrics 缓存、Morning Gap 当日 seen、EDGAR 缓存
+├── state/                     # eod_seen_* master、RS / metrics 缓存、Morning Gap 当日 seen 与日线缓存、EDGAR 缓存
 └── launchd_*.log              # 各计划槽的日志
 ```
 

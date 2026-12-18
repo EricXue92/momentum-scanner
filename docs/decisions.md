@@ -1001,3 +1001,35 @@ Limits, accepted: the scan is not a 1-minute snapshot — the quotes are read
 nominal minute; the opening auction alone often clears 0.5%, so the +1 gate
 is a light one; a +1 scan that runs over a minute (Yahoo retry) costs the +2
 fire. — Invariants / morning-gap bullet, Scheduling.
+
+### 2026-12-18 — morning-gap daily bars cached per day
+User, on the +1 / +2 scans: the 20-day average volume is fixed before the
+open, it should not be worked out again after it. It was not recomputed to a
+different number — every daily-bar gate trims today's partial bar — but every
+scan downloaded a year of bars from Yahoo again for whatever Futu had just
+discovered (~9s of a ~35s scan on the 12-17 log, and the one throttle-prone
+step). → `gap_bars_cache.py`: a ticker's completed bars are kept in
+`state/gap_daily_bars_{US,HK}_<date>.pkl` for the day; a scan downloads only
+names not seen before. Both markets, `cache_daily_bars = true`.
+
+Checked against Yahoo on 12 names: the four gates keep the same names from
+the cached and the directly downloaded frame, the 20-day averages are equal
+to the share (MPWR 846,415), and a fully cached read takes 0.01s against 3.2s.
+
+Choices: pickle, not CSV — user's rule: whichever reads faster. Measured on
+synthetic one-year frames (median read / write, ms): 12 names 0.12 / 0.14
+against 5.3 / 7.4, 50 names 0.47 / 0.36 against 19 / 30, 200 names 1.9 / 1.4
+against 76 / 117; a 12-17 scan discovered 102-135 names. The first version
+was a long-form CSV (readable by eye, nothing executed on load); what was
+given up is exactly that. Loading a pickle runs what is in it, which is
+acceptable only because this module is the file's one writer and it sits
+under the gitignored `output/state` — whoever can write there can edit
+`main.py` too. `_read` still rejects anything that is not a ticker → OHLCV
+frame dict. A ticker whose last completed bar has no Close / Volume
+(Yahoo's NaN-Close rows, 2026-09-22) or is behind its peers is used by that
+scan but not cached. Not done: precomputing the whole universe before the
+open (thousands of names from a home IP) or publishing the metrics from the
+cloud job as HK does — the first scan to meet a name still downloads it, so
+a +1 scan is Yahoo-free only for names seen pre-market. Limit: if Yahoo lags
+for every name at once, the stale bar is cached for the day (the peers check
+cannot see it). — Invariants / morning-gap bullet.

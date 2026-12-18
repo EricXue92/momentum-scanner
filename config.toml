@@ -716,6 +716,11 @@ avg_volume_days = 20
 # MPWR 12-17 开盘 +4.5%, +5 分钟累计 3.3%、+30 分钟 9.8%, 六次全被砍, 全天成交 1.46 倍均量。
 # 删掉此键 = 回到 100%; 0 = 关闭这一关。港股同名键在 [hk_morning_gap] (按 330 分钟折算)。
 cumulative_volume_pace = 2.0
+# 日线当天缓存 (gap_bars_cache.py): 成交额 / ADR% / SMA50·200 / 20日均量 只用已收盘的日线,
+# 开盘前就定了, 所以每只票当天只向 Yahoo 下载一次, 存 output/state/gap_daily_bars_US_<date>.pkl
+# (2 天清理), 之后的扫描只下载没见过的新名字。实时价和成交量每次仍取自 Futu, 不缓存。
+# 最后一根已收盘日线缺 Close / 落后于同批其他票的, 当次照用但不缓存, 下次重下。false = 每次扫描都下载。
+cache_daily_bars = true
 # 盘前专用: Futu pre_volume ≥ 此比例 × 20日均量, 否则视为薄盘假 gap 丢弃
 # (NVT/WIX 2026-09-11 盘前 +6%/+5% 只是几笔零星成交, 开盘 +1.7%/-0.1%)。0 = 关闭。
 min_pre_volume_ratio = 0.05
@@ -863,6 +868,7 @@ avg_volume_days = 20
 # 同美股 (说明见 [morning_gap]): 2.0 → +10 分钟要 6.1%, +30 要 18.2%, +60 要 36.4%。
 # 删掉此键 = 回到 100%; 0 = 关闭这一关。
 cumulative_volume_pace = 2.0
+cache_daily_bars = true         # 日线当天缓存, 同美股 (说明见 [morning_gap]); 文件 gap_daily_bars_HK_<date>.pkl
 min_dollar_volume = 100_000_000 # HKD; 20日均量 × 最新收盘
 scan_offsets = [10, 20, 30, 40, 50, 60]
 offset_tolerance_minutes = 2

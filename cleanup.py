@@ -64,6 +64,10 @@ _RETENTION_RULES: tuple[_Rule, ...] = (
           "%Y_%m_%d", 2),
     _Rule("state", re.compile(rf"^hk_morning_gap_seen_post_{_DATE_U}\.txt$"),
           "%Y_%m_%d", 2),
+    # Morning-gap daily-bar cache (gap_bars_cache.py): completed sessions
+    # only, one pickle per market per day; only today's file is ever read.
+    _Rule("state", re.compile(rf"^gap_daily_bars_(?:US|HK)_{_DATE_U}\.pkl$"),
+          "%Y_%m_%d", 2),
     # OpenD-down ntfy marker (notify.notify_opend_down) — one alert per day.
     _Rule("state", re.compile(rf"^opend_down_alerted_{_DATE_U}\.txt$"),
           "%Y_%m_%d", 2),
