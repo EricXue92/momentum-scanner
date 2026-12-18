@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wrapper for the US morning-gap launchd job (Mon-Fri, 9 scan offsets in both
+# Wrapper for the US morning-gap launchd job (Mon-Fri, 11 scan offsets in both
 # the EDT and EST mappings — see com.xue.finviz-to-tv.morning-gap.plist).
 # Same log-rotation pattern as run_eod.sh: the plist sets no
 # StandardOutPath/StandardErrorPath, so the log no longer grows forever

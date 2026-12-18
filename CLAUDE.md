@@ -148,6 +148,13 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   1.0) — 2.6% at US +5, 15.4% at +30. Key unset = the old 100% rule, 0 = off.
   The US yfinance 1m fallback takes the same ratio. "Post-open" (盘后 in
   `config.toml`) means after the opening bell, never after-hours.
+  **US post-open scans start at +1 / +2 min** (`scan_offsets`, → decisions
+  2026-12-18), so a run is matched to the **latest slot at or before the
+  clock** (`_match_scan_offset`), not the nearest one — the clock is read
+  ~25s after the fire, and nearest would hand a late +1 scan to +2. Adding
+  or removing an offset means editing three things together: `scan_offsets`,
+  the plist (repo copy **and** the installed one, then reload) and
+  `US_GAP_SLOTS` in `schedule_morning_gap_wakes.py` (tests check all three).
 - **Report** — daily LLM generation is OFF (→ decisions 2026-09-17); wiring
   and evidence-prefetch details live in `report/CLAUDE.md`.
 - **Catalyst report (pre-market)** — currently OFF

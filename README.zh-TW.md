@@ -33,7 +33,7 @@
 | ---------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
 | 美股 EOD         | 週二至週六 10:00             | Longs(6 組)、Leaders、條件 RS 組、Shorts、Wedge Drop / EMA Crossback、IPO、Repeat、**ETF 強度排名**、RS Top 10 |
 | 港股 EOD         | 週一至週五 20:00             | EarningsGap / HighVolume / GapUp / Leaders / 條件 RS 組、Shorts、IPO、RS Top 10    |
-| 美股 Morning Gap | 09:30 ET 開盤前後共 9 次掃描 | 盤前 gapper(−20/−10/−5 分鐘)與經成交量確認的開盤後 gapper(+5…+30 分鐘),ntfy 推送     |
+| 美股 Morning Gap | 09:30 ET 開盤前後共 11 次掃描 | 盤前 gapper(−20/−10/−5 分鐘)與經成交量確認的開盤後 gapper(+1/+2 分鐘,再 +5…+30 分鐘),ntfy 推送 |
 | 港股 Morning Gap | 09:30 HKT 開盤後 6 次掃描    | 開盤後 gapper(+10…+60 分鐘),ntfy 推送                                                |
 
 **數據源:**
@@ -277,7 +277,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 ### 美股 Morning Gap
 
-每天 9 次掃描:**盤前** −20/−10/−5 分鐘 → `MorningGapPre{20,10,5}.txt`;**開盤後** +5…+30 分鐘 → `MorningGap{5..30}.txt`。每次掃描各寫各的快照;沒掃到就不寫文件。不過 RS 閘。
+每天 11 次掃描:**盤前** −20/−10/−5 分鐘 → `MorningGapPre{20,10,5}.txt`;**開盤後** +1/+2 分鐘和 +5…+30 分鐘 → `MorningGap{1,2,5..30}.txt`。每次掃描各寫各的快照;沒掃到就不寫文件。不過 RS 閘。
 
 **Phase 1 — Futu 快照 discovery**(NASDAQ / NYSE / AMEX 普通股):
 
@@ -296,7 +296,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 | Dollar Volume       | ≥ $50M;gap ≥ 10% 時 ≥ $20M                                           | ✓    | ✓    |
 | ADR%                | ≥ 4.0%(與 EOD 一致);gap ≥ 10% 時 ≥ 3.5%                              | ✓    | ✓    |
 | SMA50 / SMA200 趨勢 | **實時價**站上兩條均線;gap ≥ 10% 只豁免 SMA50——SMA200 永不豁免       | ✓    | ✓    |
-| 盤中累計量          | 09:30 ET 起的累計成交量 ≥ 20 日均量 × 已開盤分鐘 ÷ 390 × 2(`cumulative_volume_pace`):+5 分鐘要 2.6%,+30 分鐘要 15.4% | —    | ✓    |
+| 盤中累計量          | 09:30 ET 起的累計成交量 ≥ 20 日均量 × 已開盤分鐘 ÷ 390 × 2(`cumulative_volume_pace`):+1 分鐘要 0.5%,+5 分鐘要 2.6%,+30 分鐘要 15.4% | —    | ✓    |
 
 - 均線始終用已完成的日線計算;只有比較基準用實時價。
 - 已完成日線只有 50–199 根的新股還沒有 SMA200,只按 SMA50 過閘,gap 豁免對它無效;不足 50 根直接丟棄。
@@ -407,7 +407,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 output/
 ├── TV/                        # 逗號分隔,用於 TradingView "Import list..."
 │   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDropSetup,WedgeDrop,EMACrossback,IPO,Repeat}.txt
-│   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
+│   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{1,2,5..30}}.txt
 │   ├── US/<date>_ETF_rs_3m.txt   # ETF 強度排名——給人看的,不是導入列表;預設不寫([etf_rs].write_txt)
 │   ├── US/ETF_rs_leaders.txt     # 龍頭累積名單(不帶日期的主表,逗號分隔);<date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt 為當天新增 / 移除
 │   ├── US/<date>_SMA50Pruned.txt   # 當天被 SMA50 自動裁剪移出 master 的票
@@ -510,7 +510,7 @@ macOS launchd + pmset;時間均為 HKT。plist 源文件在 `scripts/`,安裝到
 | ---------------- | ------------------------------------- | ------------------------------- | ------------------------------- |
 | 美股 EOD         | 週二至週六 10:00                      | `scripts/run_eod.sh`            | `plist`                         |
 | 港股 EOD         | 週一至週五 20:00                      | `scripts/run_hk_eod.sh`         | `hk-eod.plist`                  |
-| 美股 Morning Gap | 每週 90 條(9 個 offset × EDT/EST)     | `scripts/run_morning_gap.sh`    | `morning-gap.plist`             |
+| 美股 Morning Gap | 每週 110 條(11 個 offset × EDT/EST)   | `scripts/run_morning_gap.sh`    | `morning-gap.plist`             |
 | 港股 Morning Gap | 週一至週五 × 6 個 offset(09:40–10:30) | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`          |
 | 美股 RS 觸發     | 週二至週六 08:45                      | `gh workflow run`               | `us-rs-3m-trigger.plist`        |
 | 港股 RS 觸發     | 週一至週五 18:45                      | `gh workflow run`               | `hk-rs-trigger.plist`           |

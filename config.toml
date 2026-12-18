@@ -694,7 +694,7 @@ gap_down_pct = 8.0                # 只记录, 不过滤
 name = "Relative Strength"
 filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_perf_dup","ta_sma200_pa","ta_sma50_pa"]
 
-# Morning Gap: 盘前 -20/-10/-5 + 盘后 +5/+10/+15/+20/+25/+30 分钟扫描。
+# Morning Gap: 盘前 -20/-10/-5 + 开盘后 +1/+2/+5/+10/+15/+20/+25/+30 分钟扫描 ("盘后" 在本段指开盘后, 不是收盘后)。
 # 负 offset = 盘前 (→ MorningGapPre{N}.txt, 跳过盘中累计量过滤);
 # 正 offset = 盘后 (→ MorningGap{N}.txt, 累计量须跟上开盘进度, 见 cumulative_volume_pace)。
 # 每个 offset 独立留档一个文件; 0 结果的扫描不生成文件。
@@ -711,7 +711,7 @@ min_price = 20.0                # USD; = Finviz sh_price_o20
 min_avg_volume = 500_000        # 20日股/天; = Finviz sh_avgvol_o500 (2026-10-03 → 10-10 为 1M)
 avg_volume_days = 20
 # 盘后专用: 开盘后累计量 ≥ 20日均量 × (已开盘分钟 ÷ 390) × cumulative_volume_pace。
-# 2.0 = 均匀成交节奏的 2 倍: +5 分钟要 2.6%, +10 要 5.1%, +15 要 7.7%, +20 要 10.3%,
+# 2.0 = 均匀成交节奏的 2 倍: +1 分钟要 0.5%, +2 要 1.0%, +5 分钟要 2.6%, +10 要 5.1%, +15 要 7.7%, +20 要 10.3%,
 # +25 要 12.8%, +30 要 15.4%。2026-12-18 前每次扫描都要求 100% (一整天的均量),
 # MPWR 12-17 开盘 +4.5%, +5 分钟累计 3.3%、+30 分钟 9.8%, 六次全被砍, 全天成交 1.46 倍均量。
 # 删掉此键 = 回到 100%; 0 = 关闭这一关。港股同名键在 [hk_morning_gap] (按 330 分钟折算)。
@@ -737,7 +737,7 @@ min_dollar_volume = 50_000_000
 # gap_percent 设 0 (或删掉两行) 关闭旁路; min 设 0 = gap 够大即完全豁免。
 dollar_volume_bypass_gap_percent = 10.0
 dollar_volume_bypass_min = 20_000_000
-scan_offsets = [-20, -10, -5, 5, 10, 15, 20, 25, 30]
+scan_offsets = [-20, -10, -5, 1, 2, 5, 10, 15, 20, 25, 30]   # +1 / +2 自 2026-12-18; 改这里要同步 plist 和 schedule_morning_gap_wakes.py
 offset_tolerance_minutes = 2
 # 趋势闸 (SMA50/SMA200) 的比较基准: true = 盘前/实时价, false = 昨收 (旧行为)。
 # 均线本身始终用已完成日线计算,不受此开关影响。

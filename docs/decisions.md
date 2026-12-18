@@ -981,3 +981,23 @@ yfinance 1m fallback of this gate (`_filter_intraday_cumulative_volume`) called
 `.values` on an ndarray and dropped every ticker as "failed to process" — the
 reason the Futu path was preferred in the first place; fixed, with a test
 that passes a ticker through it. — Invariants / morning-gap bullet.
+
+### 2026-12-18 — US morning-gap scans at +1 and +2 minutes
+User asked for scans 1 and 2 minutes after the open, on top of +5…+30
+(`scan_offsets`, 11 a day; the plist 90 → 110 entries; wakes 21:30 / 21:31 /
+22:30 / 22:31 HKT). With the paced gate they ask for 0.5% / 1.0% of the 20-day
+average. US only.
+
+Two slots a minute apart broke "nearest offset within the tolerance": the run
+path reads the clock about 25s after the fire (start-up + the 20s network
+settle), i.e. at +1:25, five seconds short of the midpoint — yesterday's log
+shows launchd starting scans 4–6s late. → `_match_scan_offset`: the latest
+slot at or before the clock when it is at most `offset_tolerance_minutes`
+old, nearest only for a run that starts early. Same answers as before on the
+5-minute grid (a test sweeps it).
+
+Limits, accepted: the scan is not a 1-minute snapshot — the quotes are read
+~25s and the cumulative volume ~40s after the slot, and the bar uses the
+nominal minute; the opening auction alone often clears 0.5%, so the +1 gate
+is a light one; a +1 scan that runs over a minute (Yahoo retry) costs the +2
+fire. — Invariants / morning-gap bullet, Scheduling.

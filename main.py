@@ -1518,6 +1518,29 @@ def run_morning_gap(
     return offset, final
 
 
+def _match_scan_offset(
+    minutes_since_open: float, scan_offsets: list[int], tolerance_minutes: int
+) -> int | None:
+    """The scan slot a run at ``minutes_since_open`` belongs to, or None.
+
+    A run belongs to the **latest slot at or before the clock** when that slot
+    is at most ``tolerance_minutes`` old: launchd never fires early, and the
+    run path reads the clock ~25s after the fire (process start + the 20s
+    network settle), so with the +1 / +2 slots "nearest" would hand a +1 scan
+    launched a few seconds late to +2 (2026-12-18). A run that starts a
+    little early (a manual run) still matches the nearest slot within the
+    tolerance. On a grid wider than twice the tolerance the two rules agree."""
+    if not scan_offsets:
+        return None
+    started = [o for o in scan_offsets if o <= minutes_since_open]
+    if started and minutes_since_open - max(started) <= tolerance_minutes:
+        return max(started)
+    best = min(scan_offsets, key=lambda o: abs(o - minutes_since_open))
+    if abs(best - minutes_since_open) <= tolerance_minutes:
+        return best
+    return None
+
+
 def _get_hkt_scan_offset(
     scan_offsets: list[int], tolerance_minutes: int
 ) -> int | None:
@@ -1530,15 +1553,7 @@ def _get_hkt_scan_offset(
         return None
     market_open_hk = now_hk.replace(hour=9, minute=30, second=0, microsecond=0)
     minutes_since_open = (now_hk - market_open_hk).total_seconds() / 60
-    if (
-        minutes_since_open < min(scan_offsets) - tolerance_minutes
-        or minutes_since_open > max(scan_offsets) + tolerance_minutes
-    ):
-        return None
-    best = min(scan_offsets, key=lambda o: abs(o - minutes_since_open))
-    if abs(best - minutes_since_open) <= tolerance_minutes:
-        return best
-    return None
+    return _match_scan_offset(minutes_since_open, scan_offsets, tolerance_minutes)
 
 
 def run_hk_morning_gap(
@@ -2505,15 +2520,7 @@ def _get_et_scan_offset(
         return None
     market_open_et = now_et.replace(hour=9, minute=30, second=0, microsecond=0)
     minutes_since_open = (now_et - market_open_et).total_seconds() / 60
-    if (
-        minutes_since_open < min(scan_offsets) - tolerance_minutes
-        or minutes_since_open > max(scan_offsets) + tolerance_minutes
-    ):
-        return None
-    best = min(scan_offsets, key=lambda o: abs(o - minutes_since_open))
-    if abs(best - minutes_since_open) <= tolerance_minutes:
-        return best
-    return None
+    return _match_scan_offset(minutes_since_open, scan_offsets, tolerance_minutes)
 
 
 _US_GAP_DEFAULT_OFFSETS = [-20, -10, 10, 15, 20, 25, 30]

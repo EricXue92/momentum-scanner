@@ -66,4 +66,7 @@ window rule and the caffeinate prohibition stay in the root file.
   covers one slot; the 20:59 / 21:59 11-min-lead wakes stay) and 19:59 for
   hk-eod (→ decisions 2026-10-16). `tests/test_schedule_wakes.py` reads the
   plists and fails when a slot has no wake — edit the slot lists together
-  with the plists.
+  with the plists. The US +1 / +2 slots (21:31 / 21:32, 22:31 / 22:32 HKT,
+  since 2026-12-18) run back to back with one launchd label: a +1 scan that
+  takes over a minute costs the +2 fire (launchd does not start a second
+  instance), by design no error.

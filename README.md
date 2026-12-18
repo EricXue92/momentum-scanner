@@ -33,7 +33,7 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 | -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
 | US EOD         | Tue–Sat 10:00                    | Longs (6 groups), Leaders, conditional RS, Shorts, Wedge Drop / EMA Crossback, IPO, Repeat, **ETF strength ranking**, RS top-10 |
 | HK EOD         | Mon–Fri 20:00                    | EarningsGap / HighVolume / GapUp / Leaders / conditional RS, Shorts, IPO, RS top-10                 |
-| US Morning Gap | 9 scans around the 09:30 ET open | pre-market gappers (−20/−10/−5 min) and volume-confirmed post-open gappers (+5…+30 min), ntfy push  |
+| US Morning Gap | 11 scans around the 09:30 ET open | pre-market gappers (−20/−10/−5 min) and volume-confirmed post-open gappers (+1/+2 min, then +5…+30 min), ntfy push |
 | HK Morning Gap | 6 scans after the 09:30 HKT open | post-open gappers (+10…+60 min), ntfy push                                                          |
 
 **Data sources:**
@@ -277,7 +277,7 @@ A new Chinese fragment in a holdings line also needs a `[etf_rs.terms_en]` entry
 
 ### US Morning Gap
 
-Nine scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20,10,5}.txt`; **post-open** at +5…+30 min → `MorningGap{5..30}.txt`. Each scan writes its own snapshot; a scan that finds nothing writes no file. No RS gate.
+Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20,10,5}.txt`; **post-open** at +1/+2 min and +5…+30 min → `MorningGap{1,2,5..30}.txt`. Each scan writes its own snapshot; a scan that finds nothing writes no file. No RS gate.
 
 **Phase 1 — Futu snapshot discovery** (NASDAQ / NYSE / AMEX common stocks):
 
@@ -296,7 +296,7 @@ Nine scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20
 | Dollar Volume        | ≥ $50M; ≥ $20M when gap ≥ 10%                                                                     | ✓   | ✓    |
 | ADR%                 | ≥ 4.0% (same as EOD); ≥ 3.5% when gap ≥ 10%                                                       | ✓   | ✓    |
 | SMA50 / SMA200 trend | **live price** above both; gap ≥ 10% waives SMA50 only — SMA200 is never waived                   | ✓   | ✓    |
-| Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 2.6% at +5 min, 15.4% at +30 | —   | ✓    |
+| Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 0.5% at +1 min, 2.6% at +5, 15.4% at +30 | —   | ✓    |
 
 - The averages always come from completed daily bars; only the comparison uses the live price.
 - A recent IPO with 50–199 completed bars has no SMA200 yet, so it is gated on SMA50 alone and the gap waiver does not apply; under 50 bars it is dropped.
@@ -407,7 +407,7 @@ Old names that re-fire an event group are surfaced separately in [EOD Repeat](#e
 output/
 ├── TV/                        # comma-separated, for TradingView "Import list..."
 │   ├── US/<date>_{TheSetup,EarningsGap,HighVolume,GapUp,NewHigh52W,TopGainers,Leaders,RS,Shorts,WedgeDropSetup,WedgeDrop,EMACrossback,IPO,Repeat}.txt
-│   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{5..30}}.txt
+│   ├── US/<date>_{MorningGapPre{20,10,5},MorningGap{1,2,5..30}}.txt
 │   ├── US/<date>_ETF_rs_3m.txt   # ETF strength ranking — human-readable, NOT an import list; off by default ([etf_rs].write_txt)
 │   ├── US/ETF_rs_leaders.txt     # cumulative leaders watchlist (undated master, comma-sep); <date>_ETF_rs_new.txt / <date>_ETF_rs_pruned.txt = the day's additions / removals
 │   ├── US/<date>_SMA50Pruned.txt   # names the SMA50 auto-prune removed from the master today
@@ -510,7 +510,7 @@ macOS launchd + pmset; all times HKT. Plists are in `scripts/`; they install to 
 | --------------- | ------------------------------------- | ------------------------------- | -------------------------------- |
 | US EOD          | Tue–Sat 10:00                         | `scripts/run_eod.sh`            | `plist`                          |
 | HK EOD          | Mon–Fri 20:00                         | `scripts/run_hk_eod.sh`         | `hk-eod.plist`                   |
-| US Morning Gap  | 90 entries/week (9 offsets × EDT/EST) | `scripts/run_morning_gap.sh`    | `morning-gap.plist`              |
+| US Morning Gap  | 110 entries/week (11 offsets × EDT/EST) | `scripts/run_morning_gap.sh`    | `morning-gap.plist`              |
 | HK Morning Gap  | Mon–Fri × 6 offsets (09:40–10:30)     | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`           |
 | US RS trigger   | Tue–Sat 08:45                         | `gh workflow run`               | `us-rs-3m-trigger.plist`         |
 | HK RS trigger   | Mon–Fri 18:45                         | `gh workflow run`               | `hk-rs-trigger.plist`            |

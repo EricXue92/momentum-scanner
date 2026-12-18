@@ -2,7 +2,7 @@
 """Schedule pmset wake events for the morning-gap scans.
 
 The launchd job triggers at 21:10-22:00 HKT (EDT) or 22:10-23:00 HKT (EST),
-covering pre-market (-20/-10) and post-open (+10..+30) scans relative to
+covering pre-market (-20/-10/-5) and post-open (+1/+2, +5..+30) scans relative to
 NY 9:30 open. This script schedules a Mac wake-up 11 min before each
 window's first (pre-market -20) scan, so the network is settled by then:
   - 20:59 HKT covers EDT (NY 9:10 AM)
@@ -47,9 +47,9 @@ TUE_SAT = frozenset(range(1, 6))
 # plists; each gets a wake 1 min before it. Keep in sync with the plists —
 # tests/test_schedule_wakes.py checks every plist slot is covered.
 US_GAP_SLOTS = [
-    "21:10", "21:20", "21:25", "21:35", "21:40", "21:45", "21:50", "21:55",
-    "22:00", "22:10", "22:20", "22:25", "22:35", "22:40", "22:45", "22:50",
-    "22:55", "23:00",
+    "21:10", "21:20", "21:25", "21:31", "21:32", "21:35", "21:40", "21:45",
+    "21:50", "21:55", "22:00", "22:10", "22:20", "22:25", "22:31", "22:32",
+    "22:35", "22:40", "22:45", "22:50", "22:55", "23:00",
 ]
 HK_GAP_SLOTS = ["09:40", "09:50", "10:00", "10:10", "10:20", "10:30"]
 
