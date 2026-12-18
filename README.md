@@ -212,13 +212,13 @@ The status comes from today's ranks and the 3M rank's change over the last 10 se
 | Status       | Rule                                                                             | On the page      |
 | ------------ | -------------------------------------------------------------------------------- | ---------------- |
 | **Leading**  | in the top 10 today on both 3M and 6M                                            | row filled green |
-| **Emerging** | not leading, but 3M rank in the top 10 after climbing ≥ 15 places in 10 sessions | row filled blue  |
+| **Emerging** | not leading, but 3M rank in the top 10 after climbing ≥ 15 places in 10 sessions — or still outside the top 10 on both 3M and 6M, with the 3M rank up more than 20 places in 10 sessions | row filled blue  |
 | **Rising**   | not leading; 3M rank up ≥ 3 places in 10 sessions                                | —                |
 | **Fading**   | not leading; 3M rank down ≥ 3 places in 10 sessions                              | —                |
 | **Flat**     | not leading; 3M rank moved less than 3 places in 10 sessions                     | —                |
 
 - The day count is also drawn as a thin bar (full = 63 days); on equal days, the lower sum of today's 3M and 6M ranks comes first.
-- ETFs with no day inside both top 10s in the last 63 sessions sit unranked at the end of the table, and only Emerging is shown there — a name that has just climbed into the 3M top 10 usually has 0 days, because its 6M rank lags (SHLD above).
+- ETFs with no day inside both top 10s in the last 63 sessions sit unranked at the end of the table, and only Emerging is shown there — a name that has just climbed into the 3M top 10 usually has 0 days, because its 6M rank lags (SHLD above), and so does a big climber that is still outside both top 10s (e.g. 3M rank 35 after ▲22).
 - Clicking a row jumps to that ETF in the daily ranking and highlights it.
 
 **Daily ranking** (right) is sorted by RS on the window picked in its header — `3M RS` (default), `6M RS` or `12M RS`, remembered in the browser.

@@ -467,8 +467,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--up); outl
 .row.lead { background: var(--lead); }
 .row.lead:hover { background: var(--lead-on); }
 .row.lead .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--up); color: var(--on-up); font-weight: 700; }
-/* 有潜力 (not leading, 3M rank inside the band after a POT_MIN-place climb): the same
-   treatment in a blue of its own, so the two states read apart at a glance */
+/* 有潜力 (not leading; 3M rank inside the band after a POT_MIN-place climb, or outside
+   both bands after a climb of more than POT_FAR places): the same treatment in a
+   blue of its own, so the two states read apart at a glance */
 .row.pot { background: var(--pot); }
 .row.pot:hover { background: var(--pot-on); }
 .row.pot .state { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--rise); color: var(--on-rise); font-weight: 700; }
@@ -634,9 +635,9 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       en: 'In the top {top} today on both 3-month and 6-month RS.',
       hant: '今天 3 個月和 6 個月名次都在前 {top}。',
     },
-    '未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。': {
-      en: 'Not leading; 3-month rank in the top {top} after climbing {pot} or more places in {turn} sessions.',
-      hant: '未領先，3 個月名次已進前 {top}，且近 {turn} 日上升至少 {pot} 位。',
+    '未领先，3 个月名次已进前 {top} 且近 {turn} 日上升至少 {pot} 位；或 3 个月和 6 个月名次都在前 {top} 之外，但 3 个月名次近 {turn} 日上升超过 {far} 位。': {
+      en: 'Not leading; 3-month rank in the top {top} after climbing {pot} or more places in {turn} sessions, or outside the top {top} on both 3-month and 6-month RS but up more than {far} places in {turn} sessions.',
+      hant: '未領先，3 個月名次已進前 {top} 且近 {turn} 日上升至少 {pot} 位；或 3 個月和 6 個月名次都在前 {top} 之外，但 3 個月名次近 {turn} 日上升超過 {far} 位。',
     },
     '未领先，3 个月名次近 {turn} 日上升至少 {min} 位。': {
       en: 'Not leading; 3-month rank up {min} or more places in {turn} sessions.',
@@ -762,7 +763,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   // 持续走强: days of the last PERSIST_DAYS on which a series ranked inside the top
   // PERSIST_TOP on BOTH the 3M and the 6M window. Always these two windows — the
   // RS window control of the other table does not change it.
-  const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, POT_MIN = 15;
+  const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, POT_MIN = 15, POT_FAR = 20;
   const inBand = r => r != null && r <= PERSIST_TOP;
   const pSpan = Math.min(PERSIST_DAYS, n);
   const persist = S.map((_, k) => {
@@ -779,11 +780,14 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
   // or out of it and climbing / sliding on the 3M window (a move under TURN_MIN
   // places either way is noise: 走平). 有潜力 comes before the "never had a day
   // inside both bands" return: a name that climbed POT_MIN places into the 3M band
-  // has usually not had such a day yet (its 6M rank lags)
+  // has usually not had such a day yet (its 6M rank lags). Second way in: still
+  // outside BOTH bands today, but the 3M rank is up more than POT_FAR places
+  // (strict) — the climb is big enough to flag before it reaches the top
   function persistState(k) {
     if (inBand(ranks3[k][n - 1]) && inBand(ranks6[k][n - 1])) return ['领先中', 'up'];
     const turn = turnOf(k);
     if (inBand(ranks3[k][n - 1]) && turn >= POT_MIN) return ['有潜力', 'rise'];
+    if (!inBand(ranks3[k][n - 1]) && !inBand(ranks6[k][n - 1]) && turn > POT_FAR) return ['有潜力', 'rise'];
     if (!persist[k]) return ['', 'flat'];
     return turn >= TURN_MIN ? ['回升中', 'mend'] : turn <= -TURN_MIN ? ['回落中', 'down'] : ['走平', 'flat'];
   }
@@ -922,7 +926,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
         else { const dd = h('dd', '', null, box); h('b', line.cls, line.word, dd); dd.append(line.text); }
       });
     };
-    const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN };
+    const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN, far: POT_FAR };
     $('guide-sum').textContent = t('怎么看这个页面');
     entry(t('RS 评分'), [t('0–99 分，99 最强。把这 {N} 只 ETF 按超额涨幅排队得出，只在这份名单内比较，不是全市场排名。', { N: N })]);
     entry(t('超额'), [t('ETF 的加权涨幅减去 {bench} 的加权涨幅。正数就是跑赢 {bench}。', { bench: D.benchmark })]);
@@ -930,7 +934,7 @@ button.row { width: 100%; text-align: left; font: inherit; color: inherit; backg
       { f: '3M = ' + F3 }, { f: '6M = ' + F6 }, { f: '12M = ' + F12 }, t('R21 是近 21 个交易日的涨幅，其余类推。')]);
     entry(t('状态'), [
       { word: t('领先中'), cls: 'up', text: t('今天 3 个月和 6 个月名次都在前 {top}。', band) },
-      { word: t('有潜力'), cls: 'rise', text: t('未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。', band) },
+      { word: t('有潜力'), cls: 'rise', text: t('未领先，3 个月名次已进前 {top} 且近 {turn} 日上升至少 {pot} 位；或 3 个月和 6 个月名次都在前 {top} 之外，但 3 个月名次近 {turn} 日上升超过 {far} 位。', band) },
       { word: t('回升中'), cls: 'mend', text: t('未领先，3 个月名次近 {turn} 日上升至少 {min} 位。', band) },
       { word: t('回落中'), cls: 'down', text: t('未领先，3 个月名次近 {turn} 日下降至少 {min} 位。', band) },
       { word: t('走平'), cls: 'flat', text: t('未领先，3 个月名次近 {turn} 日变化不到 {min} 位。', band) }]);

@@ -180,7 +180,10 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   状态 = 领先中 (inside the band on both today), else **有潜力** when today's
   3M rank is inside the band and that change is ≥ `POT_MIN` (15) places up
   (user, 2026-12-07, → decisions; judged **before** the never-in-band
-  return — such a climber usually has 0 days, its 6M rank lags), else
+  return — such a climber usually has 0 days, its 6M rank lags) **or** when
+  today's 3M and 6M ranks are both outside the band and that change is
+  **more than** `POT_FAR` (20) places up (strict; user, 2026-12-18, →
+  decisions; same position in the chain, so it outranks 回升中), else
   回升中 / 回落中 when
   that change is ≥ `TURN_MIN` (3) places, else 走平; other never-in-band names sit
   under their own split with no state. **有潜力 rows stand out the same way

@@ -443,7 +443,8 @@ def test_page_is_two_tables_side_by_side_and_the_chart_is_gone():
 
 def test_persistence_table_counts_days_inside_both_top_bands_over_63_days():
     html = etf_rs_chart._TEMPLATE
-    assert "const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, POT_MIN = 15;" in html
+    assert ("const PERSIST_DAYS = 63, PERSIST_TOP = 10, TURN_DAYS = 10, TURN_MIN = 3, "
+            "POT_MIN = 15, POT_FAR = 20;") in html
     # a day counts only when BOTH the 3M and the 6M rank are inside the band —
     # fixed rank tables, so the other table's window control cannot change it
     assert "if (inBand(ranks3[k][i]) && inBand(ranks6[k][i])) c++;" in html
@@ -486,6 +487,20 @@ def test_a_fast_climber_into_the_3m_top_band_is_tagged_as_potential():
     assert state_fn.index(lead) < state_fn.index(pot) < state_fn.index(never)
 
 
+def test_a_big_climber_still_outside_both_top_bands_is_tagged_as_potential():
+    # second way into 有潜力 (user, 2026-12-18, DRAM / FOTO): today's 3M AND 6M rank
+    # both outside the band, 3M rank up MORE than POT_FAR places over TURN_DAYS
+    # (strict: "超过 20"). Also before the never-in-band return — these names have
+    # 0 days — and before 回升中, which a name with earlier days would otherwise get
+    html = etf_rs_chart._TEMPLATE
+    state_fn = html[html.index("function persistState(k)"):html.index("const rankSum")]
+    pot = "if (inBand(ranks3[k][n - 1]) && turn >= POT_MIN) return ['有潜力', 'rise'];"
+    far = ("if (!inBand(ranks3[k][n - 1]) && !inBand(ranks6[k][n - 1]) && turn > POT_FAR) "
+           "return ['有潜力', 'rise'];")
+    never = "if (!persist[k]) return ['', 'flat'];"
+    assert state_fn.index(pot) < state_fn.index(far) < state_fn.index(never)
+
+
 def test_potential_rows_stand_out_like_leading_rows_in_their_own_colour():
     # same treatment as 领先中 (row fill + solid pill), a blue of its own so the two
     # states read apart at a glance; before .row.sel, so the selection colour wins
@@ -508,9 +523,12 @@ def test_potential_rows_stand_out_like_leading_rows_in_their_own_colour():
 def test_guide_explains_the_potential_state():
     html = etf_rs_chart._TEMPLATE
     guide_fn = html[html.index("function renderGuide()"):html.index("function renderChrome()")]
-    assert "const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN };" in guide_fn
+    assert ("const band = { top: PERSIST_TOP, turn: TURN_DAYS, min: TURN_MIN, pot: POT_MIN, "
+            "far: POT_FAR };") in guide_fn
+    # both ways in, one entry
     assert ("{ word: t('有潜力'), cls: 'rise', text: "
-            "t('未领先，3 个月名次已进前 {top}，且近 {turn} 日上升至少 {pot} 位。', band) }") in guide_fn
+            "t('未领先，3 个月名次已进前 {top} 且近 {turn} 日上升至少 {pot} 位；"
+            "或 3 个月和 6 个月名次都在前 {top} 之外，但 3 个月名次近 {turn} 日上升超过 {far} 位。', band) }") in guide_fn
     # listed right after 领先中: it outranks 回升中
     assert guide_fn.index("t('领先中')") < guide_fn.index("t('有潜力')") < guide_fn.index("t('回升中')")
 

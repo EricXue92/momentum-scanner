@@ -801,6 +801,24 @@ sort (under the never-in-band split when it has 0 days). On the 2026-12-04
 data SHLD is the only one; XPH (▲20) and XBI (▲21) are already 领先中.
 Checked in a browser in all three languages. — ETF section.
 
+### 2026-12-18 — ETF RS page: 有潜力 also for a big climber still outside both top 10s
+User request, with DRAM and FOTO as the examples: a name whose 3M and 6M
+ranks are both outside the top 10 today but whose 3M rank rose more than 20
+places in 10 sessions should be marked 有潜力 too. Added as a **second way
+in**, next to the 2026-12-07 rule (which stays): `!inBand(3M) && !inBand(6M)
+&& turn > POT_FAR` (20, **strict** — the user said "超过 20"; the first rule's
+`POT_MIN` stays `>=`). It sits right after the first rule, before the
+never-in-band return (these names have 0 days) and before 回升中, so a name
+with earlier days in the band (SMHX, 8 days) reads 有潜力, not 回升中. A null
+6M rank (under 127 bars) counts as outside the band. Deliberately not
+covered, as the user worded it: 3M outside but 6M inside the band — that is
+a former leader coming back and stays 回升中. Same blue row / pill, same
+place in the sort; the guide's 有潜力 entry now names both ways (one message
+key, EN / 繁體 updated). On the 2026-12-17 data: FOTO (19 / 49, ▲32), SMHX
+(26 / 37, ▲27), DRAM (35 / 54, ▲22), BAI (25 / 46, ▲21) are new; HUMN
+(2 / 23, ▲24) keeps it through the first rule. Checked in a browser in all
+three languages. — ETF section.
+
 ### 2026-12-07 — ETF list: SMHX, SIL, SLX, IYT added (61 → 65)
 User request, the four named outright. **SMHX** 无晶圆厂半导体 (Fabless)
 (VanEck Fabless Semiconductor, MarketVector US Listed Fabless Semiconductor
