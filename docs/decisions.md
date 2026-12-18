@@ -946,7 +946,9 @@ than a removal: `true` brings the file back. — ETF section.
 MPWR gapped +5.25% and closed +8% on 2026-12-16 above SMA50 / SMA200 — a
 Gap Up candidate — with a 12M RS of 87, so the 90 tier cut it; it reached 91
 only a session later, after a further gap. → `[settings].min_rs_percentile_longs
-= 85` (user). US Longs only (five groups; `the_setup` stays ungated): the HK
-event groups stay at 90, the 3M tiers stay at 90, and `min_rs_percentile_rs` /
-`_shorts` stay explicitly 0. Output before this date was produced under 90. —
-RS gating.
+= 85` (user). US Longs (five groups; `the_setup` stays ungated). Later the same day the
+user asked for the HK event groups too: `[hk_settings].min_rs_percentile_longs
+= 85` (EarningsGap / HighVolume / GapUp, from the 20:00 hk-eod of 12-18). The
+3M tiers stay at 90, `min_rs_percentile_rs` / `_shorts` stay explicitly 0, and
+the code-side fallback for an unset HK key stays 90. Output before this date
+was produced under 90. — RS gating.

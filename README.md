@@ -83,7 +83,7 @@ ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floo
 
 ### RS Gates by Group
 
-Doctrine: **event groups check long-term strength (12M ≥ 85 in the US, ≥ 90 in HK); everything else checks recent strength (3M ≥ 90).** One independent knob per group; `0` disables a layer.
+Doctrine: **event groups check long-term strength (12M ≥ 85); everything else checks recent strength (3M ≥ 90).** One independent knob per group; `0` disables a layer.
 
 | Group                                                             | 12M gate                                | 3M gate                         |
 | ----------------------------------------------------------------- | --------------------------------------- | ------------------------------- |
@@ -319,7 +319,7 @@ Shared by all five long-side groups (`[hk_settings]`):
 | ADR%                 | ≥ 4.0%                                              | same as the US                               |
 | Price                | ≥ HK$50                                             |                                              |
 | Above SMA50 & SMA200 | both                                                |                                              |
-| RS (vs HSI)          | event groups **12M ≥ 90**; Leaders / RS **3M ≥ 90** | mirrors the US split                         |
+| RS (vs HSI)          | event groups **12M ≥ 85**; Leaders / RS **3M ≥ 90** | mirrors the US split                         |
 
 ### HK Long-Side Groups
 
@@ -366,7 +366,7 @@ The local pipeline only fetches these CSVs (cached in `output/state/`, walking b
 - **Source:** computed in the same cloud job as the 3M table, from one ~18-month download (`us_rs_12m.py`, formula from Fred6725/rs-log). The file is named by its _run_ date; the `Session` column holds the trading day its closes belong to.
 - **Publish rule:** neither US table is published unless SPY's latest bar is the last completed session and at most 10% of the universe still lacks that bar after one re-fetch. `us-eod` then uses the previous file.
 - **Freshness wait:** if the table's `Session` is behind the last completed session, `us-eod` re-fetches every 5 minutes for up to 120 minutes, then gates on the stale table with a WARNING. A later manual rerun picks up the fresh one.
-- **Impact:** only the Longs event groups gate on 12M, so a stale day only shifts names near the RS 90 line.
+- **Impact:** only the Longs event groups gate on 12M, so a stale day only shifts names near the RS 85 line.
 
 ### RS-Line Annotation
 

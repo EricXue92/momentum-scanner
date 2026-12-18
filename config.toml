@@ -772,7 +772,7 @@ min_price               = 50.0            # HKD (2026-10-03 前 20)
 #   HK IPO (<64天)                      → 无 RS, 改用方向闸 ipo_min_perf_4w
 #   HK Shorts                           → 仅 3M ([hk_shorts].min_rs_percentile_3m, ≙ 美股 Shorts)
 # 任一键设 0 关闭对应层。
-min_rs_percentile_longs    = 90           # 事件组 12M (≥90 = top 10%)
+min_rs_percentile_longs    = 85           # 事件组 12M (≥85 = top 15%; 2026-12-18 由 90 下调, 与美股 Longs 一致)
 min_rs_percentile_longs_3m = 90           # Leaders/RS/IPO 3M (≥90 = top 10%)
 # HK IPO 方向闸: 不足 64 天的新股 (还没有 3M RS) 要求 perf_4w 严格大于此值 (%)。
 # 20 行时 perf_4w 算不出 → 当天不出, 21 行起评估。删除/注释此键 = 关闭。
