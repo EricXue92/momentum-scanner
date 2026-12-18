@@ -232,14 +232,14 @@ The status comes from today's ranks and the 3M rank's change over the last 10 se
 - **RS** is a 0–99 score, 99 the strongest: it ranks the ETFs of the list by excess return, within this list only, not against the whole market — so only six or seven ETFs ever sit at RS ≥ 90.
 - **Excess** = the ETF's weighted return minus SPY's; above zero means it beat SPY.
 - **Rank 3M / 6M / 12M** puts the three windows side by side, which shows whether a name is strong only in the short term or across all three (SHLD above: 3rd on 3M, around 20th on 6M and 12M).
-- Under every ETF come two more lines: its top-10 holdings, and `Strongest holdings (3M):` — the strongest of its main US-listed holdings over 3 months, strongest first (the `3M强:` line of the ranking file).
+- Under every ETF come two more lines: its top-10 holdings, and `Strongest holdings (3M):` — the strongest of its main US-listed holdings over 3 months, strongest first (`3M强:` in the Chinese views).
 - Two dividers split the table: "RS below 90" and "Rank 21 and below".
 
 The rest of the page:
 
 - **How to read this page:** a panel under the title, closed by default, with the RS and excess definitions, the three formulas, the rule behind each status, the number of sessions in the history and the build date.
 - **Data date:** the intro line reads "Data as of the `<date>` US close, N ETFs".
-- **Language:** an `EN | 简体 | 繁體` switch at the top right, English by default, remembered in the browser. English ETF names come from `[etf_rs.names_en]`; English holdings are derived from the one `[etf_rs.holdings]` table through the `[etf_rs.terms_en]` glossary; Traditional Chinese is converted with OpenCC (`s2hk`). Page only — the `.txt` files stay in Simplified Chinese.
+- **Language:** an `EN | 简体 | 繁體` switch at the top right, English by default, remembered in the browser. English ETF names come from `[etf_rs.names_en]`; English holdings are derived from the one `[etf_rs.holdings]` table through the `[etf_rs.terms_en]` glossary; Traditional Chinese is converted with OpenCC (`s2hk`).
 - **Weighting tag (currently off):** `[etf_rs.weighting]` classifies every ETF; the page draws it as a small tag after the ticker only when `[etf_rs].show_weighting = true` (default `false`).
 
 #### How the three windows are scored
@@ -248,19 +248,19 @@ The three windows share one method and differ only in how far back they look: re
 
 | Window           | Weighted return                            | Minimum bars | Used by                                                        |
 | ---------------- | ------------------------------------------ | -----------: | -------------------------------------------------------------- |
-| 3M (short term)  | `0.4·R21 + 0.3·R42 + 0.3·R63`              |           64 | the page, the ranking file, the `3M强:` line, the leaders list |
+| 3M (short term)  | `0.4·R21 + 0.3·R42 + 0.3·R63`              |           64 | the page, the `3M强:` line, the leaders list                   |
 | 6M (medium term) | `0.4·R42 + 0.3·R84 + 0.3·R126`             |          127 | the page only                                                  |
 | 12M (long term)  | `0.4·R63 + 0.2·R126 + 0.2·R189 + 0.2·R252` |          253 | the page only                                                  |
 
 - 3M is the same formula as the stocks' 3M RS, and 12M uses the quarter weights of the stocks' 12M table. 6M and 12M exist on the page only — no file or gate uses them.
 - An ETF without enough daily bars has no rank on that window. Under 64 bars (a fund listed less than about three months) it stays out of the ranking entirely and the run logs it, so the page can show fewer than 64 ETFs.
-- **History is recomputed:** every run fetches 2 years of daily bars and rescores each past trading day from the same klines (the page keeps ~250 sessions; no state file), and both tables are computed in the page from that history. Past days use today's ticker list and adjusted closes, so a past day can sit a place or two off that day's `.txt`.
+- **History is recomputed:** every run fetches 2 years of daily bars and rescores each past trading day from the same klines (the page keeps ~250 sessions; no state file), and both tables are computed in the page from that history. Past days use today's ticker list and adjusted closes, so a past day can sit a place or two off what the page showed that day.
 - **Same name = same instrument:** tickers with an identical name collapse to the strongest one (no such pair in the current list); the log lists what was hidden.
 
 #### When it updates
 
 - **Online:** a GitHub Actions workflow (`etf_rs_page.yml`) builds the page in the cloud, with the same code as the local run, and deploys it to GitHub Pages. It runs after the US RS cloud job, again at the end of `run_eod.sh`, and on a backup cron. When a build produces no page, the previous one stays live.
-- **Locally:** a soft step at the end of every `us-eod` run (a failure never affects EOD); rerun alone with `--mode etf-rs`. It writes the local copy of the page, the 3M ranking text file and the leaders watchlist (paths under [Output](#output)).
+- **Locally:** a soft step at the end of every `us-eod` run (a failure never affects EOD); rerun alone with `--mode etf-rs`. It writes the local copy of the page and updates the leaders watchlist, which is rewritten only when its names change (paths under [Output](#output)). The dated 3M ranking text file is off since 2026-12-17 — the page shows the same ranking; `[etf_rs].write_txt = true` brings it back.
 
 #### Maintaining the list
 
@@ -268,7 +268,7 @@ A new ETF needs one line in each of four tables:
 
 | Table                | What goes in                                                                             |
 | -------------------- | ---------------------------------------------------------------------------------------- |
-| `[etf_rs.tickers]`   | `TICKER = "name"` — the Chinese name used by the `.txt` and the page's Chinese views     |
+| `[etf_rs.tickers]`   | `TICKER = "name"` — the Chinese name used by the page's Chinese views (and the ranking file) |
 | `[etf_rs.holdings]`  | static, hand-maintained top-10 holdings; no API refresh; missing entry → segment omitted |
 | `[etf_rs.names_en]`  | the page's English name                                                                  |
 | `[etf_rs.weighting]` | the weighting scheme, one of `等权` / `市值加权` / `规则加权` / `主动管理` / `单一资产`  |
