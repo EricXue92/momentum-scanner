@@ -1,0 +1,12 @@
+# session=2026-12-17
+ticker,setup,extension_pct,close,adr_pct,dollar_volume,tight_atr,sma50_down,gap_down
+REPL,wedge_drop_setup,21.4,23.61,5.47,59353642,0.88,False,False
+PRAX,wedge_drop_setup,20.52,361.55,6.33,263048870,1.25,False,True
+NXT,ema_crossback,18.43,75.53,5.76,178223569,1.41,True,False
+OUST,ema_crossback,16.71,29.0,8.41,67065337,1.49,True,True
+CRWD,wedge_drop_setup,16.23,241.1,6.14,3183886332,0.85,True,False
+TGTX,wedge_drop_setup,11.84,65.55,4.67,130940352,1.08,False,False
+EWTX,wedge_drop_setup,10.93,45.67,5.39,60239842,0.77,False,False
+IESC,wedge_drop_setup,10.4,183.33,5.37,89561572,1.26,True,False
+TMDX,wedge_drop_setup,10.35,91.99,4.72,70723704,1.13,False,False
+OUST,wedge_drop_setup,10.09,29.0,8.41,67065337,1.49,True,True
