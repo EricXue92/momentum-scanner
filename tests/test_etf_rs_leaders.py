@@ -605,9 +605,9 @@ def test_adr_floor_zero_is_off():
     assert _adr_of([1.0] * 20, 0) == []
 
 
-def test_entry_gate_rejects_low_adr_at_the_default_3_5_percent(tmp_path):
+def test_entry_gate_rejects_low_adr_at_the_default_4_percent(tmp_path):
     ranking = _write_ranking(tmp_path, "1. E = - n\n   3M强: CALM > WILD\n")
-    bars = _adr_bars(CALM=2.208, WILD=2.272)       # 3.45% / 3.55%
+    bars = _adr_bars(CALM=2.528, WILD=2.592)       # 3.95% / 4.05%
     assert etf_rs_leaders.update_leaders(_cfg(), tmp_path, TODAY, ranking, bars=bars) == ["WILD"]
     assert (_tv(tmp_path) / "ETF_rs_leaders.txt").read_text(encoding="utf-8") == "WILD\n"
     assert (_tv(tmp_path) / "2026_10_31_ETF_rs_new.txt").read_text(encoding="utf-8") == "WILD\n"

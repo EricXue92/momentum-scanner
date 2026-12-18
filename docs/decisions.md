@@ -1051,3 +1051,17 @@ cloud job as HK does — the first scan to meet a name still downloads it, so
 a +1 scan is Yahoo-free only for names seen pre-market. Limit: if Yahoo lags
 for every name at once, the stale bar is cached for the day (the peers check
 cannot see it). — Invariants / morning-gap bullet.
+
+### 2026-12-19 — leaders master: ADR% floor 3.5 → 4.0
+User, after asking whether every scan's ADR% is ≥ 4 and being shown the two
+things that sat lower (the big-gap bypass and this list): "ETF leaders 改成
+大于等于4%". `[etf_rs.leaders].min_adr_percent` 3.5 → 4.0, the code default
+with it. Supersedes 2026-11-05 and the 2026-12-07 carve-out. Still entry
+and retention, still inclusive, and a name with < 20 usable bars is still
+not judged. It is a retention floor, so the next us-eod cuts the held list:
+on the 2026-12-18 close (Yahoo, 20-session ADR%) the master of 7 keeps CVNA
+(4.43) and ATI (4.12) and loses VVV (3.20), IBP (3.72), BAH (3.79), PSN
+(3.50) and BIIB (3.75) — VVV was already under 3.5. A removed name comes
+back the day it is in a top ETF's top 5 again and clears the floors and the
+entry gates. The big-gap bypass (3.5 at gap ≥ 10%) is now the only ADR%
+floor under 4.0. — Invariants / morning-gap bullet, ETF section.

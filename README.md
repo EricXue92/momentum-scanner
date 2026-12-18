@@ -77,7 +77,7 @@ Applied after Finviz discovery, on yfinance daily bars. Thresholds live in `[set
 | Dollar Volume | price × 20-day avg volume ≥ $50M (Shorts: ≥ $20M)                | Longs, Leaders, RS, Shorts, IPO, Morning Gap |
 | ADR%          | mean(`(High − Low) / Close`) × 100 over 20 completed bars ≥ 4.0% | same                                         |
 
-ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap. Two things sit at 3.5%: the big-gap bypass (below, and in both Morning Gap scans) and the ETF leaders watchlist.
+ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap. The ETF leaders watchlist uses 4.0% as well. The one thing at 3.5% is the big-gap bypass (below, and in both Morning Gap scans).
 
 **Big-gap bypass (EOD: TheSetup / EarningsGap only):** when the day's opening gap is ≥ 10%, the ADR% floor relaxes to 3.5%, so a low-volatility large cap's earnings gap can still surface. TheSetup itself requires a gap ≥ 10%, so its effective floor is always 3.5%. Per-group keys in `[[longs]]`: `adr_bypass_gap_percent` / `adr_bypass_min_percent`; remove them to disable.
 

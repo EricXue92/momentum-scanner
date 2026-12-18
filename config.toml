@@ -160,7 +160,8 @@ min_price = 20.0
 #### min_dollar_volume = 100_000_000
 
 min_dollar_volume = 50_000_000
-min_adr_percent = 3.5
+# 2026-12-19 起 4.0 (原 3.5), 与各扫描的 ADR% 门槛一致; 这也是留池门槛。
+min_adr_percent = 4.0
 # 只卡新进名字 (已在名单里的仍只走上面的下限 + SMA50 首破): 收盘价严格高于这些均线,
 # 且全美股 3M RS 百分位 >= 阈值 (云端 data/us_rs_3m 的 rs_percentile)。[] / 0 = 关。
 entry_above_sma = [50, 200]

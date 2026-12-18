@@ -104,8 +104,8 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   **Every scan's ADR% floor is 4.0** (→ decisions 2026-12-07): `[settings]`,
   `[morning_gap]`, `[hk_settings]` (HK Longs / IPO / morning-gap),
   `[hk_shorts]`, and the code-side fallbacks for an unset key. The ETF
-  leaders master keeps its own 3.5 (`[etf_rs.leaders]`, a retention floor
-  too — 4.0 would cut the held list). **The one exception in the scans is
+  leaders master is 4.0 too since 2026-12-19 (`[etf_rs.leaders]`, also its
+  retention floor; → decisions 2026-12-19). **The one exception is
   the big-gap ADR% bypass**: gap ≥
   `adr_bypass_gap_percent` → floor drops from `min_adr_percent` to
   `adr_bypass_min_percent` (10% → 3.5; 3.0 before 2026-12-07). It is on in

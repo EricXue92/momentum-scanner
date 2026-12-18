@@ -77,7 +77,7 @@ Finviz 选股之后,基于 yfinance 日线套用。阈值在 `[settings]`。
 | Dollar Volume | 价 × 20 日均量 ≥ $50M(Shorts:≥ $20M)                            | Longs、Leaders、RS、Shorts、IPO、Morning Gap |
 | ADR%          | 最近 20 根完整 bar 的 mean(`(High − Low) / Close`) × 100 ≥ 4.0% | 同上                                         |
 
-ADR%(Kristjan Kullamägi 式)衡量一只股票**当下**的波动幅度。所有扫描的门槛都是 4.0%——美股和港股、EOD 和 Morning Gap。有两处是 3.5%:大 gap 旁路(见下,两个市场的 Morning Gap 也有),以及 ETF 龙头累积名单。
+ADR%(Kristjan Kullamägi 式)衡量一只股票**当下**的波动幅度。所有扫描的门槛都是 4.0%——美股和港股、EOD 和 Morning Gap。ETF 龙头累积名单同样是 4.0%。只有一处是 3.5%:大 gap 旁路(见下,两个市场的 Morning Gap 也有)。
 
 **大 gap 旁路(EOD 中仅 TheSetup / EarningsGap):**当日开盘 gap ≥ 10% 时,ADR% 门槛放宽到 3.5%,让低波动大盘股的财报跳空也能被扫到。TheSetup 的入选条件本身就是 gap ≥ 10%,所以该组的门槛实际一直是 3.5%。在 `[[longs]]` 对应组内用 `adr_bypass_gap_percent` / `adr_bypass_min_percent` 配置;删掉即关闭。
 
