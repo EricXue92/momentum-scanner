@@ -239,9 +239,12 @@ def intraday_cumulative_volume_futu(
     host: str = "127.0.0.1",
     port: int = 11111,
     market: Literal["US", "HK"] = "US",
+    min_ratio: float = 1.0,
 ) -> list[str] | None:
-    """Filter tickers whose today's RTH cumulative volume >= their 20-day
-    average daily volume. Reads ``volume`` from ``get_market_snapshot`` —
+    """Filter tickers whose today's RTH cumulative volume >= ``min_ratio`` ×
+    their 20-day average daily volume (1.0 = a full average day, the rule
+    until 2026-12-18; the callers now pass a ratio scaled to the minutes
+    since the open, ``main._cumulative_volume_ratio``). Reads ``volume`` from ``get_market_snapshot`` —
     that field is today's regular-session cumulative (separate from
     ``pre_volume`` / ``after_volume``), so calling it at e.g. 09:50 ET
     returns the first ~20 minutes of RTH volume.
@@ -293,11 +296,13 @@ def intraday_cumulative_volume_futu(
                 vol = float(row.get("volume", 0) or 0)
             except (TypeError, ValueError):
                 vol = 0
-            if vol >= avg:
+            need = min_ratio * avg
+            if vol >= need:
                 result.append(ticker)
             else:
                 logger.info(
-                    f"  {ticker}: cumulative {vol:,.0f} < 20d avg {avg:,.0f}, dropping"
+                    f"  {ticker}: cumulative {vol:,.0f} < {min_ratio:.1%} x 20d avg "
+                    f"{avg:,.0f} (need {need:,.0f}), dropping"
                 )
         return result
     except Exception as e:

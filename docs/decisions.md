@@ -952,3 +952,32 @@ user asked for the HK event groups too: `[hk_settings].min_rs_percentile_longs
 3M tiers stay at 90, `min_rs_percentile_rs` / `_shorts` stay explicitly 0, and
 the code-side fallback for an unset HK key stays 90. Output before this date
 was produced under 90. — RS gating.
+
+### 2026-12-18 — morning-gap: paced cumulative-volume gate, gap floor 5% → 4%
+MPWR on 2026-12-17: opened +4.5%, traded up to +11.7%, 1.46x its average
+volume on the day, and none of the nine scans emitted it. Pre-market it was
+not discovered (gap under 5%; inferred — the log has no MPWR line there and
+every other pre-market gate would have passed it). Post-open it was
+discovered six times, passed dollar volume, ADR% and the trend gate, and was
+cut six times by the cumulative-volume gate, which asked for a full 20-day
+average day at every offset: 28,047 of 846,415 shares (3.3%) at +5 min, 83,323
+(9.8%) at +30. Of the 11 names that reached that gate at +30, only MRNA
+(≥ 100%) passed; KMX had 59%, CBRS 26%, AVGO 18%, the rest 5–13%.
+
+→ (user's picks) `cumulative_volume_pace = 2.0` in `[morning_gap]` and
+`[hk_morning_gap]`: the bar is 20d avg × minutes since the open ÷ session
+minutes (390 US, 330 HK) × 2 — twice an even spread of an average day. On the
+12-17 log that keeps MPWR at +5 and +10 (not later: its volume came after the
+open) and MRNA, KMX, CBRS, AVGO at +30. And `min_gap_percent` /
+`min_gap_percent_pre` (US) and `[hk_morning_gap].min_gap_percent` 5.0 → 4.0.
+
+Not chosen: a flat ratio (25% still misses MPWR; 10% passes 8 of 11 and misses
+it by 0.2 points) and switching the gate off. Limits: one day of evidence —
+the morning-gap log is truncated daily; an even spread ignores the opening
+volume bulge, so 2x is a mild bar early in the session. Expect longer
+post-open lists and more PROMOTED pushes. The EOD gap screens (`ta_gap_u5`
+EarningsGap, `ta_gap_u3` GapUp) are untouched. Found on the way: the US
+yfinance 1m fallback of this gate (`_filter_intraday_cumulative_volume`) called
+`.values` on an ndarray and dropped every ticker as "failed to process" — the
+reason the Futu path was preferred in the first place; fixed, with a test
+that passes a ticker through it. — Invariants / morning-gap bullet.

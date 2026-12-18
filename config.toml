@@ -696,7 +696,7 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 
 # Morning Gap: 盘前 -20/-10/-5 + 盘后 +5/+10/+15/+20/+25/+30 分钟扫描。
 # 负 offset = 盘前 (→ MorningGapPre{N}.txt, 跳过盘中累计量过滤);
-# 正 offset = 盘后 (→ MorningGap{N}.txt, 累计量须 ≥ 20日均量)。
+# 正 offset = 盘后 (→ MorningGap{N}.txt, 累计量须跟上开盘进度, 见 cumulative_volume_pace)。
 # 每个 offset 独立留档一个文件; 0 结果的扫描不生成文件。
 # Discovery 走 Futu snapshot (取代 Finviz ta_topgainers — 后者会surface上周
 # 盘中涨幅而非今日盘前 gapper)。盘前用 pre_change_rate; 盘后用
@@ -704,12 +704,18 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 [morning_gap]
 name = "Morning Gap Up"
 exchanges = ["US_NASDAQ", "US_NYSE", "US_AMEX"]
-min_gap_percent = 5.0           # 盘后 discovery
-min_gap_percent_pre = 5.0       # 盘前 discovery (负 offset); 不设则回落到 min_gap_percent
+min_gap_percent = 4.0           # 盘后 discovery (2026-12-18 由 5.0 下调)
+min_gap_percent_pre = 4.0       # 盘前 discovery (负 offset); 不设则回落到 min_gap_percent (2026-12-18 由 5.0 下调)
 min_market_cap = 300_000_000    # USD; = Finviz cap_smallover
 min_price = 20.0                # USD; = Finviz sh_price_o20
 min_avg_volume = 500_000        # 20日股/天; = Finviz sh_avgvol_o500 (2026-10-03 → 10-10 为 1M)
 avg_volume_days = 20
+# 盘后专用: 开盘后累计量 ≥ 20日均量 × (已开盘分钟 ÷ 390) × cumulative_volume_pace。
+# 2.0 = 均匀成交节奏的 2 倍: +5 分钟要 2.6%, +10 要 5.1%, +15 要 7.7%, +20 要 10.3%,
+# +25 要 12.8%, +30 要 15.4%。2026-12-18 前每次扫描都要求 100% (一整天的均量),
+# MPWR 12-17 开盘 +4.5%, +5 分钟累计 3.3%、+30 分钟 9.8%, 六次全被砍, 全天成交 1.46 倍均量。
+# 删掉此键 = 回到 100%; 0 = 关闭这一关。港股同名键在 [hk_morning_gap] (按 330 分钟折算)。
+cumulative_volume_pace = 2.0
 # 盘前专用: Futu pre_volume ≥ 此比例 × 20日均量, 否则视为薄盘假 gap 丢弃
 # (NVT/WIX 2026-09-11 盘前 +6%/+5% 只是几笔零星成交, 开盘 +1.7%/-0.1%)。0 = 关闭。
 min_pre_volume_ratio = 0.05
@@ -845,15 +851,18 @@ name = "HK Relative Strength"
 # HK Morning Gap: 仅盘后 (港股无 Futu 盘前数据)。09:30 HKT 开盘后
 # +10/+20/+30/+40/+50/+60 分钟扫描。gap = (last - prev_close) / prev_close。
 # 基线门槛对齐 [hk_settings] 长仓。累计量过滤用 Futu snapshot 的 volume
-# (当日 RTH 累计) ≥ 20日均量; 无 yfinance 1m fallback。
+# (当日 RTH 累计) ≥ 20日均量 × (已开盘分钟 ÷ 330) × cumulative_volume_pace; 无 yfinance 1m fallback。
 [hk_morning_gap]
 name = "HK Morning Gap Up"
 exchanges = ["HK_MAINBOARD"]
-min_gap_percent = 5.0           # 港股仅盘后一档; 对齐美股盘前 (min_gap_percent_pre)
+min_gap_percent = 4.0           # 港股仅盘后一档; 对齐美股 (2026-12-18 由 5.0 下调)
 min_market_cap = 300_000_000    # HKD
 min_price = 50.0                # HKD (2026-10-03 前 20)
 min_avg_volume = 1_000_000      # 20日股/天 (2026-10-03 前 500K)
 avg_volume_days = 20
+# 同美股 (说明见 [morning_gap]): 2.0 → +10 分钟要 6.1%, +30 要 18.2%, +60 要 36.4%。
+# 删掉此键 = 回到 100%; 0 = 关闭这一关。
+cumulative_volume_pace = 2.0
 min_dollar_volume = 100_000_000 # HKD; 20日均量 × 最新收盘
 scan_offsets = [10, 20, 30, 40, 50, 60]
 offset_tolerance_minutes = 2

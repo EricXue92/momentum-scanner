@@ -284,8 +284,8 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 | 过滤       | 阈值                                          |
 | ---------- | --------------------------------------------- |
 | 市值、价格 | ≥ $300M、≥ $20                                |
-| Gap(盘前)  | `pre_change_rate` ≥ 5%,且盘前有成交           |
-| Gap(开盘后)  | `(last_price − prev_close) / prev_close` ≥ 5% |
+| Gap(盘前)  | `pre_change_rate` ≥ 4%,且盘前有成交           |
+| Gap(开盘后)  | `(last_price − prev_close) / prev_close` ≥ 4% |
 
 **Phase 2 — yfinance + Futu 成交量:**
 
@@ -296,7 +296,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 | Dollar Volume       | ≥ $50M;gap ≥ 10% 时 ≥ $20M                                           | ✓    | ✓    |
 | ADR%                | ≥ 4.0%(与 EOD 一致);gap ≥ 10% 时 ≥ 3.5%                              | ✓    | ✓    |
 | SMA50 / SMA200 趋势 | **实时价**站上两条均线;gap ≥ 10% 只豁免 SMA50——SMA200 永不豁免       | ✓    | ✓    |
-| 盘中累计量          | 09:30 ET 起的累计成交量 ≥ 20 日均量(机构买入的特征)                  | —    | ✓    |
+| 盘中累计量          | 09:30 ET 起的累计成交量 ≥ 20 日均量 × 已开盘分钟 ÷ 390 × 2(`cumulative_volume_pace`):+5 分钟要 2.6%,+30 分钟要 15.4% | —    | ✓    |
 
 - 均线始终用已完成的日线计算;只有比较基准用实时价。
 - 已完成日线只有 50–199 根的新股还没有 SMA200,只按 SMA50 过闸,gap 豁免对它无效;不足 50 根直接丢弃。
@@ -347,7 +347,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 
 ### 港股 Morning Gap
 
-仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +10…+60 分钟共 6 次扫描 → `HKMorningGap{10..60}.txt`。Gap ≥ 5%,市值、价格、均量、dollar volume、ADR% 的门槛同 `[hk_settings]`。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同;没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
+仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +10…+60 分钟共 6 次扫描 → `HKMorningGap{10..60}.txt`。Gap ≥ 4%,市值、价格、均量、dollar volume、ADR% 的门槛同 `[hk_settings]`。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同(累计量按港股全天 330 分钟折算);没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
 
 ## RS 数据
 

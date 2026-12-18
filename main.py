@@ -1306,7 +1306,7 @@ def run_morning_gap(
     futu_port = (futu_cfg or {}).get("port", 11111)
     # 盘前门槛独立于盘后 (min_gap_percent_pre)，不设则沿用 min_gap_percent。
     pre_market = offset < 0
-    min_gap_pct = config.get("min_gap_percent", 5.0)
+    min_gap_pct = config.get("min_gap_percent", 4.0)
     if pre_market:
         min_gap_pct = config.get("min_gap_percent_pre", min_gap_pct)
     discovery = discover_morning_gap_candidates(
@@ -1481,17 +1481,23 @@ def run_morning_gap(
     # yfinance 1m path was dropping 4/4 candidates with "failed to process"
     # errors in past runs). Fall back to yfinance 1m bars when OpenD is
     # unreachable or the snapshot call errors.
+    # The bar is `cumulative_volume_pace` × an even share of an average day
+    # for the minutes since the open (2.0 → 2.6% at +5, 15.4% at +30), not a
+    # full average day at every offset (→ decisions 2026-12-18).
+    cum_ratio = _cumulative_volume_ratio(
+        config.get("cumulative_volume_pace"), offset, _US_SESSION_MINUTES)
     final = None
     if futu_cfg and futu_cfg.get("enabled"):
         final = intraday_cumulative_volume_futu(
             tickers, avg_daily_volumes,
             host=futu_cfg.get("host", "127.0.0.1"),
             port=futu_cfg.get("port", 11111),
+            min_ratio=cum_ratio,
         )
     if final is not None:
         logger.info(
             f"  {len(final)} after intraday cumulative volume filter "
-            f"(Futu, offset={offset}m)"
+            f"(Futu, offset={offset}m, >= {cum_ratio:.1%} x {avg_days}d avg)"
         )
     else:
         intraday_data = _yf_download_with_retry(
@@ -1502,11 +1508,11 @@ def run_morning_gap(
             logger.warning("  Intraday yfinance download failed, exiting")
             return offset, []
         final = _filter_intraday_cumulative_volume(
-            tickers, intraday_data, avg_daily_volumes, offset
+            tickers, intraday_data, avg_daily_volumes, offset, min_ratio=cum_ratio
         )
         logger.info(
             f"  {len(final)} after intraday cumulative volume filter "
-            f"(yfinance, offset={offset}m)"
+            f"(yfinance, offset={offset}m, >= {cum_ratio:.1%} x {avg_days}d avg)"
         )
 
     return offset, final
@@ -1562,7 +1568,7 @@ def run_hk_morning_gap(
     futu_host = (futu_cfg or {}).get("host", "127.0.0.1")
     futu_port = (futu_cfg or {}).get("port", 11111)
     discovery = discover_hk_morning_gap_candidates(
-        min_gap_pct=config.get("min_gap_percent", 5.0),
+        min_gap_pct=config.get("min_gap_percent", 4.0),
         min_market_cap=config.get("min_market_cap", 300_000_000),
         min_price=config.get("min_price", 50.0),
         exchanges=config.get("exchanges", ["HK_MAINBOARD"]),
@@ -1679,9 +1685,12 @@ def run_hk_morning_gap(
     # Phase 5: Cumulative-volume gate via Futu HK snapshot. No yfinance 1m
     # fallback — HK 1m yfinance data is unreliable, and discovery already
     # requires OpenD anyway, so a single source of truth keeps it simple.
+    cum_ratio = _cumulative_volume_ratio(
+        config.get("cumulative_volume_pace"), offset, _HK_SESSION_MINUTES)
     final = intraday_cumulative_volume_futu(
         tickers, avg_daily_volumes,
         host=futu_host, port=futu_port, market="HK",
+        min_ratio=cum_ratio,
     )
     if final is None:
         logger.warning(
@@ -1690,7 +1699,7 @@ def run_hk_morning_gap(
         return offset, tickers
     logger.info(
         f"  {len(final)} after intraday cumulative volume filter "
-        f"(Futu HK, offset={offset}m)"
+        f"(Futu HK, offset={offset}m, >= {cum_ratio:.1%} x {avg_days}d avg)"
     )
     return offset, final
 
@@ -2328,15 +2337,32 @@ def _filter_pre_market_volume(
     return result
 
 
+_US_SESSION_MINUTES = 390   # 09:30-16:00 ET
+_HK_SESSION_MINUTES = 330   # 09:30-12:00 + 13:00-16:00 HKT
+
+
+def _cumulative_volume_ratio(pace, offset_minutes: int, session_minutes: int) -> float:
+    """Share of the 20-day average daily volume a post-open scan asks for:
+    ``pace × offset_minutes / session_minutes`` — ``pace`` times what an even
+    spread of an average day would have traded by now — capped at 1.0.
+    ``pace`` unset (None) → 1.0, the full-day rule every scan used until
+    2026-12-18; 0 → 0.0, gate off (→ decisions 2026-12-18)."""
+    if pace is None:
+        return 1.0
+    return max(0.0, min(1.0, float(pace) * offset_minutes / session_minutes))
+
+
 def _filter_intraday_cumulative_volume(
     tickers: list[str],
     intraday_data,
     avg_daily_volumes: dict[str, float],
     offset_minutes: int,
+    min_ratio: float = 1.0,
 ) -> list[str]:
     """For each ticker, sum the 1-minute volume bars from 9:30 ET up to
     9:30 + offset_minutes ET (exclusive of the +offset bar) and keep
-    tickers whose cumulative volume >= their 20-day average daily volume.
+    tickers whose cumulative volume >= ``min_ratio`` × their 20-day average
+    daily volume (see ``_cumulative_volume_ratio``).
     Strict: tickers with missing data are dropped."""
     if not tickers:
         return []
@@ -2366,14 +2392,17 @@ def _filter_intraday_cumulative_volume(
                 idx = idx.tz_localize("America/New_York")
             else:
                 idx = idx.tz_convert("America/New_York")
+            # Comparing a DatetimeIndex already yields an ndarray: `.values`
+            # on it raised AttributeError and every ticker was dropped as
+            # "failed to process" (fixed 2026-12-18).
             mask = (idx >= open_ts) & (idx < end_ts)
-            cumulative = volumes[mask.values].sum()
+            cumulative = volumes[mask].sum()
 
             avg_daily = avg_daily_volumes.get(ticker)
             if avg_daily is None or avg_daily <= 0:
                 continue
 
-            if cumulative >= avg_daily:
+            if cumulative >= min_ratio * avg_daily:
                 result.append(ticker)
         except (KeyError, TypeError, AttributeError):
             logger.warning(f"  yfinance 1m: failed to process {ticker}, dropping")

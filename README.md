@@ -284,8 +284,8 @@ Nine scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20
 | Filter            | Threshold                                      |
 | ----------------- | ---------------------------------------------- |
 | Market cap, price | ≥ $300M, ≥ $20                                 |
-| Gap (pre-market)  | `pre_change_rate` ≥ 5%, with pre-market trades |
-| Gap (post-open)   | `(last_price − prev_close) / prev_close` ≥ 5%  |
+| Gap (pre-market)  | `pre_change_rate` ≥ 4%, with pre-market trades |
+| Gap (post-open)   | `(last_price − prev_close) / prev_close` ≥ 4%  |
 
 **Phase 2 — yfinance + Futu volume:**
 
@@ -296,7 +296,7 @@ Nine scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{20
 | Dollar Volume        | ≥ $50M; ≥ $20M when gap ≥ 10%                                                                     | ✓   | ✓    |
 | ADR%                 | ≥ 4.0% (same as EOD); ≥ 3.5% when gap ≥ 10%                                                       | ✓   | ✓    |
 | SMA50 / SMA200 trend | **live price** above both; gap ≥ 10% waives SMA50 only — SMA200 is never waived                   | ✓   | ✓    |
-| Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume (the institutional-buying signature)   | —   | ✓    |
+| Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 2.6% at +5 min, 15.4% at +30 | —   | ✓    |
 
 - The averages always come from completed daily bars; only the comparison uses the live price.
 - A recent IPO with 50–199 completed bars has no SMA200 yet, so it is gated on SMA50 alone and the gap waiver does not apply; under 50 bars it is dropped.
@@ -347,7 +347,7 @@ Main-board tickers with fewer than 253 daily closes (not enough for a 12M RS). S
 
 ### HK Morning Gap
 
-Post-open only (Futu has no HK pre-market data): 6 scans at +10…+60 min after the 09:30 HKT open → `HKMorningGap{10..60}.txt`. Gap ≥ 5%, with the `[hk_settings]` floors for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US; there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
+Post-open only (Futu has no HK pre-market data): 6 scans at +10…+60 min after the 09:30 HKT open → `HKMorningGap{10..60}.txt`. Gap ≥ 4%, with the `[hk_settings]` floors for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US (the volume gate scaled to the 330-minute HK session); there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
 
 ## RS Data
 
