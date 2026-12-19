@@ -52,13 +52,13 @@ prev_close_price) / prev_close_price`. `pre_/after_change_rate` do exist.
 ## TradingView sync (`tv_sync.py`)
 
 On for **one list only** since 2026-12-19 (→ decisions 2026-12-19):
-`[tv_sync].only_lists = ["GappersToday"]` is an allowlist checked in
+`[tv_sync].only_lists = ["🔥GappersToday"]` is an allowlist checked in
 `_tv_sync` — keep it. `[tv_sync.lists]` still maps `Leaders`, `IPO` and the
 rest (a test needs every Longs key mapped), and the user's TradingView
 account has hand-kept lists with those very names; without the allowlist
 `enabled = true` would append scan output to them.
 
-- `GappersToday` = US morning-gap, pre-market + post-open. It is **not** in
+- `🔥GappersToday` = US morning-gap, pre-market + post-open. It is **not** in
   `append_only_lists`: the morning-gap path syncs
   `_morning_gap_day_tickers` (union of the day's `<date>_MorningGap*.txt`
   plus the current scan), so the list is the whole day and yesterday's

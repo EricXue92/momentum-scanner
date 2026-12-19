@@ -1139,3 +1139,15 @@ was pasted with a stray newline inside. `last_failure` is now static text
 values, and cookie values are stripped and refused when they contain
 whitespace or control characters.
 — `.claude/rules/futu.md`, TradingView section.
+
+### 2026-12-19 — the list is `🔥GappersToday`, not `GappersToday`
+User, after the push: "GappersToday 里目前没有股票". They had renamed their
+own `🔥TopToday` list to `🔥GappersToday` (id 211043571) six minutes before the plain
+`GappersToday` (id 360562653) was created through the MCP, and were looking
+at theirs — empty — while the scans' names went to the duplicate. The
+watchlists had been listed before the rename and were not listed again
+before creating. `only_lists` and both `morning_gap` mappings now carry the
+emoji name, exactly as TradingView returns it. One thing broke on the name:
+the alert title is an HTTP header, and a non-latin-1 character makes the
+ntfy POST raise — the failure alert would have failed. The title now uses
+the name's ASCII part; the body keeps the full name.

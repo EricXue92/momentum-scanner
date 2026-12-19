@@ -273,10 +273,13 @@ def notify_tv_sync_failed(
         pass
 
     server = notify_cfg.get("ntfy_server", "https://ntfy.sh").rstrip("/")
-    title = f"TV sync FAILED: {list_name} not updated"
+    # The title is an HTTP header: a list named with an emoji (🔥GappersToday)
+    # would make the POST raise UnicodeEncodeError and the alert never leave.
+    ascii_name = list_name.encode("ascii", "ignore").decode().strip() or "list"
+    title = f"TV sync FAILED: {ascii_name} not updated"
     body = (
-        f"{reason or 'unknown error'}. The scan itself ran — only the "
-        "TradingView list is behind. If the cookie expired, update "
+        f"{list_name}: {reason or 'unknown error'}. The scan itself ran — "
+        "only the TradingView list is behind. If the cookie expired, update "
         "~/.config/momentum-scanner/tv_cookie.json."
     )
     if not _ntfy_post(server, topic, title, body, priority="high"):

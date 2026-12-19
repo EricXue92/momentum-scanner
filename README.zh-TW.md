@@ -449,7 +449,7 @@ output/
 
 可選(`[tv_sync]`)。走 TradingView 的非官方 REST API,用你的 `sessionid` cookie 認證:環境變量 `TV_SESSIONID` / `TV_SESSIONID_SIGN`,或 `~/.config/momentum-scanner/tv_cookie.json`。19 個列表要先手動建好(名字區分大小寫、一字不差:18 個 Futu 分組名,外加一個獨立的 `MorningGap`);找不到的名字會告警並跳過。軟失敗約定同 Futu。
 
-**目前只開了一個列表**——`only_lists = ["GappersToday"]` 是白名單,其餘映射一律跳過(否則帳號裡自己維護的同名 `Leaders` / `IPO` 列表會被掃描結果寫進去)。`GappersToday` 放的是美股 Morning Gap 當天的票:每次掃描把當天各次掃描(盤前 + 開盤後)的並集以*替換*方式同步過去,所以新的一天第一次掃出票時,前一天的票自動清掉;當天沒掃出票則列表保持原樣。手動加進去的票會在下一次掃描時被移除。定時的 morning-gap 任務不讀 `.env`,cookie 必須放在 `tv_cookie.json`。同步緊跟在 ntfy 推送之後執行;失敗會重試一次,仍失敗則發一條高優先級 ntfy(每天一次)——通常是 cookie 過期。
+**目前只開了一個列表**——`only_lists = ["🔥GappersToday"]` 是白名單,其餘映射一律跳過(否則帳號裡自己維護的同名 `Leaders` / `IPO` 列表會被掃描結果寫進去)。`🔥GappersToday` 放的是美股 Morning Gap 當天的票:每次掃描把當天各次掃描(盤前 + 開盤後)的並集以*替換*方式同步過去,所以新的一天第一次掃出票時,前一天的票自動清掉;當天沒掃出票則列表保持原樣。手動加進去的票會在下一次掃描時被移除。定時的 morning-gap 任務不讀 `.env`,cookie 必須放在 `tv_cookie.json`。同步緊跟在 ntfy 推送之後執行;失敗會重試一次,仍失敗則發一條高優先級 ntfy(每天一次)——通常是 cookie 過期。
 
 ### TradingView 指標
 

@@ -362,3 +362,14 @@ def test_cookie_with_inner_whitespace_or_control_chars_is_rejected(
     )
     assert tv_sync._load_cookies() is None
     assert bad not in tv_sync.last_failure
+
+
+def test_alert_title_stays_ascii_for_a_list_name_with_an_emoji(tmp_path: Path):
+    """用户的列表叫 🔥GappersToday。Title 是 HTTP 头, 非 latin-1 字符会让 POST
+    直接抛 UnicodeEncodeError —— 告警恰恰在需要它的时候发不出去。"""
+    with patch("notify._ntfy_post", return_value=True) as post:
+        notify_tv_sync_failed("🔥GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+    _server, _topic, title, body = post.call_args.args
+    title.encode("ascii")
+    assert "GappersToday" in title
+    assert "🔥GappersToday" in body      # 正文是 UTF-8, 保留全名
