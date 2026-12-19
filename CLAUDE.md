@@ -73,9 +73,12 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   **stale series are KEPT** (the confirmed-delisting rule is the one
   removal for missing data); EMA20 never touches the master.
 - **EOD Repeat (US):** tickers the master would drop that still fired an
-  _event_ Longs group today are collected by `_repeat_hits` **before**
-  `_dedup_seen` (which mutates `us_seen`) and written to
-  `<date>_Repeat.txt`. Read-only w.r.t. the master — no write-back, and each
+  _event_ Longs group today are collected by `_collect_repeats` **before**
+  the first `_dedup_seen` (which mutates `us_seen`) and written to
+  `<date>_Repeat.txt`. It reads each group's tickers from **before** the
+  within-Longs priority dedup: `new_high_52w` ranks 3rd and is not a repeat
+  key, so the exclusive sets would hide an old name that re-fired while at
+  a 52-week high (→ decisions 2026-12-19). Read-only w.r.t. the master — no write-back, and each
   group's own `.txt` keeps its "new names only" meaning. Config `[eod_repeat]`
   (`keys` = the 5 event groups incl. `the_setup`; `new_high_52w`/Leaders deliberately excluded as
   persistent states). Futu/TV mappings ship commented out (groups must be

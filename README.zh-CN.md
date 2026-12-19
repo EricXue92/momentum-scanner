@@ -382,7 +382,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 
 ## 去重与裁剪
 
-1. **Longs 内部**——靠前的组优先(`TheSetup > EarningsGap > HighVolume > GapUp > NewHigh52W > TopGainers`)。
+1. **Longs 内部**——靠前的组优先(`TheSetup > EarningsGap > NewHigh52W > HighVolume > GapUp > TopGainers`)。
 2. **跨组**——Longs 优先于 Leaders(港股:`EarningsGap > HighVolume > GapUp > Leaders`)。
 3. **跨日 master**——`output/state/eod_seen_{US,HK,IPO,HKIPO}.txt`。每只票只在首次出现时输出一次,之后的运行只出**新**票。各市场互相独立。删除该文件即重置。
 

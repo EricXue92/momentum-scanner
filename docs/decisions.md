@@ -1065,3 +1065,24 @@ on the 2026-12-18 close (Yahoo, 20-session ADR%) the master of 7 keeps CVNA
 back the day it is in a top ETF's top 5 again and clears the floors and the
 entry gates. The big-gap bypass (3.5 at gap ≥ 10%) is now the only ADR%
 floor under 4.0. — Invariants / morning-gap bullet, ETF section.
+
+### 2026-12-19 — US Longs priority: NewHigh52W moved from 5th to 3rd
+User, after being shown the within-Longs order: "把 new_high_52w 放在第3顺位,
+其他的依次向下". `[[longs]]` order in `config.toml` is now TheSetup >
+EarningsGap > NewHigh52W > HighVolume > GapUp > TopGainers (was … HighVolume >
+GapUp > NewHigh52W > TopGainers). Order only — no filter or threshold moved.
+A name that is at a 52-week high and also fires HighVolume or GapUp is now
+written to `NewHigh52W.txt`, not to the event group's file.
+Repeat had to move with it. It was collected from each group's
+*post*-priority set, and `new_high_52w` is not an `[eod_repeat]` key, so a
+master name that re-fired HighVolume / GapUp while at a 52-week high would
+have stopped reaching `Repeat.txt` (before, only the TopGainers overlap was
+lost this way) — and an old name breaking out to a new high on volume is the
+re-fire most worth a second look. On the 2026-12-19 run 4 of the 9 HighVolume
++ GapUp candidates were in NewHigh52W as well. User, asked: "好,按这个方案改".
+`_collect_repeats` now takes every repeat-key group's *pre*-priority tickers
+and checks them against the master once, before the first `_dedup_seen` of
+the run (which adds today's new names — a new name firing two event groups
+must not read as a repeat). Still read-only for the master; each group's own
+`.txt` is unchanged; a master name that only sits at a 52-week high still
+stays out. `Repeat.txt` gets somewhat longer. — Invariants / EOD Repeat.

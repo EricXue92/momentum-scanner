@@ -666,6 +666,25 @@ def _repeat_hits(label: str, sorted_tickers: list[str], seen: set[str]) -> list[
     return hits
 
 
+def _collect_repeats(
+    longs_per_strategy: list[tuple[str, str, set[str]]],
+    repeat_keys: set[str],
+    seen: set[str],
+) -> set[str]:
+    """Master names that fired any `repeat_keys` group today.
+
+    Takes each group's tickers from BEFORE the within-Longs priority dedup:
+    a name the earlier, non-repeat `new_high_52w` group keeps still fired
+    its event group, and that re-fire is the signal. Must run before the
+    first `_dedup_seen` of the run, which adds today's new names to `seen`
+    — a new name firing two event groups would then look like a repeat.
+    Read-only w.r.t. `seen`."""
+    repeats: set[str] = set()
+    for key, _name, tickers in longs_per_strategy:
+        if key in repeat_keys:
+            repeats.update(_repeat_hits(f"[Repeat/{key}]", sorted(tickers), seen))
+    return repeats
+
 
 def _flatten_single_ticker_frame(data, tickers):
     """Normalise a `yf.download(..., group_by="ticker")` result for the
@@ -2934,15 +2953,17 @@ def main() -> int:
         futu_groups_cfg = (config.get("futu") or {}).get("groups") or {}
         repeat_cfg = config.get("eod_repeat") or {}
         repeat_keys = set(repeat_cfg.get("keys") or []) if repeat_cfg.get("enabled") else set()
-        repeat_tickers: set[str] = set()
+        # Collect repeats BEFORE the loop below — _dedup_seen mutates us_seen —
+        # and from the pre-priority sets: new_high_52w sits ahead of
+        # high_volume / gap_up / top_gainers and is not a repeat key, so the
+        # exclusive sets would hide an old name that re-fired while at a
+        # 52-week high (→ decisions 2026-12-19).
+        repeat_tickers = _collect_repeats(longs_per_strategy, repeat_keys, us_seen)
         written_longs: dict[str, list[str]] = {}
         for key, name, tickers in longs_dedup:
             futu_key = f"longs_{key}"
             file_stem = futu_groups_cfg.get(futu_key) or key  # fallback to key if unmapped
             sorted_t = sorted(tickers)
-            # Collect repeats BEFORE _dedup_seen — it mutates us_seen.
-            if key in repeat_keys:
-                repeat_tickers.update(_repeat_hits(f"[Repeat/{key}]", sorted_t, us_seen))
             sorted_t = _dedup_seen(f"[Longs/{key}]", sorted_t, us_seen, us_seen_path)
             dated = us_output_dir / f"{today}_{file_stem}.txt"
             write_watchlist(sorted_t, dated, fmt)

@@ -560,7 +560,8 @@ XLB  = "Materials"
 # ════════════════════════════════════════════════════════════
 
 # Longs: 6 子策略，按下方 list 顺序内部互斥去重，各自单独输出。
-# 优先级 (高→低): TheSetup > EarningsGap > HighVolume > GapUp > NewHigh52W > TopGainers。
+# 优先级 (高→低): TheSetup > EarningsGap > NewHigh52W > HighVolume > GapUp > TopGainers
+# (2026-12-19 起 NewHigh52W 从第 5 位提到第 3 位)。
 # 并集再参与 Longs > Leaders 的跨组去重。
 #
 # TheSetup: 放量 + 大缺口 (gap ≥ 10% + 本地 RVol ≥ 2× 20 日均量; 2026-11-26 前为 3×), 最高优先级。
@@ -598,6 +599,11 @@ adr_bypass_gap_percent = 10.0   # 大 gap ADR% 旁路, 说明见 TheSetup
 adr_bypass_min_percent = 3.5
 
 [[longs]]
+key = "new_high_52w"
+name = "52W New High"
+filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_highlow52w_nh","ta_sma200_pa","ta_sma50_pa"]
+
+[[longs]]
 key = "high_volume"
 name = "Relative Volume Surge"
 filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_perf_dup","ta_sma50_pa","ta_sma200_pa"]
@@ -610,11 +616,6 @@ name = "Gap Up"
 filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_gap_u3","ta_sma50_pa","ta_sma200_pa"]
 
 [[longs]]
-key = "new_high_52w"
-name = "52W New High"
-filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_highlow52w_nh","ta_sma200_pa","ta_sma50_pa"]
-
-[[longs]]
 key = "top_gainers"
 name = "Top Gainers"
 signal = "ta_topgainers"
@@ -624,6 +625,8 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 # 事件类 Longs 子组的老票 —— 汇总到 <date>_Repeat.txt 供每日复查。
 # 只读 master (不写回、不影响各组自身"只出新票"的语义)。keys 留空 = 关闭。
 # 刻意排除 new_high_52w / Leaders: 它们是持续状态，会天天复燃刷屏。
+# 取的是组内优先级去重之前的名单: 老票今天命中事件组, 即使同时创 52 周新高
+# (因而被排在前面的 NewHigh52W 组拿走), 也照样进 Repeat (2026-12-19)。
 [eod_repeat]
 enabled = true
 keys = ["the_setup", "earnings_gap", "high_volume", "gap_up", "top_gainers"]

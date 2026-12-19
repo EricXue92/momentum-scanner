@@ -382,7 +382,7 @@ The cloud CSVs also carry `rs_below_ma` / `rs_days_below_ma` / `rs_frac_below_ma
 
 ## Dedup and Pruning
 
-1. **Within Longs** — the earlier group wins (`TheSetup > EarningsGap > HighVolume > GapUp > NewHigh52W > TopGainers`).
+1. **Within Longs** — the earlier group wins (`TheSetup > EarningsGap > NewHigh52W > HighVolume > GapUp > TopGainers`).
 2. **Across groups** — Longs win over Leaders (HK: `EarningsGap > HighVolume > GapUp > Leaders`).
 3. **Cross-day master** — `output/state/eod_seen_{US,HK,IPO,HKIPO}.txt`. A ticker is emitted once, on first appearance; later runs output only _new_ names. Markets are independent. Delete the file to reset.
 
