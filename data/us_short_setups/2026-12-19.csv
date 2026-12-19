@@ -1,0 +1,14 @@
+# session=2026-12-18
+ticker,setup,extension_pct,close,adr_pct,dollar_volume,tight_atr,sma50_down,gap_down
+PRAX,wedge_drop,20.52,314.19,6.96,290146821,1.25,False,True
+XNCR,wedge_drop_setup,17.3,38.7,5.19,57336618,1.22,False,False
+KSS,wedge_drop_setup,15.5,23.54,5.97,122227834,1.95,False,False
+SYM,wedge_drop_setup,12.89,34.06,6.2,117313722,1.52,True,False
+TGTX,wedge_drop,11.84,65.02,4.65,200910194,1.08,False,False
+CAVA,ema_crossback,11.3,56.45,4.94,127502856,1.26,False,True
+EWTX,wedge_drop,10.93,44.0,5.41,60640185,0.77,False,False
+U,wedge_drop_setup,10.85,49.94,5.69,473967457,1.2,False,False
+MP,wedge_drop_setup,10.45,35.11,6.99,256374232,0.99,True,False
+IESC,wedge_drop_setup,10.4,184.0,5.13,90142682,1.44,True,False
+FOUR,wedge_drop_setup,10.33,40.98,5.48,68025868,1.61,False,True
+LB,wedge_drop_setup,10.16,76.14,5.42,70010327,1.29,True,False
