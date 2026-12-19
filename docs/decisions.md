@@ -1131,4 +1131,11 @@ live for this: a logged-out cookie gets a 200 with an empty list index, not
 a 401, so that case is worded as a cookie problem; TV stores any symbol it
 is sent without validating it, so one odd ticker cannot fail a batch; and
 the launchd environment (no proxy variables) reaches TV in 0.4s.
+The automated review of that commit then flagged the alert reason: it was
+the log line verbatim, exception and response text included, and it goes to
+ntfy.sh. httpx quotes a malformed header in its error — the cookie, if it
+was pasted with a stray newline inside. `last_failure` is now static text
+(exception class name or HTTP status), the local log redacts the cookie
+values, and cookie values are stripped and refused when they contain
+whitespace or control characters.
 — `.claude/rules/futu.md`, TradingView section.

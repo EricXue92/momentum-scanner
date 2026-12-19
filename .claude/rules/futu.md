@@ -80,6 +80,13 @@ account has hand-kept lists with those very names; without the allowlist
   in a log nobody watches. **An expired cookie is not a 401** — TV answers
   the list index with 200 and no lists; `sync_to_tv` reports that as a
   cookie problem, not as "list missing".
+- **`tv_sync.last_failure` leaves the machine** (it is the ntfy body), so
+  it is static text only: every `_fail` whose message carries exception or
+  response text passes a separate `public=` (class name / status code).
+  httpx quotes the offending header in its errors and that header is the
+  cookie — which is also why `_clean_cookie` strips the values and rejects
+  inner whitespace / control characters, and why the log goes through
+  `_redact`. A new failure branch must follow the same rule.
 - TV stores whatever it is sent, unvalidated (a nonsense symbol returns 200
   and sits in the list), so an ADD never fails for one bad ticker.
 

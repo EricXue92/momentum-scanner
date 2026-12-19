@@ -284,3 +284,81 @@ def test_logged_out_session_is_reported_as_a_cookie_problem(monkeypatch):
     assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is False
     assert "cookie" in tv_sync.last_failure.lower()
     assert "create it manually" not in tv_sync.last_failure
+
+
+# --- last_failure 会进 ntfy (第三方服务): 只能是静态文本, 不能带异常/响应原文 ---
+
+import httpx
+import pytest
+
+_SECRET = "s3cr3tsessionvalue"
+
+
+def _fake_tv_with_secret(monkeypatch, symbols):
+    client = _fake_tv(monkeypatch, symbols)
+    monkeypatch.setattr(
+        tv_sync, "_cookies", {"sessionid": _SECRET, "sessionid_sign": "v3:" + _SECRET}
+    )
+    return client
+
+
+def test_exception_text_never_reaches_the_alert_reason(monkeypatch, caplog):
+    """httpx 的报错可能带请求头原文 (cookie 里有非法字符时就是 cookie 本身)。"""
+    client = _fake_tv_with_secret(monkeypatch, [])
+
+    def boom(url):
+        raise httpx.ConnectError(f"Illegal header value b'sessionid={_SECRET}'")
+
+    client.get = boom
+    with caplog.at_level("WARNING"):
+        assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is False
+    assert _SECRET not in tv_sync.last_failure
+    assert "ConnectError" in tv_sync.last_failure
+    assert _SECRET not in caplog.text          # 本地日志里也打码
+    assert "<redacted>" in caplog.text
+
+
+def test_response_body_never_reaches_the_alert_reason(monkeypatch):
+    client = _fake_tv_with_secret(monkeypatch, [])
+
+    def post(url, json=None):
+        r = _Resp({}, status_code=500)
+        r.text = f"internal error for user xue session {_SECRET}"
+        return r
+
+    client.post = post
+    assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is False
+    assert "500" in tv_sync.last_failure
+    assert "xue" not in tv_sync.last_failure
+    assert _SECRET not in tv_sync.last_failure
+
+
+def _reset_cookie_state(monkeypatch, tmp_path):
+    monkeypatch.setattr(tv_sync, "_cookies", None)
+    monkeypatch.setattr(tv_sync, "_disabled_reason", None)
+    monkeypatch.setattr(tv_sync, "COOKIE_FILE", tmp_path / "tv_cookie.json")
+    monkeypatch.delenv("TV_SESSIONID", raising=False)
+    monkeypatch.delenv("TV_SESSIONID_SIGN", raising=False)
+
+
+def test_cookie_values_are_stripped(monkeypatch, tmp_path):
+    """从浏览器复制时带上的首尾空格 / 换行不应该让 cookie 失效。"""
+    _reset_cookie_state(monkeypatch, tmp_path)
+    (tmp_path / "tv_cookie.json").write_text(
+        '{"sessionid": "  abc123\\n", "sessionid_sign": " v3:xyz= "}'
+    )
+    assert tv_sync._load_cookies() == {"sessionid": "abc123", "sessionid_sign": "v3:xyz="}
+
+
+@pytest.mark.parametrize("bad", ["abc def", "abc\ndef", "abc\tdef", "abc\x00def"])
+def test_cookie_with_inner_whitespace_or_control_chars_is_rejected(
+    monkeypatch, tmp_path, bad
+):
+    """这种值进了请求头会让 httpx 报错, 报错信息里带着 cookie 原文。"""
+    _reset_cookie_state(monkeypatch, tmp_path)
+    import json as _json
+    (tmp_path / "tv_cookie.json").write_text(
+        _json.dumps({"sessionid": bad, "sessionid_sign": "v3:ok="})
+    )
+    assert tv_sync._load_cookies() is None
+    assert bad not in tv_sync.last_failure

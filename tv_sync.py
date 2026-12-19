@@ -42,42 +42,82 @@ _disabled_reason: str | None = None  # remember a fatal once to silence repeat w
 # Why the most recent sync_to_tv call returned False (None after a success).
 # Read by the caller's ntfy alert: every failure here is soft, so without it
 # an expired cookie is only a WARNING in a log nobody is watching.
+# It leaves the machine (ntfy.sh), so it holds static text only — a status
+# code, an exception class name — never exception or response text: httpx
+# quotes the offending header in its errors, and that header is the cookie.
 last_failure: str | None = None
 
 
-def _fail(message: str) -> bool:
-    """Log a sync failure and keep it in `last_failure`. Always False."""
+def _redact(text: str) -> str:
+    """`text` with the loaded cookie values blanked, for the local log."""
+    for secret in (_cookies or {}).values():
+        if secret:
+            text = text.replace(secret, "<redacted>")
+    return text
+
+
+def _fail(detail: str, public: str | None = None) -> bool:
+    """Log `detail` (cookie values redacted) and keep the reason for the
+    alert in `last_failure`. Pass `public` whenever `detail` carries
+    exception or response text; without it `detail` must be static.
+    Always returns False."""
     global last_failure
-    last_failure = message.strip()
-    logger.warning(message)
+    last_failure = (public if public is not None else detail).strip()
+    logger.warning(_redact(detail))
     return False
+
+
+def _clean_cookie(value: object) -> str | None:
+    """A cookie value fit for a request header, or None. Surrounding
+    whitespace (a copy-paste newline) is stripped; whitespace or a control
+    character inside the value is rejected — sent as a header it makes httpx
+    raise an error that quotes the value."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return None
+    return value
 
 
 def _load_cookies() -> dict[str, str] | None:
     global _cookies, _disabled_reason
     if _cookies is not None:
         return _cookies
-    sid = os.environ.get("TV_SESSIONID")
-    sig = os.environ.get("TV_SESSIONID_SIGN")
+    sid = _clean_cookie(os.environ.get("TV_SESSIONID"))
+    sig = _clean_cookie(os.environ.get("TV_SESSIONID_SIGN"))
     if sid and sig:
         _cookies = {"sessionid": sid, "sessionid_sign": sig}
         return _cookies
     if COOKIE_FILE.exists():
         try:
             data = json.loads(COOKIE_FILE.read_text(encoding="utf-8"))
-            sid = data.get("sessionid")
-            sig = data.get("sessionid_sign")
+        except (OSError, json.JSONDecodeError) as e:
+            # The file holds the cookie: name the error class, not its text.
+            _disabled_reason = f"cannot read {COOKIE_FILE} ({type(e).__name__})"
+        else:
+            if not isinstance(data, dict):
+                data = {}
+            sid = _clean_cookie(data.get("sessionid"))
+            sig = _clean_cookie(data.get("sessionid_sign"))
             if sid and sig:
                 _cookies = {"sessionid": sid, "sessionid_sign": sig}
                 return _cookies
-            _disabled_reason = f"{COOKIE_FILE} missing sessionid/sessionid_sign"
-        except (OSError, json.JSONDecodeError) as e:
-            _disabled_reason = f"cannot read {COOKIE_FILE}: {e}"
+            _disabled_reason = (
+                f"{COOKIE_FILE} has no usable sessionid / sessionid_sign "
+                "(missing, empty, or containing whitespace / control characters)"
+            )
     else:
         _disabled_reason = (
             f"no TV_SESSIONID env vars and {COOKIE_FILE} does not exist"
         )
-    _fail(f"  TV sync disabled: {_disabled_reason}")
+    _fail(
+        f"  TV sync disabled: {_disabled_reason}",
+        # the alert names the file, not the home-directory path
+        public=f"TV sync disabled: {_disabled_reason}".replace(
+            str(COOKIE_FILE), COOKIE_FILE.name
+        ),
+    )
     return None
 
 
@@ -108,7 +148,10 @@ def _refresh_list_cache(c: httpx.Client) -> bool:
     try:
         r = c.get("/api/v1/symbols_list/custom/")
     except httpx.HTTPError as e:
-        return _fail(f"  TV sync: cannot fetch list index — {e}")
+        return _fail(
+            f"  TV sync: cannot fetch list index — {e}",
+            public=f"TV sync: cannot fetch list index ({type(e).__name__})",
+        )
     if r.status_code != 200:
         return _fail(
             f"  TV sync: list index returned {r.status_code} "
@@ -197,7 +240,10 @@ def sync_to_tv(
         try:
             r = c.get(f"/api/v1/symbols_list/custom/{list_id}/")
         except httpx.HTTPError as e:
-            return _fail(f"  TV sync ({list_name}): cannot read list — {e}")
+            return _fail(
+                f"  TV sync ({list_name}): cannot read list — {e}",
+                public=f"TV sync ({list_name}): cannot read list ({type(e).__name__})",
+            )
         if r.status_code != 200:
             return _fail(
                 f"  TV sync ({list_name}): GET list returned {r.status_code}"
@@ -223,12 +269,12 @@ def sync_to_tv(
                     json=to_del,
                 )
                 if r.status_code != 200:
-                    logger.warning(
+                    logger.warning(_redact(
                         f"  TV sync ({list_name}): DEL failed "
                         f"{r.status_code} — {r.text[:200]}"
-                    )
+                    ))
             except httpx.HTTPError as e:
-                logger.warning(f"  TV sync ({list_name}): DEL error — {e}")
+                logger.warning(_redact(f"  TV sync ({list_name}): DEL error — {e}"))
         if to_add:
             try:
                 r = c.post(
@@ -238,10 +284,14 @@ def sync_to_tv(
                 if r.status_code != 200:
                     return _fail(
                         f"  TV sync ({list_name}): ADD failed "
-                        f"{r.status_code} — {r.text[:200]}"
+                        f"{r.status_code} — {r.text[:200]}",
+                        public=f"TV sync ({list_name}): ADD failed, HTTP {r.status_code}",
                     )
             except httpx.HTTPError as e:
-                return _fail(f"  TV sync ({list_name}): ADD error — {e}")
+                return _fail(
+                    f"  TV sync ({list_name}): ADD error — {e}",
+                    public=f"TV sync ({list_name}): ADD error ({type(e).__name__})",
+                )
 
         final = len(current) + len(to_add) if append_only else len(desired)
         logger.info(
