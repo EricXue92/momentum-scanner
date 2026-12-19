@@ -39,6 +39,19 @@ _cookies: dict[str, str] | None = None
 _list_cache: dict[str, int] | None = None
 _disabled_reason: str | None = None  # remember a fatal once to silence repeat warnings
 
+# Why the most recent sync_to_tv call returned False (None after a success).
+# Read by the caller's ntfy alert: every failure here is soft, so without it
+# an expired cookie is only a WARNING in a log nobody is watching.
+last_failure: str | None = None
+
+
+def _fail(message: str) -> bool:
+    """Log a sync failure and keep it in `last_failure`. Always False."""
+    global last_failure
+    last_failure = message.strip()
+    logger.warning(message)
+    return False
+
 
 def _load_cookies() -> dict[str, str] | None:
     global _cookies, _disabled_reason
@@ -64,7 +77,7 @@ def _load_cookies() -> dict[str, str] | None:
         _disabled_reason = (
             f"no TV_SESSIONID env vars and {COOKIE_FILE} does not exist"
         )
-    logger.warning(f"  TV sync disabled: {_disabled_reason}")
+    _fail(f"  TV sync disabled: {_disabled_reason}")
     return None
 
 
@@ -95,28 +108,30 @@ def _refresh_list_cache(c: httpx.Client) -> bool:
     try:
         r = c.get("/api/v1/symbols_list/custom/")
     except httpx.HTTPError as e:
-        logger.warning(f"  TV sync: cannot fetch list index — {e}")
-        return False
+        return _fail(f"  TV sync: cannot fetch list index — {e}")
     if r.status_code != 200:
-        logger.warning(
+        return _fail(
             f"  TV sync: list index returned {r.status_code} "
             "(cookie expired? re-extract sessionid)"
         )
-        return False
     csrf = c.cookies.get("csrftoken")
     if csrf:
         c.headers["X-CSRFToken"] = csrf
     try:
         data = r.json()
     except ValueError:
-        logger.warning("  TV sync: list index was not JSON (cookie expired?)")
-        return False
+        return _fail("  TV sync: list index was not JSON (cookie expired?)")
     _list_cache = {
         item["name"]: item["id"]
         for item in data
         if isinstance(item, dict) and "name" in item and "id" in item
     }
     return True
+
+
+def _bare(symbol: str) -> str:
+    """`NASDAQ:MU` → `MU`, `HKEX:522` → `522`; a bare ticker is returned as is."""
+    return symbol.rsplit(":", 1)[-1]
 
 
 def sync_to_tv(
@@ -140,6 +155,8 @@ def sync_to_tv(
     ``sync_to_futu`` but unused — TV accepts the .txt's native ticker
     format (bare US, ``HKEX:NNNN`` HK) without conversion.
     """
+    global last_failure
+    last_failure = None
     if not tickers:
         return False
     cookies = _load_cookies()
@@ -164,26 +181,40 @@ def sync_to_tv(
                 return False
             list_id = _list_cache.get(list_name) if _list_cache else None
         if list_id is None:
-            logger.warning(
+            if not _list_cache:
+                # An expired / logged-out cookie is not a 401: TV answers the
+                # index with 200 and no lists at all (seen 2026-12-19).
+                return _fail(
+                    f"  TV sync ({list_name}): TradingView returned no lists "
+                    "at all — cookie expired or logged out; re-extract "
+                    "sessionid / sessionid_sign"
+                )
+            return _fail(
                 f"  TV sync ({list_name}): no matching list on TradingView; "
                 "create it manually with that exact name (case-sensitive)"
             )
-            return False
 
         try:
             r = c.get(f"/api/v1/symbols_list/custom/{list_id}/")
         except httpx.HTTPError as e:
-            logger.warning(f"  TV sync ({list_name}): cannot read list — {e}")
-            return False
+            return _fail(f"  TV sync ({list_name}): cannot read list — {e}")
         if r.status_code != 200:
-            logger.warning(
+            return _fail(
                 f"  TV sync ({list_name}): GET list returned {r.status_code}"
             )
-            return False
         current = set(r.json().get("symbols") or [])
 
-        to_add = sorted(desired - current)
-        to_del = [] if append_only else sorted(current - desired)
+        # Compare on the bare symbol: TV stores `NASDAQ:MU`, the scanner
+        # sends `MU`. A plain set diff would see every name as both missing
+        # and stale — a replacing sync would then empty and refill the list
+        # on every scan.
+        desired_bare = {_bare(s) for s in desired}
+        current_bare = {_bare(s) for s in current}
+        to_add = sorted(s for s in desired if _bare(s) not in current_bare)
+        to_del = (
+            [] if append_only
+            else sorted(s for s in current if _bare(s) not in desired_bare)
+        )
 
         if to_del:
             try:
@@ -205,16 +236,14 @@ def sync_to_tv(
                     json=to_add,
                 )
                 if r.status_code != 200:
-                    logger.warning(
+                    return _fail(
                         f"  TV sync ({list_name}): ADD failed "
                         f"{r.status_code} — {r.text[:200]}"
                     )
-                    return False
             except httpx.HTTPError as e:
-                logger.warning(f"  TV sync ({list_name}): ADD error — {e}")
-                return False
+                return _fail(f"  TV sync ({list_name}): ADD error — {e}")
 
-        final = len(current | desired) if append_only else len(desired)
+        final = len(current) + len(to_add) if append_only else len(desired)
         logger.info(
             f"  TV sync ({list_name}): +{len(to_add)} -{len(to_del)} "
             f"({final} symbols in list"

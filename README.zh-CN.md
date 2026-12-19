@@ -447,7 +447,9 @@ output/
 
 ### TradingView 同步
 
-可选,**默认关闭**(`[tv_sync]`)。走 TradingView 的非官方 REST API,用你的 `sessionid` cookie 认证:环境变量 `TV_SESSIONID` / `TV_SESSIONID_SIGN`,或 `~/.config/momentum-scanner/tv_cookie.json`。19 个列表要先手动建好(名字区分大小写、一字不差:18 个 Futu 分组名,外加一个独立的 `MorningGap`);找不到的名字会告警并跳过。软失败约定同 Futu。
+可选(`[tv_sync]`)。走 TradingView 的非官方 REST API,用你的 `sessionid` cookie 认证:环境变量 `TV_SESSIONID` / `TV_SESSIONID_SIGN`,或 `~/.config/momentum-scanner/tv_cookie.json`。19 个列表要先手动建好(名字区分大小写、一字不差:18 个 Futu 分组名,外加一个独立的 `MorningGap`);找不到的名字会告警并跳过。软失败约定同 Futu。
+
+**目前只开了一个列表**——`only_lists = ["GappersToday"]` 是白名单,其余映射一律跳过(否则账号里自己维护的同名 `Leaders` / `IPO` 列表会被扫描结果写进去)。`GappersToday` 放的是美股 Morning Gap 当天的票:每次扫描把当天各次扫描(盘前 + 开盘后)的并集以*替换*方式同步过去,所以新的一天第一次扫出票时,前一天的票自动清掉;当天没扫出票则列表保持原样。手动加进去的票会在下一次扫描时被移除。定时的 morning-gap 任务不读 `.env`,cookie 必须放在 `tv_cookie.json`。同步紧跟在 ntfy 推送之后执行;失败会重试一次,仍失败则发一条高优先级 ntfy(每天一次)——通常是 cookie 过期。
 
 ### TradingView 指标
 

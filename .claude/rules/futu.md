@@ -48,3 +48,38 @@ prev_close_price) / prev_close_price`. `pre_/after_change_rate` do exist.
   cloud-metrics path `hk_eod._yf_caps_fallback` asks yfinance for the names
   at the price / dollar-volume floors; no caps at all → an ERROR saying
   every Longs group and the IPO list will be empty.
+
+## TradingView sync (`tv_sync.py`)
+
+On for **one list only** since 2026-12-19 (→ decisions 2026-12-19):
+`[tv_sync].only_lists = ["GappersToday"]` is an allowlist checked in
+`_tv_sync` — keep it. `[tv_sync.lists]` still maps `Leaders`, `IPO` and the
+rest (a test needs every Longs key mapped), and the user's TradingView
+account has hand-kept lists with those very names; without the allowlist
+`enabled = true` would append scan output to them.
+
+- `GappersToday` = US morning-gap, pre-market + post-open. It is **not** in
+  `append_only_lists`: the morning-gap path syncs
+  `_morning_gap_day_tickers` (union of the day's `<date>_MorningGap*.txt`
+  plus the current scan), so the list is the whole day and yesterday's
+  names leave on the first scan of a new day that finds something. Passing
+  the single scan instead would drop the pre-market names at +1.
+- `sync_to_tv` diffs on the **bare** symbol (`_bare`): TV stores
+  `NASDAQ:MU`, the scanner sends `MU`. A plain set diff makes a replacing
+  sync empty and refill the list every scan.
+- `run_morning_gap.sh` loads no `.env`, so the scheduled path can only
+  authenticate from `~/.config/momentum-scanner/tv_cookie.json`.
+- **The sync runs after the ntfy push, never before it**
+  (`_tv_sync_morning_gap`): the push is the time-critical one and must not
+  wait on TV's API. It runs on every in-window scan, fresh names or not, so
+  the next scan repairs a sync that failed.
+- **A failed sync is retried once (3s), then alerts**: `notify_tv_sync_failed`,
+  high priority, once per day (`state/tv_sync_failed_alerted_<date>.txt`,
+  written after a successful POST, 2-day cleanup), reason from
+  `tv_sync.last_failure`. Soft-fail alone left an expired cookie as a WARNING
+  in a log nobody watches. **An expired cookie is not a 401** — TV answers
+  the list index with 200 and no lists; `sync_to_tv` reports that as a
+  cookie problem, not as "list missing".
+- TV stores whatever it is sent, unvalidated (a nonsense symbol returns 200
+  and sits in the list), so an ADD never fails for one bad ticker.
+

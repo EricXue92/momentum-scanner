@@ -34,6 +34,7 @@ from futu_sync import (
     pre_market_gap_futu,
     sync_to_futu,
 )
+import tv_sync
 from tv_sync import sync_to_tv
 from cleanup import cleanup_old_outputs
 import gap_bars_cache
@@ -45,6 +46,7 @@ from notify import (
     notify_on_battery,
     notify_opend_down,
     notify_scan_stalled,
+    notify_tv_sync_failed,
 )
 from power import asleep_seconds, power_status
 from rs_rating import fetch_rs_table, filter_by_rs
@@ -91,26 +93,72 @@ def _futu_sync(config: dict, key: str, tickers: list[str], market: str) -> None:
     )
 
 
-def _tv_sync(config: dict, key: str, tickers: list[str], market: str) -> None:
+def _tv_sync(config: dict, key: str, tickers: list[str], market: str) -> bool | None:
     """Sync to TradingView if [tv_sync] is enabled — silent no-op otherwise.
     Same empty-list contract as _futu_sync (don't clobber the existing list).
     Independent from Futu sync: TV failure does not affect Futu and vice
-    versa; both are soft side effects."""
+    versa; both are soft side effects.
+
+    Returns True / False for a sync that was attempted (False = the list was
+    not updated, reason in `tv_sync.last_failure`), None when there was
+    nothing to do (off, unmapped, outside `only_lists`, empty)."""
     if not tickers:
-        return
+        return None
     tv_cfg = config.get("tv_sync") or {}
     if not tv_cfg.get("enabled", False):
-        return
+        return None
     list_name = (tv_cfg.get("lists") or {}).get(key)
     if not list_name:
-        return
+        return None
+    # only_lists: an allowlist of TV list names. The mapping below it carries
+    # names the user also keeps by hand on TradingView (Leaders, IPO), so
+    # turning TV sync on for one list must not start writing into those.
+    only_lists = set(tv_cfg.get("only_lists") or [])
+    if only_lists and list_name not in only_lists:
+        return None
     append_only_lists = set(tv_cfg.get("append_only_lists") or [])
-    sync_to_tv(
+    return sync_to_tv(
         tickers,
         list_name,
         market,  # type: ignore[arg-type]
         append_only=list_name in append_only_lists,
     )
+
+
+# One retry, a few seconds on: a dropped connection is gone by then, and the
+# next scan is at most 10 minutes away for anything that is not.
+_TV_SYNC_RETRY_DELAY_SEC = 3.0
+
+
+def _tv_sync_morning_gap(
+    config: dict,
+    key: str,
+    us_output_dir: Path,
+    today: str,
+    tickers: list[str],
+    output_dir: Path,
+) -> None:
+    """Put the day's US morning-gap names on the TradingView list.
+
+    Sends `_morning_gap_day_tickers` — the whole day, not this scan — because
+    the list is a replacing sync. A failed sync is retried once; if that
+    fails too the user gets an ntfy (once a day): the names were just pushed
+    to their phone and the list they would open is behind. Never raises —
+    it must not turn a finished scan into a failed run."""
+    try:
+        day = _morning_gap_day_tickers(us_output_dir, today, tickers)
+        ok = _tv_sync(config, key, day, "US")
+        if ok is False:
+            time.sleep(_TV_SYNC_RETRY_DELAY_SEC)
+            day = _morning_gap_day_tickers(us_output_dir, today, tickers)
+            ok = _tv_sync(config, key, day, "US")
+        if ok is False:
+            list_name = ((config.get("tv_sync") or {}).get("lists") or {}).get(key)
+            notify_tv_sync_failed(
+                list_name or key, tv_sync.last_failure, config, output_dir, today
+            )
+    except Exception as e:
+        logger.warning(f"[Morning Gap] TV sync failed: {e}")
 
 
 def _alert_if_opend_down(
@@ -2605,6 +2653,25 @@ def _gap_scan_stem(offset_min: int, *, hk: bool = False) -> str:
     return f"MorningGap{offset_min}"
 
 
+def _morning_gap_day_tickers(
+    us_output_dir: Path, today: str, current: list[str]
+) -> list[str]:
+    """Every US morning-gap name of `today`: the union of the day's per-scan
+    files (`<today>_MorningGap*.txt`, pre-market and post-open) plus the
+    scan that just ran. This is what the TradingView list gets, so a
+    non-append list holds the whole day's gappers and yesterday's drop out
+    on the first scan of a new day that finds something. Reads either file
+    format (comma or newline); an unreadable file is skipped."""
+    names = set(current)
+    for path in us_output_dir.glob(f"{today}_MorningGap*.txt"):
+        try:
+            text = path.read_text()
+        except OSError:
+            continue
+        names.update(t for t in re.split(r"[,\s]+", text) if t)
+    return sorted(names)
+
+
 def _write_webull(tickers: list[str], dated_path: Path, output_dir: Path) -> None:
     """Mirror tickers as newline-separated .txt under output/Webull/{market}/.
     Webull's "Upload as File" only recognizes one ticker per line — comma-
@@ -3336,7 +3403,6 @@ def main() -> int:
         )
         _write_webull(sorted_tickers, dated, output_dir)
         _futu_sync(config, futu_key, sorted_tickers, "US")
-        _tv_sync(config, futu_key, sorted_tickers, "US")
         fresh, promoted = _morning_gap_classify(
             today, sorted_tickers, output_dir, is_pre, persist=False
         )
@@ -3357,6 +3423,14 @@ def main() -> int:
                 "[Morning Gap] ntfy push failed — seen set not updated, "
                 "the next scan pushes these names again"
             )
+
+        # TradingView (GappersToday) right after the push, never before it:
+        # the ntfy is the time-critical one and must not wait on TV's API
+        # (4 requests, 15s timeout each when it hangs). Runs on every scan,
+        # fresh names or not, so a sync that failed is repaired by the next.
+        _tv_sync_morning_gap(
+            config, futu_key, us_output_dir, today, sorted_tickers, output_dir
+        )
 
         if is_pre and fresh and notified:
             snapshot_rows = _fetch_snapshot_rows(

@@ -244,6 +244,50 @@ def notify_opend_down(
         logger.warning(f"[Notify] could not write {marker.name}: {e}")
 
 
+def notify_tv_sync_failed(
+    list_name: str, reason: str | None, config: dict, output_dir: Path, today: str
+) -> None:
+    """Push a high-priority ntfy alert when a TradingView list sync failed.
+
+    TV sync is soft-fail and rides an unofficial API on a browser cookie: an
+    expired cookie would otherwise leave the list stale behind a WARNING in
+    the launchd log while the morning-gap pushes keep arriving. Fires **once
+    per day** — the marker `state/tv_sync_failed_alerted_<today>.txt` is
+    written only after a successful POST, so a failed push is retried by the
+    next scan.
+    """
+    notify_cfg = config.get("notify") or {}
+    if not notify_cfg.get("enabled", False):
+        return
+
+    topic = _topic(notify_cfg)
+    if not topic:
+        logger.warning("[Notify] ntfy_topic missing for TV-sync alert")
+        return
+
+    marker = output_dir / "state" / f"tv_sync_failed_alerted_{today}.txt"
+    try:
+        if marker.exists():
+            return
+    except OSError:
+        pass
+
+    server = notify_cfg.get("ntfy_server", "https://ntfy.sh").rstrip("/")
+    title = f"TV sync FAILED: {list_name} not updated"
+    body = (
+        f"{reason or 'unknown error'}. The scan itself ran — only the "
+        "TradingView list is behind. If the cookie expired, update "
+        "~/.config/momentum-scanner/tv_cookie.json."
+    )
+    if not _ntfy_post(server, topic, title, body, priority="high"):
+        return
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(f"{list_name}\n")
+    except OSError as e:
+        logger.warning(f"[Notify] could not write {marker.name}: {e}")
+
+
 def notify_on_battery(
     mode: str, percent: int | None, config: dict, output_dir: Path, today: str
 ) -> None:

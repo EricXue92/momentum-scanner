@@ -972,7 +972,11 @@ hk_morning_gap        = "HKMorningGap"
 # Cookie 过期同样 soft-fail (跟 Futu OpenD 不可达同语义),
 # 不会阻塞主流程。
 [tv_sync]
-enabled = false
+enabled = true
+# only_lists: 白名单 —— 非空时只同步这里列出的 TV 列表, 其余映射一律跳过。
+# 2026-12-19 起只开 GappersToday: 下面的映射里有 Leaders / IPO 这些名字, 而 TV 账号上
+# 有同名的手工列表, 不加白名单会被扫描结果写进去。留空 / 删掉 = 同步全部映射。
+only_lists = ["GappersToday"]
 # append_only_lists: 跟 [futu].append_only_groups 同语义 — 只 ADD 不 DEL,
 # 跨日累积。建议跟 Futu 那边保持一致避免行为分裂。
 append_only_lists = [
@@ -988,10 +992,14 @@ append_only_lists = [
 # --- 美股 ---
 longs_the_setup    = "TheSetup"
 # 与 Futu 不同: TV 上 MorningGap 跟 EarningsGap 拆开 (Futu 那边三者并入
-# EarningsGap)。morning_gap 和 morning_gap_pre 合并到同一个 MorningGap。
+# EarningsGap)。morning_gap 和 morning_gap_pre 合并到同一个列表。
+# GappersToday (2026-12-19): 美股 Morning Gap 当天各次扫描 (盘前 + 开盘后) 的并集。
+# 刻意不放进 append_only_lists —— 每次同步用"当天累计"替换列表内容, 所以新的一天
+# 第一次扫出票时, 前一天的票自动清掉; 当天没扫出票则保留前一天的。
+# 注意: 手动加进这个列表的票会在下一次扫描时被移除。
 longs_earnings_gap = "EarningsGap"
-morning_gap        = "MorningGap"
-morning_gap_pre    = "MorningGap"
+morning_gap        = "GappersToday"
+morning_gap_pre    = "GappersToday"
 longs_high_volume  = "HighVolume"
 longs_gap_up       = "GapUp"
 longs_new_high_52w = "NewHigh52W"

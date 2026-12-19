@@ -1,0 +1,286 @@
+"""TradingView GappersToday: 美股 Morning Gap 当天累计的票, 新的一天自动换掉前一天的。"""
+
+import main
+import tv_sync
+
+
+# --- _tv_sync: [tv_sync].only_lists 白名单 ---
+
+def _tv_cfg(**extra):
+    return {
+        "tv_sync": {
+            "enabled": True,
+            "lists": {"morning_gap": "GappersToday", "leaders": "Leaders"},
+            "append_only_lists": ["Leaders"],
+            **extra,
+        }
+    }
+
+
+def _capture_tv(monkeypatch):
+    calls = []
+
+    def fake_sync(tickers, list_name, market, append_only=False):
+        calls.append((list(tickers), list_name, append_only))
+        return True
+
+    monkeypatch.setattr(main, "sync_to_tv", fake_sync)
+    return calls
+
+
+def test_only_lists_blocks_every_other_mapped_list(monkeypatch):
+    """用户在 TV 上有手工维护的同名列表 (Leaders / IPO): 白名单之外的一律不碰。"""
+    calls = _capture_tv(monkeypatch)
+    cfg = _tv_cfg(only_lists=["GappersToday"])
+    main._tv_sync(cfg, "leaders", ["AAPL"], "US")
+    assert calls == []
+
+
+def test_only_lists_lets_the_listed_one_through_as_a_replacing_sync(monkeypatch):
+    calls = _capture_tv(monkeypatch)
+    cfg = _tv_cfg(only_lists=["GappersToday"])
+    main._tv_sync(cfg, "morning_gap", ["AMD", "MU"], "US")
+    assert calls == [(["AMD", "MU"], "GappersToday", False)]
+
+
+def test_only_lists_unset_syncs_every_mapped_list(monkeypatch):
+    calls = _capture_tv(monkeypatch)
+    main._tv_sync(_tv_cfg(), "leaders", ["AAPL"], "US")
+    assert calls == [(["AAPL"], "Leaders", True)]
+
+
+# --- _morning_gap_day_tickers: 当天各次扫描的并集 ---
+
+def test_day_tickers_union_todays_scans_and_the_current_one(tmp_path):
+    (tmp_path / "2026_12_21_MorningGapPre20.txt").write_text("AMD,MU\n")
+    (tmp_path / "2026_12_21_MorningGap5.txt").write_text("MU\nNVDA\n")  # newline fmt
+    got = main._morning_gap_day_tickers(tmp_path, "2026_12_21", ["TSLA"])
+    assert got == ["AMD", "MU", "NVDA", "TSLA"]
+
+
+def test_day_tickers_ignore_other_days_and_other_scans(tmp_path):
+    (tmp_path / "2026_12_18_MorningGap5.txt").write_text("OLD\n")       # 前一天
+    (tmp_path / "2026_12_21_GapUp.txt").write_text("EODNAME\n")        # EOD 组
+    (tmp_path / "2026_12_21_HKMorningGap10.txt").write_text("HKEX:5\n")  # 港股
+    got = main._morning_gap_day_tickers(tmp_path, "2026_12_21", ["MU"])
+    assert got == ["MU"]
+
+
+def test_day_tickers_empty_when_nothing_was_found_today(tmp_path):
+    (tmp_path / "2026_12_18_MorningGap5.txt").write_text("OLD\n")
+    assert main._morning_gap_day_tickers(tmp_path, "2026_12_21", []) == []
+
+
+# --- tv_sync.sync_to_tv: 按裸代码比对 (TV 存的是 NASDAQ:MU, 我们给的是 MU) ---
+
+class _Resp:
+    def __init__(self, payload, status_code=200):
+        self._payload = payload
+        self.status_code = status_code
+        self.text = ""
+
+    def json(self):
+        return self._payload
+
+
+class _FakeClient:
+    def __init__(self, symbols):
+        self.symbols = symbols
+        self.posts = []
+        self.headers = {}
+        self.cookies = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get(self, url):
+        if url.endswith("/custom/"):
+            return _Resp([{"name": "GappersToday", "id": 7}])
+        return _Resp({"symbols": list(self.symbols)})
+
+    def post(self, url, json=None):
+        self.posts.append((url.rstrip("/").rsplit("/", 1)[-1], list(json)))
+        return _Resp({})
+
+
+def _fake_tv(monkeypatch, symbols):
+    client = _FakeClient(symbols)
+    monkeypatch.setattr(tv_sync, "_cookies", {"sessionid": "x", "sessionid_sign": "y"})
+    monkeypatch.setattr(tv_sync, "_list_cache", None)
+    monkeypatch.setattr(tv_sync, "_client", lambda cookies: client)
+    return client
+
+
+def test_replacing_sync_removes_only_stale_names_and_adds_only_new_ones(monkeypatch):
+    """昨天的 OLD 删掉, 今天新出的 AMD 加上, 已经在列表里的 MU 不动 ——
+    不是每次扫描都把整个列表清空重加。"""
+    client = _fake_tv(monkeypatch, ["NASDAQ:MU", "NYSE:OLD"])
+    assert tv_sync.sync_to_tv(["AMD", "MU"], "GappersToday", "US") is True
+    assert client.posts == [("remove", ["NYSE:OLD"]), ("append", ["AMD"])]
+
+
+def test_replacing_sync_with_nothing_to_change_posts_nothing(monkeypatch):
+    client = _fake_tv(monkeypatch, ["NASDAQ:MU", "NASDAQ:AMD"])
+    assert tv_sync.sync_to_tv(["AMD", "MU"], "GappersToday", "US") is True
+    assert client.posts == []
+
+
+# --- 同步失败: 重试一次, 仍失败则 ntfy 告警 (每天一次) ---
+
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from cleanup import cleanup_old_outputs
+from notify import notify_tv_sync_failed
+
+_NOTIFY_CFG = {"notify": {"enabled": True, "ntfy_topic": "t"}}
+_TODAY = "2026_12_21"
+
+
+def _gap_cfg():
+    return {
+        **_NOTIFY_CFG,
+        "tv_sync": {
+            "enabled": True,
+            "only_lists": ["GappersToday"],
+            "lists": {"morning_gap": "GappersToday", "morning_gap_pre": "GappersToday"},
+            "append_only_lists": [],
+        },
+    }
+
+
+def _scripted_sync(monkeypatch, results):
+    """sync_to_tv 依次返回 results 里的值; 记录每次收到的票。"""
+    calls = []
+    outcomes = list(results)
+
+    def fake_sync(tickers, list_name, market, append_only=False):
+        calls.append(list(tickers))
+        return outcomes.pop(0)
+
+    monkeypatch.setattr(main, "sync_to_tv", fake_sync)
+    monkeypatch.setattr(main, "_TV_SYNC_RETRY_DELAY_SEC", 0)
+    return calls
+
+
+def test_tv_sync_reports_whether_the_write_happened(monkeypatch):
+    _scripted_sync(monkeypatch, [True, False])
+    cfg = _gap_cfg()
+    assert main._tv_sync(cfg, "morning_gap", ["MU"], "US") is True
+    assert main._tv_sync(cfg, "morning_gap", ["MU"], "US") is False
+    assert main._tv_sync(cfg, "leaders", ["MU"], "US") is None       # 没映射 / 白名单外
+    assert main._tv_sync(cfg, "morning_gap", [], "US") is None       # 空列表
+
+
+def test_morning_gap_tv_sync_sends_the_days_union(monkeypatch, tmp_path):
+    (tmp_path / f"{_TODAY}_MorningGapPre20.txt").write_text("AMD,MU\n")
+    calls = _scripted_sync(monkeypatch, [True])
+    with patch("main.notify_tv_sync_failed") as alert:
+        main._tv_sync_morning_gap(
+            _gap_cfg(), "morning_gap", tmp_path, _TODAY, ["NVDA"], tmp_path
+        )
+    assert calls == [["AMD", "MU", "NVDA"]]
+    alert.assert_not_called()
+
+
+def test_morning_gap_tv_sync_retries_once_and_stays_quiet_when_the_retry_works(
+    monkeypatch, tmp_path
+):
+    calls = _scripted_sync(monkeypatch, [False, True])
+    with patch("main.notify_tv_sync_failed") as alert:
+        main._tv_sync_morning_gap(
+            _gap_cfg(), "morning_gap", tmp_path, _TODAY, ["MU"], tmp_path
+        )
+    assert calls == [["MU"], ["MU"]]
+    alert.assert_not_called()
+
+
+def test_morning_gap_tv_sync_alerts_when_both_attempts_fail(monkeypatch, tmp_path):
+    calls = _scripted_sync(monkeypatch, [False, False])
+    monkeypatch.setattr(tv_sync, "last_failure", "list index returned 403")
+    with patch("main.notify_tv_sync_failed") as alert:
+        main._tv_sync_morning_gap(
+            _gap_cfg(), "morning_gap", tmp_path, _TODAY, ["MU"], tmp_path
+        )
+    assert len(calls) == 2
+    assert alert.call_count == 1
+    list_name, reason = alert.call_args.args[:2]
+    assert list_name == "GappersToday"
+    assert "403" in reason
+
+
+def test_morning_gap_tv_sync_never_raises(monkeypatch, tmp_path):
+    """同步是附带动作: 它炸了也不能让扫描进程以失败退出。"""
+    def boom(*a, **k):
+        raise RuntimeError("tv exploded")
+
+    monkeypatch.setattr(main, "sync_to_tv", boom)
+    main._tv_sync_morning_gap(
+        _gap_cfg(), "morning_gap", tmp_path, _TODAY, ["MU"], tmp_path
+    )
+
+
+def test_expired_cookie_is_recorded_as_the_failure_reason(monkeypatch):
+    client = _fake_tv(monkeypatch, [])
+    client.get = lambda url: _Resp([], status_code=403)
+    assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is False
+    assert "403" in tv_sync.last_failure
+
+
+def test_a_successful_sync_clears_the_previous_failure_reason(monkeypatch):
+    _fake_tv(monkeypatch, ["NASDAQ:MU"])
+    monkeypatch.setattr(tv_sync, "last_failure", "stale reason")
+    assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is True
+    assert tv_sync.last_failure is None
+
+
+def test_alert_is_high_priority_and_names_list_and_reason(tmp_path: Path):
+    with patch("notify._ntfy_post", return_value=True) as post:
+        notify_tv_sync_failed(
+            "GappersToday", "list index returned 403", _NOTIFY_CFG, tmp_path, _TODAY
+        )
+    _server, _topic, title, body = post.call_args.args
+    assert "GappersToday" in title
+    assert "403" in body
+    assert post.call_args.kwargs["priority"] == "high"
+    title.encode("ascii")  # goes into an HTTP header
+
+
+def test_alert_fires_once_per_day(tmp_path: Path):
+    with patch("notify._ntfy_post", return_value=True) as post:
+        for _ in range(3):  # 11 scans against a dead cookie → one banner
+            notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+        notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, "2026_12_22")
+    assert post.call_count == 2
+
+
+def test_failed_alert_post_is_retried_by_the_next_scan(tmp_path: Path):
+    with patch("notify._ntfy_post", return_value=False):
+        notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+    with patch("notify._ntfy_post", return_value=True) as post:
+        notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+    assert post.call_count == 1
+
+
+def test_cleanup_ages_out_the_alert_marker(tmp_path: Path):
+    state = tmp_path / "state"
+    state.mkdir()
+    for d in ("2026_12_21", "2026_12_20", "2026_12_19"):
+        (state / f"tv_sync_failed_alerted_{d}.txt").write_text("x")
+    cleanup_old_outputs(tmp_path, date(2026, 12, 21))
+    assert (state / "tv_sync_failed_alerted_2026_12_21.txt").exists()
+    assert not (state / "tv_sync_failed_alerted_2026_12_19.txt").exists()
+
+
+def test_logged_out_session_is_reported_as_a_cookie_problem(monkeypatch):
+    """实测 (2026-12-19): cookie 失效时 TV 不返回 401/403, 而是 200 + 空的列表索引。
+    告警里必须说"cookie 过期", 而不是让人去手动建一个本来就存在的列表。"""
+    client = _fake_tv(monkeypatch, [])
+    client.get = lambda url: _Resp([])
+    assert tv_sync.sync_to_tv(["MU"], "GappersToday", "US") is False
+    assert "cookie" in tv_sync.last_failure.lower()
+    assert "create it manually" not in tv_sync.last_failure

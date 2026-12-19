@@ -1098,3 +1098,37 @@ Longs `.txt` file stems come from the group mapping. Key unset = sync on, so
 deleting the line restores the old behavior. TradingView sync, the `.txt` /
 Webull files and the OpenD-down alert are untouched — OpenD is still needed
 for data. — `.claude/rules/futu.md`.
+
+### 2026-12-19 — TradingView: US morning-gap names into `GappersToday`
+User, hours after switching Futu sync off: "把这个 ntfy里的定时通知：Morning
+Gap 扫描出来的股票,自动加入到 GappersToday 列表". Asked for scope and
+retention, they chose US only and "只保留当天的". `[tv_sync].enabled` is on
+again, `morning_gap` / `morning_gap_pre` map to `GappersToday` (was
+`MorningGap`), and the list is left out of `append_only_lists`: each US scan
+syncs the union of the day's scan files, so the list is the day's gappers and
+the previous day's go on the first scan that finds something (no hits → the
+list stays as it was). Three things came with it. `only_lists` — the mapping
+names `Leaders` and `IPO`, and the user's account has hand-kept lists called
+exactly that; enabling TV sync without an allowlist would have appended scan
+output to them. `sync_to_tv` now diffs on the bare symbol — TV returns
+`NASDAQ:MU`, we send `MU`, and until now every list was append-only so the
+mismatch only cost a redundant ADD; with a replacing sync it would empty and
+refill the list on each of the 11 scans. And the list itself was created
+through the TradingView MCP (id 360562653), since `tv_sync` never creates
+lists. The cookie file (`~/.config/momentum-scanner/tv_cookie.json`, 600)
+did not exist on this machine — the morning-gap wrapper loads no `.env`, so
+it is the scheduled path's only credential — and was added the same day.
+Checked live against the 2026-12-18 scans: `+23 -0`, a repeat `+0 -0`, one
+name dropped and restored `+0 -1` / `+1 -0`. TV keeps a symbol added bare as
+bare (`AKAM`), so in this list both sides of the diff are bare anyway.
+User, on the commit: "一定要保证ntfy里的股票能够实时更新过来". A soft-fail
+sync on an unofficial API cannot be guaranteed to succeed, so the guarantee
+is that a miss is repaired or reported. The sync moved to right after the
+ntfy push (it sat before it, where a hanging TV API would have held the push
+up to 60s), runs on every in-window scan, retries once after 3s, and a
+second failure sends a high-priority ntfy once a day with the reason. Probed
+live for this: a logged-out cookie gets a 200 with an empty list index, not
+a 401, so that case is worded as a cookie problem; TV stores any symbol it
+is sent without validating it, so one odd ticker cannot fail a batch; and
+the launchd environment (no proxy variables) reaches TV in 0.4s.
+— `.claude/rules/futu.md`, TradingView section.

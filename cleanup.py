@@ -74,6 +74,9 @@ _RETENTION_RULES: tuple[_Rule, ...] = (
     # On-battery ntfy marker (notify.notify_on_battery) — one alert per day.
     _Rule("state", re.compile(rf"^on_battery_alerted_{_DATE_U}\.txt$"),
           "%Y_%m_%d", 2),
+    # TV-sync-failed ntfy marker (notify.notify_tv_sync_failed) — one alert per day.
+    _Rule("state", re.compile(rf"^tv_sync_failed_alerted_{_DATE_U}\.txt$"),
+          "%Y_%m_%d", 2),
     # Finviz-broken ntfy marker (notify.notify_finviz_broken) — one alert per day.
     _Rule("state", re.compile(rf"^finviz_broken_alerted_{_DATE_U}\.txt$"),
           "%Y_%m_%d", 2),
