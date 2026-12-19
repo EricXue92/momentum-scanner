@@ -48,7 +48,7 @@
 | HKEX 股票名單            | 港股主板 universe(約 2,400 隻)                                                                                |
 | stockanalysis.com        | ETF 成分股,用於 `3M强:` 一行(兜底:yfinance 前十大持倉)                                                      |
 
-結果寫成帶日期的 `.txt` 自選列表(TradingView 用逗號分隔,Webull 用換行分隔),並自動同步到 Futu 分組;TradingView 列表同步為可選項。LLM 研究報告可按需手動生成([每日自動生成已關閉](#llm-報告))。
+結果寫成帶日期的 `.txt` 自選列表(TradingView 用逗號分隔,Webull 用換行分隔);Futu 分組同步與 TradingView 列表同步為可選項(Futu 同步目前已關閉)。LLM 研究報告可按需手動生成([每日自動生成已關閉](#llm-報告))。
 
 ## 快速開始
 
@@ -433,7 +433,9 @@ output/
 
 ### Futu 同步
 
-每次寫完自選列表後觸發(`[futu]`)。軟失敗:出錯只記 warning,絕不阻塞 `.txt` 輸出;空結果絕不清空分組。
+**目前已關閉**(`[futu].sync_watchlists = false`):掃描不再往 Futu 分組裡加票,分組裡已有的票不動。改回 `true` 即恢復——不要用 `enabled = false` 來關,它還會關掉 Futu 資料取得(Morning Gap 快照、市值)。
+
+開啟時,每次寫完自選列表後觸發(`[futu]`)。軟失敗:出錯只記 warning,絕不阻塞 `.txt` 輸出;空結果絕不清空分組。
 
 1. 啟動 [FutuOpenD](https://openapi.futunn.com/futu-api-doc/intro/intro.html) 並登錄(默認 `127.0.0.1:11111`)。
 2. 在 Futu 客戶端裡手動建好 18 個自定義分組(API 不能新建分組):

@@ -897,6 +897,11 @@ adr_bypass_min_percent = 3.5
 enabled = true
 host = "127.0.0.1"
 port = 11111
+# sync_watchlists: 是否把扫描结果自动写进牛牛自选分组 (美股 + 港股, EOD + morning-gap 全部)。
+# 2026-12-19 起关闭 —— 分组里已有的票不动, 只是不再自动添加。改回 true (或删掉这行) 即恢复。
+# 不要用 enabled = false 来关同步: enabled 还管着 Futu 行情 / 市值 / 盘前发现等数据获取。
+# 下面的 [futu.groups] 也要保留: Longs 各组的 .txt 文件名取自这里的映射。
+sync_watchlists = false
 # append_only_groups: 扫描只 ADD 不 DEL，与跨日 master 'seen' 文件配对
 # (每个票首次出现进且仅进一个组，Futu 组单调累积)。组太满时在客户端手动清空
 # (Futu 上限: 非交易户 500/组，活跃交易户 2000)。

@@ -14,6 +14,12 @@ paths:
 Loaded only when working with the files above (moved out of the root
 `CLAUDE.md` on 2026-11-04). Incident history: `docs/decisions.md`.
 
+**Currently OFF** (`[futu].sync_watchlists = false`, → decisions 2026-12-19):
+`_futu_sync` returns before any group write, every market and mode. The switch
+is its own key on purpose — `[futu].enabled` also gates the Futu *data* paths
+(morning-gap discovery, market caps), and `[futu.groups]` must stay mapped
+because the Longs `.txt` file stems are read from it. Key unset = sync on.
+
 Soft side-effect — logs a warning on failure, never raises. No-op when disabled /
 unmapped / empty tickers (an empty `.txt` must not wipe the existing group).
 Diff-based (one DEL + one ADD max). Append-only groups skip DEL and accumulate.

@@ -1086,3 +1086,15 @@ the run (which adds today's new names — a new name firing two event groups
 must not read as a repeat). Still read-only for the master; each group's own
 `.txt` is unchanged; a master name that only sits at a 52-week high still
 stays out. `Repeat.txt` gets somewhat longer. — Invariants / EOD Repeat.
+
+### 2026-12-19 — Futu group sync switched off
+User: "现在不需要给futu的list里面 自动添加扫描出来的股票了". New key
+`[futu].sync_watchlists = false`; `_futu_sync` returns before any write, so no
+scan (US or HK, EOD or morning-gap) adds to a Futu group any more. Names
+already in the groups are left alone. A separate key, not `enabled = false`
+and not emptying `[futu.groups]`: `enabled` also gates the Futu data paths
+(morning-gap discovery, market caps, the short-setups cap check), and the
+Longs `.txt` file stems come from the group mapping. Key unset = sync on, so
+deleting the line restores the old behavior. TradingView sync, the `.txt` /
+Webull files and the OpenD-down alert are untouched — OpenD is still needed
+for data. — `.claude/rules/futu.md`.

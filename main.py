@@ -64,11 +64,18 @@ def _log_section(title: str) -> None:
 def _futu_sync(config: dict, key: str, tickers: list[str], market: str) -> None:
     """Sync to Futu if [futu] is enabled in config — silent no-op otherwise.
     Empty `tickers` is also a no-op: today's screen produced nothing, so we
-    leave the existing Futu group alone instead of clearing it."""
+    leave the existing Futu group alone instead of clearing it.
+
+    `[futu].sync_watchlists = false` turns off only this write. `enabled`
+    cannot be used for that: it also gates the Futu data paths (morning-gap
+    discovery, market caps), and `[futu.groups]` must stay mapped because the
+    Longs file stems are read from it."""
     if not tickers:
         return
     futu_cfg = config.get("futu") or {}
     if not futu_cfg.get("enabled", False):
+        return
+    if not futu_cfg.get("sync_watchlists", True):
         return
     group_name = (futu_cfg.get("groups") or {}).get(key)
     if not group_name:

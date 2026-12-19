@@ -48,7 +48,7 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 | HKEX stock list          | HK main-board universe (~2,400 names)                                                                                                            |
 | stockanalysis.com        | ETF constituents for the `Strongest holdings` line (fallback: yfinance top 10)                                                                   |
 
-Results are written as dated `.txt` watchlists (TradingView comma-separated, Webull newline-separated) and auto-synced to Futu groups; TradingView list sync is optional. LLM research reports are available on demand ([daily generation is off](#llm-reports)).
+Results are written as dated `.txt` watchlists (TradingView comma-separated, Webull newline-separated) Futu group sync and TradingView list sync are optional (Futu sync is currently off). LLM research reports are available on demand ([daily generation is off](#llm-reports)).
 
 ## Quick Start
 
@@ -433,7 +433,9 @@ output/
 
 ### Futu Sync
 
-Fires after every watchlist write (`[futu]`). Soft-fail: a failure logs a warning and never blocks `.txt` output; an empty result never wipes a group.
+**Currently off** (`[futu].sync_watchlists = false`): scans no longer add names to the Futu groups, and what is already in them is left alone. Set it to `true` to turn it back on — do not use `enabled = false` for this, which also turns off the Futu data paths (morning-gap snapshots, market caps).
+
+When on, it fires after every watchlist write (`[futu]`). Soft-fail: a failure logs a warning and never blocks `.txt` output; an empty result never wipes a group.
 
 1. Start [FutuOpenD](https://openapi.futunn.com/futu-api-doc/intro/intro.html) and log in (default `127.0.0.1:11111`).
 2. Create the 18 custom groups by hand in the Futu client (the API cannot create groups):
