@@ -187,7 +187,7 @@ Names already in the cross-day master that **re-fire an event group today** (The
 
 ### ETF Strength Ranking
 
-A daily sector / theme rotation view: a fixed list of 64 ETFs (US sectors and themes) ranked by strength relative to SPY, over three windows at once — 3, 6 and 12 months. The result is a web page, rebuilt after every US close:
+A daily sector / theme rotation view: a fixed list of 68 ETFs (US sectors and themes) ranked by strength relative to SPY, over three windows at once — 3, 6 and 12 months. The result is a web page, rebuilt after every US close:
 
 **<https://ericxue92.github.io/momentum-scanner/>**
 

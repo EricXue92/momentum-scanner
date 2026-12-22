@@ -1164,3 +1164,38 @@ bypass now relaxes $100M → $20M (the knobs are unchanged, so the MBX case of
 2026-12-10 is still kept), and the leaders floor is also a retention floor —
 names on `ETF_rs_leaders.txt` between $50M and $100M are pruned at the next
 us-eod. — Invariants / morning-gap bullet, ETF rule.
+
+### 2026-12-22 — ETF list: CHIP, COOL, IAI, BETZ added (64 → 68)
+User brought eleven candidates and asked whether they were needed; all were
+checked against their top-25 holdings (stockanalysis, 2026-12-22) and ranked
+with the list on the 2026-12-21 close. The user took four. **CHIP**
+半导体设备与先进封装 (REX AI Chipmaking, VettaFi AI Chipmaking Index, modified
+cap weight, listed 2026-09-23): front-end equipment (KLAC, ASML, AMAT, LRCX,
+Tokyo Electron, ASM), test (Advantest, TER) and packaging (ASX, BESI, Disco,
+AMKR, KLIC) — the equipment row next to SMH / SMHX / DRAM. It had 63 bars
+that day, so its 3M rank starts with the 2026-12-22 close. **COOL** AI
+散热与电源管理 (VegaShares, active, listed 2026-08-13): thermal names (VRT and
+the Taiwan fan / cold-plate makers, held through swaps) plus power chips
+(AEIS, MPWR, NVTS, VICR, POWI); POW / GRID are grid-level and DTCR is REITs.
+3M only until 2027. **IAI** 券商与证券交易所 (iShares, DJ US Select Investment
+Services, cap weight): GS + MS + SCHW ~42%, exchanges, and ~19% ratings /
+data names (SPGI, MSCI, MCO, FDS, MORN); all US-listed — the capital-markets
+row XLF / KRE / KIE / FINX did not give. **BETZ** 体育博彩与在线博彩 (Roundhill,
+active): pure, but EVO / FLUT / DKNG are swap lines without a ticker on the
+holdings page, so its `3M强:` pool is only SGHC / SRAD / RSI / GENI. Ranks
+among the list as it now stands, 3M / 6M / 12M: IAI 37 / 32 / 37, BETZ 39 /
+43 / 50, COOL 61 / – / – — none near the top 10, nothing feeds the leaders
+master yet. **Offered and not taken:** ESPO (8 / 3 / 11 in the pool, would
+have entered the 3M top 10; ~30% US names), CGW in place of PHO (PHO is about
+a third lab-instrument and software names — IDXX, WAT, A, ROP, TRMB, BSY —
+as on 2026-12-04), AIFR (the only foundry fund; Samsung + Intel ~37–40%),
+HYDR (pure, weak, BE already in ICLN), and CCML / NIKL / FAN (pure enough,
+but with no or almost no US-listed constituents, so no `3M强:` line and
+nothing to trade). Also asked: rename FCG to 天然气勘探与开采 — advised
+against, the row keeps 油气勘探开采: the fund is called Natural Gas, but its top
+25 is ~53% oil-weighted E&P against ~21% gas-weighted (EXE, EQT, AR, CNX,
+GPOR, NFG, Woodside) and ~10% midstream. Holdings, weighting, `names_en`
+and `terms_en` lines added in the same change; the English view was checked
+offline (`translations`: no ticker left showing Chinese). A full scratch
+page build was started and stopped: Yahoo was rate-limiting the constituent
+batches that afternoon. — ETF section.
