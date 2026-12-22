@@ -162,7 +162,7 @@ def test_config_exposes_dollar_volume_bypass_knobs():
     root = Path(__file__).resolve().parent.parent
     cfg = tomllib.loads((root / "config.toml").read_text(encoding="utf-8"))
     s = cfg["morning_gap"]
-    assert s["min_dollar_volume"] == 50_000_000
+    assert s["min_dollar_volume"] == 100_000_000
     assert s["dollar_volume_bypass_gap_percent"] == 10.0
     assert s["dollar_volume_bypass_min"] == 20_000_000
     hk = cfg["hk_morning_gap"]

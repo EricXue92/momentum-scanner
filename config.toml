@@ -9,8 +9,8 @@ output_format = "comma"          # "comma" = AAPL,MSFT  |  "newline" = 一行一
 # 美股全局过滤
 ## dollar volume 的开关 
 
-# min_dollar_volume = 100_000_000  # Longs: price × 20日均量 ≥ $100M
-min_dollar_volume = 50_000_000  # Longs: price × 20日均量 ≥ $50M
+min_dollar_volume = 100_000_000  # Longs: price × 20日均量 ≥ $100M (2026-11-26 → 12-22 为 $50M)
+# min_dollar_volume = 50_000_000  # Longs: price × 20日均量 ≥ $50M
 
 # ADR% = mean((High-Low)/Close) over last `adr_days` bars × 100。捕捉
 # catalyst 波动、过滤无波动的票。套用 Longs/Leaders/RS/Shorts/Morning Gap。设 0 关闭。
@@ -157,9 +157,9 @@ min_price = 20.0
 
 
 #### dollar volume 的开关 
-#### min_dollar_volume = 100_000_000
+min_dollar_volume = 100_000_000   # 2026-11-26 → 12-22 为 $50M
+#### min_dollar_volume = 50_000_000
 
-min_dollar_volume = 50_000_000
 # 2026-12-19 起 4.0 (原 3.5), 与各扫描的 ADR% 门槛一致; 这也是留池门槛。
 min_adr_percent = 4.0
 # 只卡新进名字 (已在名单里的仍只走上面的下限 + SMA50 首破): 收盘价严格高于这些均线,
@@ -634,7 +634,7 @@ file_stem = "Repeat"
 
 # Leaders: 强势 + 站上 SMA50/SMA200，5 个 perf 窗口合并去重，输出 Leaders.txt。
 # 共同条件: cap ≥ small、avg vol ≥ 500K (2026-10-03 → 10-10 为 1M)、price > $20。
-# 全局 min_dollar_volume ($50M) 和 min_adr_percent (≥4.0%) 自动套用。
+# 全局 min_dollar_volume ($100M) 和 min_adr_percent (≥4.0%) 自动套用。
 [[leaders]]
 name = "Leaders 4W +30%"
 filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_perf_4w30o","ta_sma200_pa","ta_sma50_pa"]
@@ -662,7 +662,7 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 [shorts]
 name = "Short Candidates"
 filters = ["ind_stocksonly", "ta_sma20_pa20", "ta_sma50_pa", "sh_avgvol_o500", "sh_price_o5", "cap_microover"]
-min_dollar_volume = 20_000_000   # Shorts 专用键 (2026-12-06 起 $20M; 此前 2026-09-23 起 $50M); 全局仍为 $50M
+min_dollar_volume = 20_000_000   # Shorts 专用键 (2026-12-06 起 $20M; 此前 2026-09-23 起 $50M); 全局 2026-12-22 改回 $100M
 min_consecutive_up_days = 3
 # 按市值分级的月涨幅阈值 (%)
 perf_large_cap = 50     # ≥ $10B
@@ -736,13 +736,13 @@ pre_volume_bypass_gap_percent = 10.0
 pre_volume_bypass_ratio = 0.02
 
 ## dollar volume 的开关 
-######## min_dollar_volume = 100_000_000
-min_dollar_volume = 50_000_000
+min_dollar_volume = 100_000_000   # 2026-11-26 → 12-22 为 $50M
+######## min_dollar_volume = 50_000_000
 # 大 gap 成交额旁路 (同 ADR% 旁路的形状, 盘前盘后所有 offset 都生效): gap ≥
 # dollar_volume_bypass_gap_percent 时门槛从 min_dollar_volume 放宽到
 # dollar_volume_bypass_min。盘中的成交额 = 昨收 × gap 之前 20 日均量, 平时
 # 成交清淡的票突破当天永远抬不动它 (MBX 2026-12-09: 48.99 × 56.9 万股 =
-# $27.9M, 当天 9 次扫描全被 $50M 砍掉, 收盘 +64% / 776 万股)。
+# $27.9M, 当天 9 次扫描全被当时的 $50M 砍掉, 收盘 +64% / 776 万股)。
 # gap_percent 设 0 (或删掉两行) 关闭旁路; min 设 0 = gap 够大即完全豁免。
 dollar_volume_bypass_gap_percent = 10.0
 dollar_volume_bypass_min = 20_000_000
@@ -774,7 +774,7 @@ adr_bypass_min_percent = 3.5
 # EarningsGap 用形态 (gap + RVol) 替代财报日历。
 [hk_settings]
 min_market_cap          = 300_000_000     # HKD
-min_dollar_volume       = 100_000_000     # HKD; 价 × 20日均量 (美股 2026-11-26 降到 $50M, 港股不变)
+min_dollar_volume       = 100_000_000     # HKD; 价 × 20日均量 (美股 2026-11-26 降到 $50M, 2026-12-22 改回 $100M; 港股一直不变)
 min_avg_volume          = 1_000_000       # 5 个长线组统一日均量, 与 Shorts 一致 (2026-10-03 前 500K)
 # ADR% 与美股一致 4.0 (2026-12-07 前为 3.0 — 当时的理由: HK 蓝筹波动率结构性
 # 偏低)。长线 5 组 / HK IPO / HK Morning Gap 都读这个值。

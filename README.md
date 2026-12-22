@@ -74,7 +74,7 @@ Applied after Finviz discovery, on yfinance daily bars. Thresholds live in `[set
 
 | Gate          | Threshold                                                        | Applies to                                   |
 | ------------- | ---------------------------------------------------------------- | -------------------------------------------- |
-| Dollar Volume | price × 20-day avg volume ≥ $50M (Shorts: ≥ $20M)                | Longs, Leaders, RS, Shorts, IPO, Morning Gap |
+| Dollar Volume | price × 20-day avg volume ≥ $100M (Shorts: ≥ $20M)               | Longs, Leaders, RS, Shorts, IPO, Morning Gap |
 | ADR%          | mean(`(High − Low) / Close`) × 100 over 20 completed bars ≥ 4.0% | same                                         |
 
 ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap. The ETF leaders watchlist uses 4.0% as well. The one thing at 3.5% is the big-gap bypass (below, and in both Morning Gap scans).
@@ -169,7 +169,7 @@ An auto-collected sidecar: candidates that passed a Longs/Leaders/RS Finviz scre
 | History                    | ≥ 20 trading days | ≥ 20 trading days  | always      |
 | Market cap                 | ≥ $300M           | ≥ HK$300M          | always      |
 | Price                      | ≥ $20             | ≥ HK$50            | always      |
-| Avg volume / Dollar volume | ≥ 500K / ≥ $50M   | ≥ 1M / ≥ HK$100M   | ≥ 20 days   |
+| Avg volume / Dollar volume | ≥ 500K / ≥ $100M  | ≥ 1M / ≥ HK$100M   | ≥ 20 days   |
 | ADR%                       | ≥ 4.0%            | ≥ 4.0%             | ≥ 20 days   |
 | Above SMA50                | ✓                 | ✓                  | ≥ 50 days   |
 | 4-week gain                | > 20%             | > 20%              | < 64 days   |
@@ -293,7 +293,7 @@ Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{
 | -------------------- | ------------------------------------------------------------------------------------------------- | --- | ---- |
 | 20-day avg volume    | ≥ 500K shares/day                                                                                 | ✓   | ✓    |
 | Pre-market volume    | Futu `pre_volume` ≥ 5% × 20-day avg volume (2% when gap ≥ 10%) — drops thin-tape gaps             | ✓   | —    |
-| Dollar Volume        | ≥ $50M; ≥ $20M when gap ≥ 10%                                                                     | ✓   | ✓    |
+| Dollar Volume        | ≥ $100M; ≥ $20M when gap ≥ 10%                                                                    | ✓   | ✓    |
 | ADR%                 | ≥ 4.0% (same as EOD); ≥ 3.5% when gap ≥ 10%                                                       | ✓   | ✓    |
 | SMA50 / SMA200 trend | **live price** above both; gap ≥ 10% waives SMA50 only — SMA200 is never waived                   | ✓   | ✓    |
 | Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 0.5% at +1 min, 2.6% at +5, 15.4% at +30 | —   | ✓    |

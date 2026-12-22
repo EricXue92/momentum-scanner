@@ -2769,7 +2769,7 @@ def main() -> int:
     delay = settings.get("delay_between_requests", 3.0)
     fmt = settings.get("output_format", "comma")
 
-    # Global dollar volume threshold ([settings].min_dollar_volume, $50M) — shared by Longs and RS
+    # Global dollar volume threshold ([settings].min_dollar_volume, $100M) — shared by Longs and RS
     min_dollar_volume = settings.get("min_dollar_volume", 0)
     # Global ADR% threshold — applied to Longs / Leaders / RS / Shorts / HK Shorts /
     # Morning Gap. Replaces the dropped Finviz beta filter for capturing

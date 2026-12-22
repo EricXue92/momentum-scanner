@@ -1151,3 +1151,16 @@ emoji name, exactly as TradingView returns it. One thing broke on the name:
 the alert title is an HTTP header, and a non-latin-1 character makes the
 ntfy POST raise — the failure alert would have failed. The title now uses
 the name's ASCII part; the body keeps the full name.
+
+### 2026-12-22 — US dollar-volume floor back to $100M
+User request ("改回来"): the 2026-11-26 cut to $50M (commit 83f53ce) is
+undone at the same three keys — `[settings]` (Longs / Leaders / conditional
+RS / IPO), `[morning_gap]` and `[etf_rs.leaders]` `min_dollar_volume` =
+100_000_000 — with the code-side fallbacks (`us_ipo`,
+`etf_rs_leaders.DEFAULT_MIN_DOLLAR_VOLUME`). Not touched, each has its own
+key and its own decision: US Shorts ($20M), `[us_short_setups]` ($50M,
+cloud-side), every HK floor. Two consequences: the morning-gap big-gap
+bypass now relaxes $100M → $20M (the knobs are unchanged, so the MBX case of
+2026-12-10 is still kept), and the leaders floor is also a retention floor —
+names on `ETF_rs_leaders.txt` between $50M and $100M are pruned at the next
+us-eod. — Invariants / morning-gap bullet, ETF rule.

@@ -120,7 +120,7 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   floor is 3.5. Every other EOD ADR% call (other Longs groups, Leaders, RS,
   Shorts) has no bypass path at all. **Big-gap dollar-volume bypass** (US
   morning-gap only, every offset): gap ≥ `dollar_volume_bypass_gap_percent`
-  (10) → the floor drops from `min_dollar_volume` ($50M) to
+  (10) → the floor drops from `min_dollar_volume` ($100M) to
   `dollar_volume_bypass_min` ($20M); same shape as the ADR% knob
   (gap_percent 0 / keys unset = off, min 0 = waived).
   `_filter_dollar_volume_from_data` takes the gap args from
