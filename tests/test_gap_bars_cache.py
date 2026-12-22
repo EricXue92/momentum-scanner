@@ -223,7 +223,9 @@ def test_filters_agree_on_the_fresh_and_the_cached_frame(tmp_path):
 def _scan(monkeypatch, tmp_path, *, hk: bool, calls: list):
     tickers = ["AAA.HK", "BBB.HK"] if hk else ["AAA", "BBB"]
     today = pd.Timestamp.now(tz="Asia/Hong_Kong" if hk else "America/New_York").date()
-    end = pd.bdate_range(end=pd.Timestamp(today) - pd.Timedelta(days=1), periods=1)[0]
+    # Last business day before today. bdate_range(end=<weekend day>, periods=1)
+    # is empty, which failed this test every Sunday and Monday.
+    end = pd.Timestamp(today) - pd.offsets.BDay(1)
     frames = {t: _bars(end=f"{end:%Y-%m-%d}") for t in tickers}
 
     def download(names, **kw):
