@@ -69,4 +69,8 @@ window rule and the caffeinate prohibition stay in the root file.
   with the plists. The US +1 / +2 slots (21:31 / 21:32, 22:31 / 22:32 HKT,
   since 2026-12-18) run back to back with one launchd label: a +1 scan that
   takes over a minute costs the +2 fire (launchd does not start a second
-  instance), by design no error.
+  instance), by design no error. HK has the same pair at 09:31 / 09:32
+  since 2026-12-23 (slots 09:31 / 09:32 / 09:35 / 09:40 / 09:45 / 09:50 /
+  10:00). A changed slot list reaches `pmset` only when the wake script
+  runs again (weekly LaunchDaemon, boot, or by hand with sudo); wakes
+  already queued for a removed slot fire once and expire.

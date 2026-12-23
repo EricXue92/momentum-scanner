@@ -373,3 +373,113 @@ def test_alert_title_stays_ascii_for_a_list_name_with_an_emoji(tmp_path: Path):
     title.encode("ascii")
     assert "GappersToday" in title
     assert "🔥GappersToday" in body      # 正文是 UTF-8, 保留全名
+
+
+# --- 港股 Morning Gap 也进 GappersToday (2026-12-23): 与美股互相替换 ---
+
+def _hk_gap_cfg():
+    cfg = _gap_cfg()
+    cfg["tv_sync"]["lists"]["hk_morning_gap"] = "GappersToday"
+    return cfg
+
+
+def _scripted_sync_with_market(monkeypatch, results):
+    calls = []
+    outcomes = list(results)
+
+    def fake_sync(tickers, list_name, market, append_only=False):
+        calls.append((list(tickers), list_name, market, append_only))
+        return outcomes.pop(0)
+
+    monkeypatch.setattr(main, "sync_to_tv", fake_sync)
+    monkeypatch.setattr(main, "_TV_SYNC_RETRY_DELAY_SEC", 0)
+    return calls
+
+
+def test_hk_day_tickers_union_todays_hk_scans(tmp_path):
+    (tmp_path / f"{_TODAY}_HKMorningGap1.txt").write_text("HKEX:2723\n")
+    (tmp_path / f"{_TODAY}_HKMorningGap10.txt").write_text("HKEX:2723,HKEX:700\n")
+    (tmp_path / "2026_12_20_HKMorningGap10.txt").write_text("HKEX:9988\n")  # 前一天
+    got = main._morning_gap_day_tickers(tmp_path, _TODAY, ["HKEX:1810"], hk=True)
+    assert got == ["HKEX:1810", "HKEX:2723", "HKEX:700"]
+
+
+def test_each_markets_union_leaves_the_other_market_out(tmp_path):
+    """互相替换: 港股同步只带港股当天的票 (替换式同步于是清掉前一晚的美股票),
+    美股同步只带美股当天的票 (清掉早上的港股票)。即使两边文件在同一个目录。"""
+    (tmp_path / f"{_TODAY}_HKMorningGap5.txt").write_text("HKEX:2723\n")
+    (tmp_path / f"{_TODAY}_MorningGapPre20.txt").write_text("AMD,MU\n")
+    (tmp_path / f"{_TODAY}_MorningGap5.txt").write_text("NVDA\n")
+    assert main._morning_gap_day_tickers(tmp_path, _TODAY, [], hk=True) == ["HKEX:2723"]
+    assert main._morning_gap_day_tickers(tmp_path, _TODAY, []) == ["AMD", "MU", "NVDA"]
+
+
+def test_hk_morning_gap_tv_sync_sends_the_hk_days_union(monkeypatch, tmp_path):
+    (tmp_path / f"{_TODAY}_HKMorningGap1.txt").write_text("HKEX:2723\n")
+    calls = _scripted_sync_with_market(monkeypatch, [True])
+    with patch("main.notify_tv_sync_failed") as alert:
+        main._tv_sync_morning_gap(
+            _hk_gap_cfg(), "hk_morning_gap", tmp_path, _TODAY, ["HKEX:700"],
+            tmp_path, market="HK",
+        )
+    assert calls == [(["HKEX:2723", "HKEX:700"], "GappersToday", "HK", False)]
+    alert.assert_not_called()
+
+
+def test_hk_scan_with_no_hits_still_repairs_the_list_from_earlier_scans(
+    monkeypatch, tmp_path
+):
+    """+1 扫出票但同步失败, +2 没扫出票: +2 仍把当天的票补进列表。"""
+    (tmp_path / f"{_TODAY}_HKMorningGap1.txt").write_text("HKEX:2723\n")
+    calls = _scripted_sync_with_market(monkeypatch, [True])
+    main._tv_sync_morning_gap(
+        _hk_gap_cfg(), "hk_morning_gap", tmp_path, _TODAY, [], tmp_path, market="HK"
+    )
+    assert calls == [(["HKEX:2723"], "GappersToday", "HK", False)]
+
+
+def test_hk_morning_gap_tv_sync_alerts_for_its_own_market(monkeypatch, tmp_path):
+    calls = _scripted_sync_with_market(monkeypatch, [False, False])
+    monkeypatch.setattr(tv_sync, "last_failure", "list index returned 403")
+    with patch("main.notify_tv_sync_failed") as alert:
+        main._tv_sync_morning_gap(
+            _hk_gap_cfg(), "hk_morning_gap", tmp_path, _TODAY, ["HKEX:700"],
+            tmp_path, market="HK",
+        )
+    assert len(calls) == 2
+    assert alert.call_count == 1
+    assert alert.call_args.kwargs["market"] == "HK"
+
+
+def test_a_morning_hk_alert_does_not_silence_the_evening_us_one(tmp_path: Path):
+    """港股 (早上) 和美股 (晚上) 落在同一个 HKT 日期: 早上一次瞬时失败的告警
+    不能把晚上 cookie 真过期的告警吞掉。"""
+    with patch("notify._ntfy_post", return_value=True) as post:
+        for _ in range(3):
+            notify_tv_sync_failed(
+                "GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY, market="HK"
+            )
+        assert post.call_count == 1
+        notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+        notify_tv_sync_failed("GappersToday", "x", _NOTIFY_CFG, tmp_path, _TODAY)
+    assert post.call_count == 2
+
+
+def test_cleanup_ages_out_the_hk_alert_marker(tmp_path: Path):
+    state = tmp_path / "state"
+    state.mkdir()
+    for d in ("2026_12_21", "2026_12_19"):
+        (state / f"tv_sync_failed_alerted_HK_{d}.txt").write_text("x")
+    cleanup_old_outputs(tmp_path, date(2026, 12, 21))
+    assert (state / "tv_sync_failed_alerted_HK_2026_12_21.txt").exists()
+    assert not (state / "tv_sync_failed_alerted_HK_2026_12_19.txt").exists()
+
+
+def test_shipped_config_sends_hk_morning_gap_to_the_same_replacing_list():
+    import tomllib
+    with open(Path(main.__file__).parent / "config.toml", "rb") as f:
+        tv = tomllib.load(f)["tv_sync"]
+    name = tv["lists"]["hk_morning_gap"]
+    assert name == tv["lists"]["morning_gap"] == tv["lists"]["morning_gap_pre"]
+    assert name in tv["only_lists"]
+    assert name not in tv["append_only_lists"]     # 替换式, 不是只增不减

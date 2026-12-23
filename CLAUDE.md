@@ -158,6 +158,9 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   or removing an offset means editing three things together: `scan_offsets`,
   the plist (repo copy **and** the installed one, then reload) and
   `US_GAP_SLOTS` in `schedule_morning_gap_wakes.py` (tests check all three).
+  **HK scans at +1 / +2 / +5 / +10 / +15 / +20 / +30** since 2026-12-23
+  (`[hk_morning_gap].scan_offsets`, 09:31–10:00 HKT; → decisions 2026-12-23)
+  under the same three-places rule (`HK_GAP_SLOTS`, the hk-morning-gap plist).
   **Daily bars are cached per day** (`gap_bars_cache.py`, both markets,
   `cache_daily_bars = true`; → decisions 2026-12-18): every daily-bar gate
   reads completed sessions only, so a ticker is downloaded from Yahoo once a

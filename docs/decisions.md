@@ -1199,3 +1199,27 @@ and `terms_en` lines added in the same change; the English view was checked
 offline (`translations`: no ticker left showing Chinese). A full scratch
 page build was started and stopped: Yahoo was rate-limiting the constituent
 batches that afternoon. — ETF section.
+
+### 2026-12-23 — HK morning-gap: +1…+30 scans, names into `🔥GappersToday`
+User, the morning an HK push (`HKEX:2723`, 09:49) was not on the list and
+they had put it there by hand: "港股也按照开盘后 +1, +2, +5, +10, +15, +20, +30
+扫描ntfy里的通知股票,加入到列表吧". Two changes. **Scan grid**:
+`[hk_morning_gap].scan_offsets` `[10..60 step 10]` → `[1, 2, 5, 10, 15, 20,
+30]` (09:31–10:00 HKT; +40 / +50 / +60 are gone, and unlike the US there is
+no +25 — the user's list as given), with the plist (30 → 35 entries) and
+`HK_GAP_SLOTS`. Nothing else in the scan moved: the matching rule already
+handles one-minute slots, and the paced volume gate asks for 0.6% of a
+20-day average day at +1 (2.0 × 1 ÷ 330). **TradingView**: `hk_morning_gap`
+maps to `🔥GappersToday` (was `HKMorningGap`, outside `only_lists`, i.e.
+never synced). Asked whether the morning's HK names should stay next to the
+evening's US names, the user chose "互相替换" over a merged HKT day: the list
+is the latest session only. That falls out of the replacing sync when each
+market sends its own day union (`_morning_gap_day_tickers(hk=True)` reads
+`<date>_HKMorningGap*.txt`) — no cross-market state. The HK sync moved from
+before the push to after it and through `_tv_sync_morning_gap` (retry once,
+then alert), as the US path. The alert marker is now per market: both
+sessions fall on one HKT date, and a single marker would let a transient
+failure at 09:31 swallow the alert for a cookie that expired by the evening.
+The Futu mapping keeps `HKMorningGap` (Futu watchlist sync is off).
+— `.claude/rules/futu.md` TradingView section, scheduling rule, Invariants /
+morning-gap bullet.

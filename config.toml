@@ -903,12 +903,14 @@ min_market_cap = 300_000_000    # HKD
 min_price = 50.0                # HKD (2026-10-03 前 20)
 min_avg_volume = 1_000_000      # 20日股/天 (2026-10-03 前 500K)
 avg_volume_days = 20
-# 同美股 (说明见 [morning_gap]): 2.0 → +10 分钟要 6.1%, +30 要 18.2%, +60 要 36.4%。
+# 同美股 (说明见 [morning_gap]): 2.0 → +1 分钟要 0.6%, +10 要 6.1%, +30 要 18.2%。
 # 删掉此键 = 回到 100%; 0 = 关闭这一关。
 cumulative_volume_pace = 2.0
 cache_daily_bars = true         # 日线当天缓存, 同美股 (说明见 [morning_gap]); 文件 gap_daily_bars_HK_<date>.pkl
 min_dollar_volume = 100_000_000 # HKD; 20日均量 × 最新收盘
-scan_offsets = [10, 20, 30, 40, 50, 60]
+# 2026-12-23 起 +1/+2/+5/+10/+15/+20/+30 (此前 +10…+60 每 10 分钟)。改这里要同步
+# hk-morning-gap plist (仓库 + 已安装两份) 和 schedule_morning_gap_wakes.py 的 HK_GAP_SLOTS。
+scan_offsets = [1, 2, 5, 10, 15, 20, 30]
 offset_tolerance_minutes = 2
 # 同美股: 趋势闸比较基准用实时价 (港股仅盘后, 即 last_price), gap ≥ 10% 豁免 SMA50。
 sma_use_live_price = true
@@ -1030,6 +1032,8 @@ longs_the_setup    = "TheSetup"
 # 🔥GappersToday (2026-12-19): 美股 Morning Gap 当天各次扫描 (盘前 + 开盘后) 的并集。
 # 刻意不放进 append_only_lists —— 每次同步用"当天累计"替换列表内容, 所以新的一天
 # 第一次扫出票时, 前一天的票自动清掉; 当天没扫出票则保留前一天的。
+# 2026-12-23 起港股 Morning Gap (hk_morning_gap, 见下) 也进同一个列表, 两个市场互相替换:
+# 早上港股扫出票 → 清掉前一晚的美股票; 晚上美股扫出票 → 清掉早上的港股票。
 # 注意: 手动加进这个列表的票会在下一次扫描时被移除。
 longs_earnings_gap = "EarningsGap"
 morning_gap        = "🔥GappersToday"
@@ -1055,7 +1059,7 @@ hk_longs_gap_up       = "HKGapUp"
 hk_leaders            = "HKLeaders"
 hk_rs                 = "HKRS"
 hk_ipo                = "HKIPO"
-hk_morning_gap        = "HKMorningGap"
+hk_morning_gap        = "🔥GappersToday"   # 2026-12-23; 与美股共用, 互相替换
 
 # 推送通知 (ntfy.sh) — morning-gap 发现"新"票时推送到 phone + Mac 浏览器。
 # 同一交易日内已出现的票不重复推送 (state: output/state/morning_gap_seen_<date>.txt)。

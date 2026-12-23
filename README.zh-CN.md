@@ -34,7 +34,7 @@
 | 美股 EOD         | 周二至周六 10:00             | Longs(6 组)、Leaders、条件 RS 组、Shorts、Wedge Drop / EMA Crossback、IPO、Repeat、**ETF 强度排名**、RS Top 10 |
 | 港股 EOD         | 周一至周五 20:00             | EarningsGap / HighVolume / GapUp / Leaders / 条件 RS 组、Shorts、IPO、RS Top 10    |
 | 美股 Morning Gap | 09:30 ET 开盘前后共 11 次扫描 | 盘前 gapper(−20/−10/−5 分钟)与经成交量确认的开盘后 gapper(+1/+2 分钟,再 +5…+30 分钟),ntfy 推送 |
-| 港股 Morning Gap | 09:30 HKT 开盘后 6 次扫描    | 开盘后 gapper(+10…+60 分钟),ntfy 推送                                                |
+| 港股 Morning Gap | 09:30 HKT 开盘后 7 次扫描    | 开盘后 gapper(+1…+30 分钟),ntfy 推送                                                 |
 
 **数据源:**
 
@@ -348,7 +348,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 
 ### 港股 Morning Gap
 
-仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +10…+60 分钟共 6 次扫描 → `HKMorningGap{10..60}.txt`。Gap ≥ 4%,市值、价格、均量、dollar volume、ADR% 的门槛同 `[hk_settings]`。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同(累计量按港股全天 330 分钟折算);没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
+仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +1 / +2 / +5 / +10 / +15 / +20 / +30 分钟共 7 次扫描 → `HKMorningGap{1..30}.txt`;扫出的票同时进 TradingView 的 `🔥GappersToday` 列表(见 TradingView 同步)。Gap ≥ 4%,市值、价格、均量、dollar volume、ADR% 的门槛同 `[hk_settings]`。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同(累计量按港股全天 330 分钟折算);没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
 
 ## RS 数据
 
@@ -414,7 +414,7 @@ output/
 │   ├── US/<date>_SMA50Pruned.txt   # 当天被 SMA50 自动裁剪移出 master 的票
 │   ├── US/<date>_EMA20Break.txt    # master 里今天首次收在 EMA20 下方的票
 │   ├── US/rs_us_<date>.txt    # 每日 RS 最强 Top 10 (美股)
-│   └── HK/<date>_{EarningsGap,HighVolume,GapUp,Leaders,RS,Shorts,IPO,HKMorningGap{10..60}}.txt
+│   └── HK/<date>_{EarningsGap,HighVolume,GapUp,Leaders,RS,Shorts,IPO,HKMorningGap{1..30}}.txt
 ├── Webull/{US,HK}/<date>_*.txt   # 换行分隔的镜像,用于 Webull "Upload as File"
 ├── hk_rs_<date>.txt           # 每日 RS 最强 Top 10 (港股)
 ├── rs-audit/                  # rs-line 审计报告 + _drop / _keep_ranked sidecar
@@ -449,7 +449,7 @@ output/
 
 可选(`[tv_sync]`)。走 TradingView 的非官方 REST API,用你的 `sessionid` cookie 认证:环境变量 `TV_SESSIONID` / `TV_SESSIONID_SIGN`,或 `~/.config/momentum-scanner/tv_cookie.json`。19 个列表要先手动建好(名字区分大小写、一字不差:18 个 Futu 分组名,外加一个独立的 `MorningGap`);找不到的名字会告警并跳过。软失败约定同 Futu。
 
-**目前只开了一个列表**——`only_lists = ["🔥GappersToday"]` 是白名单,其余映射一律跳过(否则账号里自己维护的同名 `Leaders` / `IPO` 列表会被扫描结果写进去)。`🔥GappersToday` 放的是美股 Morning Gap 当天的票:每次扫描把当天各次扫描(盘前 + 开盘后)的并集以*替换*方式同步过去,所以新的一天第一次扫出票时,前一天的票自动清掉;当天没扫出票则列表保持原样。手动加进去的票会在下一次扫描时被移除。定时的 morning-gap 任务不读 `.env`,cookie 必须放在 `tv_cookie.json`。同步紧跟在 ntfy 推送之后执行;失败会重试一次,仍失败则发一条高优先级 ntfy(每天一次)——通常是 cookie 过期。
+**目前只开了一个列表**——`only_lists = ["🔥GappersToday"]` 是白名单,其余映射一律跳过(否则账号里自己维护的同名 `Leaders` / `IPO` 列表会被扫描结果写进去)。`🔥GappersToday` 放的是最近一个时段的 Morning Gap 票,美股或港股:每次扫描把该市场当天各次扫描(美股盘前 + 开盘后;港股开盘后)的并集以*替换*方式同步过去,所以两个市场互相替换——早上港股第一次扫出票时清掉前一晚的美股票,晚上美股第一次扫出票时清掉早上的港股票;某个时段没扫出票则列表保持原样。手动加进去的票会在下一次扫描时被移除。定时的 morning-gap 任务不读 `.env`,cookie 必须放在 `tv_cookie.json`。同步紧跟在 ntfy 推送之后执行;失败会重试一次,仍失败则发一条高优先级 ntfy(每个市场每天一次)——通常是 cookie 过期。
 
 ### TradingView 指标
 
@@ -516,7 +516,7 @@ macOS launchd + pmset;时间均为 HKT。plist 源文件在 `scripts/`,安装到
 | 美股 EOD         | 周二至周六 10:00                      | `scripts/run_eod.sh`            | `plist`                         |
 | 港股 EOD         | 周一至周五 20:00                      | `scripts/run_hk_eod.sh`         | `hk-eod.plist`                  |
 | 美股 Morning Gap | 每周 110 条(11 个 offset × EDT/EST)   | `scripts/run_morning_gap.sh`    | `morning-gap.plist`             |
-| 港股 Morning Gap | 周一至周五 × 6 个 offset(09:40–10:30) | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`          |
+| 港股 Morning Gap | 周一至周五 × 7 个 offset(09:31–10:00) | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`          |
 | 美股 RS 触发     | 周二至周六 08:45                      | `gh workflow run`               | `us-rs-3m-trigger.plist`        |
 | 港股 RS 触发     | 周一至周五 18:45                      | `gh workflow run`               | `hk-rs-trigger.plist`           |
 | ntfy 订阅器      | 常驻(KeepAlive)                       | ntfy → 通知中心                 | `ntfy-subscriber.plist`         |

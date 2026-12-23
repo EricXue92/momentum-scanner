@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Wrapper for the HK morning-gap launchd job (Mon-Fri 09:35/09:40/09:45/
-# 09:50/09:55/10:00 HKT — i.e. +5/+10/+15/+20/+25/+30 minutes after HK
-# market open at 09:30). Same log-rotation pattern as run_eod.sh.
+# Wrapper for the HK morning-gap launchd job (Mon-Fri 09:31/09:32/09:35/
+# 09:40/09:45/09:50/10:00 HKT — i.e. +1/+2/+5/+10/+15/+20/+30 minutes after
+# HK market open at 09:30). Same log-rotation pattern as run_eod.sh.
 #
 # HK has no pre-auction data via Futu (verified 2026-05-11) so this scan is
 # post-open only. Self-validates the scan window via `_get_hkt_scan_offset`

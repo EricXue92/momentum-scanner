@@ -245,16 +245,20 @@ def notify_opend_down(
 
 
 def notify_tv_sync_failed(
-    list_name: str, reason: str | None, config: dict, output_dir: Path, today: str
+    list_name: str, reason: str | None, config: dict, output_dir: Path, today: str,
+    market: str = "US",
 ) -> None:
     """Push a high-priority ntfy alert when a TradingView list sync failed.
 
     TV sync is soft-fail and rides an unofficial API on a browser cookie: an
     expired cookie would otherwise leave the list stale behind a WARNING in
     the launchd log while the morning-gap pushes keep arriving. Fires **once
-    per day** — the marker `state/tv_sync_failed_alerted_<today>.txt` is
-    written only after a successful POST, so a failed push is retried by the
-    next scan.
+    per day and market** — the marker `state/tv_sync_failed_alerted_<today>.txt`
+    (US; `..._alerted_HK_<today>.txt` for the HK scans) is written only after
+    a successful POST, so a failed push is retried by the next scan. The HK
+    morning and the US evening share an HKT date: with one marker a transient
+    failure at 09:31 would swallow the alert for a cookie that expired by
+    21:30.
     """
     notify_cfg = config.get("notify") or {}
     if not notify_cfg.get("enabled", False):
@@ -265,7 +269,8 @@ def notify_tv_sync_failed(
         logger.warning("[Notify] ntfy_topic missing for TV-sync alert")
         return
 
-    marker = output_dir / "state" / f"tv_sync_failed_alerted_{today}.txt"
+    scope = "HK_" if market == "HK" else ""
+    marker = output_dir / "state" / f"tv_sync_failed_alerted_{scope}{today}.txt"
     try:
         if marker.exists():
             return
@@ -278,7 +283,8 @@ def notify_tv_sync_failed(
     ascii_name = list_name.encode("ascii", "ignore").decode().strip() or "list"
     title = f"TV sync FAILED: {ascii_name} not updated"
     body = (
-        f"{list_name}: {reason or 'unknown error'}. The scan itself ran — "
+        f"{list_name} ({market} morning-gap): {reason or 'unknown error'}. "
+        "The scan itself ran — "
         "only the TradingView list is behind. If the cookie expired, update "
         "~/.config/momentum-scanner/tv_cookie.json."
     )

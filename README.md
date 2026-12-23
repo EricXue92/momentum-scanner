@@ -34,7 +34,7 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 | US EOD         | Tue–Sat 10:00                    | Longs (6 groups), Leaders, conditional RS, Shorts, Wedge Drop / EMA Crossback, IPO, Repeat, **ETF strength ranking**, RS top-10 |
 | HK EOD         | Mon–Fri 20:00                    | EarningsGap / HighVolume / GapUp / Leaders / conditional RS, Shorts, IPO, RS top-10                 |
 | US Morning Gap | 11 scans around the 09:30 ET open | pre-market gappers (−20/−10/−5 min) and volume-confirmed post-open gappers (+1/+2 min, then +5…+30 min), ntfy push |
-| HK Morning Gap | 6 scans after the 09:30 HKT open | post-open gappers (+10…+60 min), ntfy push                                                          |
+| HK Morning Gap | 7 scans after the 09:30 HKT open | post-open gappers (+1…+30 min), ntfy push                                                           |
 
 **Data sources:**
 
@@ -348,7 +348,7 @@ Main-board tickers with fewer than 253 daily closes (not enough for a 12M RS). S
 
 ### HK Morning Gap
 
-Post-open only (Futu has no HK pre-market data): 6 scans at +10…+60 min after the 09:30 HKT open → `HKMorningGap{10..60}.txt`. Gap ≥ 4%, with the `[hk_settings]` floors for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US (the volume gate scaled to the 330-minute HK session); there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
+Post-open only (Futu has no HK pre-market data): 7 scans at +1 / +2 / +5 / +10 / +15 / +20 / +30 min after the 09:30 HKT open → `HKMorningGap{1..30}.txt`; the names also go to the TradingView `🔥GappersToday` list (see TradingView sync). Gap ≥ 4%, with the `[hk_settings]` floors for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US (the volume gate scaled to the 330-minute HK session); there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
 
 ## RS Data
 
@@ -414,7 +414,7 @@ output/
 │   ├── US/<date>_SMA50Pruned.txt   # names the SMA50 auto-prune removed from the master today
 │   ├── US/<date>_EMA20Break.txt    # master names that closed below EMA20 for the first time today
 │   ├── US/rs_us_<date>.txt    # daily strongest-RS top 10 (US)
-│   └── HK/<date>_{EarningsGap,HighVolume,GapUp,Leaders,RS,Shorts,IPO,HKMorningGap{10..60}}.txt
+│   └── HK/<date>_{EarningsGap,HighVolume,GapUp,Leaders,RS,Shorts,IPO,HKMorningGap{1..30}}.txt
 ├── Webull/{US,HK}/<date>_*.txt   # newline-separated mirror, for Webull "Upload as File"
 ├── hk_rs_<date>.txt           # daily strongest-RS top 10 (HK)
 ├── rs-audit/                  # rs-line audit report + _drop / _keep_ranked sidecars
@@ -449,7 +449,7 @@ All groups are append-only — clear them in the client when full (Futu limits: 
 
 Optional (`[tv_sync]`). Uses TradingView's unofficial REST API with your `sessionid` cookie: env `TV_SESSIONID` / `TV_SESSIONID_SIGN`, or `~/.config/momentum-scanner/tv_cookie.json`. Create the 19 lists by hand first (exact, case-sensitive names: the 18 Futu names plus a separate `MorningGap`); unmatched names are skipped with a warning. Same soft-fail contract as Futu.
 
-**Currently on for one list only** — `only_lists = ["🔥GappersToday"]` is an allowlist; every other mapped name is skipped (an account that keeps its own `Leaders` / `IPO` lists would otherwise get scan output written into them). `🔥GappersToday` holds the US Morning Gap names of the day: each scan syncs the union of that day's scans (pre-market and post-open) as a *replacing* sync, so the first scan of a new day that finds something drops the previous day's names, and a day with no hits leaves the list as it was. A symbol added to it by hand is removed by the next scan. The scheduled morning-gap job does not read `.env`, so the cookie has to be in `tv_cookie.json`. The sync runs right after the ntfy push; a failed sync is retried once, and if it still fails a high-priority ntfy says so (once a day) — typically an expired cookie.
+**Currently on for one list only** — `only_lists = ["🔥GappersToday"]` is an allowlist; every other mapped name is skipped (an account that keeps its own `Leaders` / `IPO` lists would otherwise get scan output written into them). `🔥GappersToday` holds the Morning Gap names of the latest session, US or HK: each scan syncs the union of that market's scans of the day (US pre-market and post-open; HK post-open) as a *replacing* sync, so the two markets replace each other — the first HK scan of the morning that finds something drops last night's US names, the first US scan of the evening that finds something drops the morning's HK names, and a session with no hits leaves the list as it was. A symbol added to it by hand is removed by the next scan. The scheduled morning-gap jobs do not read `.env`, so the cookie has to be in `tv_cookie.json`. The sync runs right after the ntfy push; a failed sync is retried once, and if it still fails a high-priority ntfy says so (once a day per market) — typically an expired cookie.
 
 ### TradingView Indicator
 
@@ -516,7 +516,7 @@ macOS launchd + pmset; all times HKT. Plists are in `scripts/`; they install to 
 | US EOD          | Tue–Sat 10:00                         | `scripts/run_eod.sh`            | `plist`                          |
 | HK EOD          | Mon–Fri 20:00                         | `scripts/run_hk_eod.sh`         | `hk-eod.plist`                   |
 | US Morning Gap  | 110 entries/week (11 offsets × EDT/EST) | `scripts/run_morning_gap.sh`    | `morning-gap.plist`              |
-| HK Morning Gap  | Mon–Fri × 6 offsets (09:40–10:30)     | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`           |
+| HK Morning Gap  | Mon–Fri × 7 offsets (09:31–10:00)     | `scripts/run_hk_morning_gap.sh` | `hk-morning-gap.plist`           |
 | US RS trigger   | Tue–Sat 08:45                         | `gh workflow run`               | `us-rs-3m-trigger.plist`         |
 | HK RS trigger   | Mon–Fri 18:45                         | `gh workflow run`               | `hk-rs-trigger.plist`            |
 | ntfy subscriber | resident (KeepAlive)                  | ntfy → Notification Center      | `ntfy-subscriber.plist`          |

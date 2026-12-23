@@ -18,7 +18,7 @@ from schedule_morning_gap_wakes import WAKES, queued_wakes, wake_events  # noqa:
 
 HKT = ZoneInfo("Asia/Hong_Kong")
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-HK_GAP = ["09:39", "09:49", "09:59", "10:09", "10:19", "10:29"]
+HK_GAP = ["09:30", "09:31", "09:34", "09:39", "09:44", "09:49", "09:59"]
 US_GAP = [
     "20:59", "21:09", "21:19", "21:24", "21:30", "21:31", "21:34", "21:39",
     "21:44", "21:49", "21:54", "21:59", "22:09", "22:19", "22:24", "22:30",

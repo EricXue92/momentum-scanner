@@ -17,7 +17,7 @@ wake, launchd runs a missed slot on the next wake — 2026-10-15 the US one
 fired at 09:00 with no network, so us-eod got a stale 3M table.
 
 HK jobs get the same 1-min lead: every hk-morning-gap slot (Mon-Fri
-09:40-10:30) and hk-eod (Mon-Fri 20:00). 2026-10-16 hk-eod had no wake on battery with the
+09:31-10:00) and hk-eod (Mon-Fri 20:00). 2026-10-16 hk-eod had no wake on battery with the
 lid closed and only finished at 20:18, when the lid was opened.
 
 `pmset schedule` events are one-shot. Re-run periodically (e.g. weekly via
@@ -51,7 +51,7 @@ US_GAP_SLOTS = [
     "21:50", "21:55", "22:00", "22:10", "22:20", "22:25", "22:31", "22:32",
     "22:35", "22:40", "22:45", "22:50", "22:55", "23:00",
 ]
-HK_GAP_SLOTS = ["09:40", "09:50", "10:00", "10:10", "10:20", "10:30"]
+HK_GAP_SLOTS = ["09:31", "09:32", "09:35", "09:40", "09:45", "09:50", "10:00"]
 
 
 def _one_min_before(slot: str) -> str:

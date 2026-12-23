@@ -58,21 +58,30 @@ rest (a test needs every Longs key mapped), and the user's TradingView
 account has hand-kept lists with those very names; without the allowlist
 `enabled = true` would append scan output to them.
 
-- `🔥GappersToday` = US morning-gap, pre-market + post-open. It is **not** in
-  `append_only_lists`: the morning-gap path syncs
-  `_morning_gap_day_tickers` (union of the day's `<date>_MorningGap*.txt`
-  plus the current scan), so the list is the whole day and yesterday's
-  names leave on the first scan of a new day that finds something. Passing
-  the single scan instead would drop the pre-market names at +1.
+- `🔥GappersToday` = US morning-gap (pre-market + post-open) **and, since
+  2026-12-23, HK morning-gap** (→ decisions 2026-12-23). It is **not** in
+  `append_only_lists`: each market's path syncs `_morning_gap_day_tickers`
+  (union of that market's scan files of the day — `<date>_MorningGap*.txt`,
+  or `<date>_HKMorningGap*.txt` with `hk=True` — plus the current scan), so
+  the list is one market's whole session and **the two markets replace each
+  other**: the HK morning's first hit drops last night's US names, the US
+  evening's first hit drops the morning's HK names; a session with no hits
+  leaves the list alone. Do not merge the two unions — "latest session
+  only" is the user's choice. Passing the single scan instead would drop
+  the pre-market names at +1.
 - `sync_to_tv` diffs on the **bare** symbol (`_bare`): TV stores
   `NASDAQ:MU`, the scanner sends `MU`. A plain set diff makes a replacing
   sync empty and refill the list every scan.
 - `run_morning_gap.sh` loads no `.env`, so the scheduled path can only
   authenticate from `~/.config/momentum-scanner/tv_cookie.json`.
 - **The sync runs after the ntfy push, never before it**
-  (`_tv_sync_morning_gap`): the push is the time-critical one and must not
-  wait on TV's API. It runs on every in-window scan, fresh names or not, so
-  the next scan repairs a sync that failed.
+  (`_tv_sync_morning_gap`, both markets): the push is the time-critical one
+  and must not wait on TV's API. It runs on every in-window scan, fresh
+  names or not, so the next scan repairs a sync that failed. The failure
+  alert is once per day **and market** (`tv_sync_failed_alerted_<date>.txt`
+  US, `..._alerted_HK_<date>.txt` HK): the HK morning and the US evening
+  share an HKT date, and one marker would let a morning blip swallow the
+  evening's expired-cookie alert.
 - **A failed sync is retried once (3s), then alerts**: `notify_tv_sync_failed`,
   high priority, once per day (`state/tv_sync_failed_alerted_<date>.txt`,
   written after a successful POST, 2-day cleanup), reason from

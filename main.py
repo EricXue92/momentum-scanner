@@ -133,29 +133,33 @@ _TV_SYNC_RETRY_DELAY_SEC = 3.0
 def _tv_sync_morning_gap(
     config: dict,
     key: str,
-    us_output_dir: Path,
+    scan_dir: Path,
     today: str,
     tickers: list[str],
     output_dir: Path,
+    market: str = "US",
 ) -> None:
-    """Put the day's US morning-gap names on the TradingView list.
+    """Put the day's morning-gap names of one market (US, or HK with
+    `market="HK"` and the HK scan dir) on the TradingView list.
 
     Sends `_morning_gap_day_tickers` — the whole day, not this scan — because
     the list is a replacing sync. A failed sync is retried once; if that
-    fails too the user gets an ntfy (once a day): the names were just pushed
-    to their phone and the list they would open is behind. Never raises —
-    it must not turn a finished scan into a failed run."""
+    fails too the user gets an ntfy (once a day per market): the names were
+    just pushed to their phone and the list they would open is behind. Never
+    raises — it must not turn a finished scan into a failed run."""
+    hk = market == "HK"
     try:
-        day = _morning_gap_day_tickers(us_output_dir, today, tickers)
-        ok = _tv_sync(config, key, day, "US")
+        day = _morning_gap_day_tickers(scan_dir, today, tickers, hk=hk)
+        ok = _tv_sync(config, key, day, market)
         if ok is False:
             time.sleep(_TV_SYNC_RETRY_DELAY_SEC)
-            day = _morning_gap_day_tickers(us_output_dir, today, tickers)
-            ok = _tv_sync(config, key, day, "US")
+            day = _morning_gap_day_tickers(scan_dir, today, tickers, hk=hk)
+            ok = _tv_sync(config, key, day, market)
         if ok is False:
             list_name = ((config.get("tv_sync") or {}).get("lists") or {}).get(key)
             notify_tv_sync_failed(
-                list_name or key, tv_sync.last_failure, config, output_dir, today
+                list_name or key, tv_sync.last_failure, config, output_dir, today,
+                market=market,
             )
     except Exception as e:
         logger.warning(f"[Morning Gap] TV sync failed: {e}")
@@ -1641,8 +1645,8 @@ def _get_hkt_scan_offset(
 ) -> int | None:
     """HK equivalent of `_get_et_scan_offset`. Offset is minutes relative to
     9:30 HKT (market open). HK has a 12:00–13:00 lunch break, but morning-gap
-    only schedules positive offsets up to +30, so the lunch break is not a
-    concern. Returns None if outside any window or weekend."""
+    only schedules positive offsets up to +30 (+60 before 2026-12-23), so the
+    lunch break is not a concern. Returns None if outside any window or weekend."""
     now_hk = datetime.now(ZoneInfo("Asia/Hong_Kong"))
     if now_hk.weekday() >= 5:
         return None
@@ -1658,7 +1662,7 @@ def run_hk_morning_gap(
 
     HK does not expose pre-auction fields via Futu snapshot, so there is no
     pre-market phase here. Scan offsets are positive minutes after 9:30 HKT
-    market open (typically +10/+20/+30/+40/+50/+60).
+    market open (+1/+2/+5/+10/+15/+20/+30 since 2026-12-23; `scan_offsets`).
 
     Returns (offset, tickers_in_yfinance_format), or (None, []) if outside
     any scan window. Tickers are e.g. `["0700.HK", "1810.HK"]` — the caller
@@ -2654,16 +2658,20 @@ def _gap_scan_stem(offset_min: int, *, hk: bool = False) -> str:
 
 
 def _morning_gap_day_tickers(
-    us_output_dir: Path, today: str, current: list[str]
+    scan_dir: Path, today: str, current: list[str], *, hk: bool = False
 ) -> list[str]:
-    """Every US morning-gap name of `today`: the union of the day's per-scan
-    files (`<today>_MorningGap*.txt`, pre-market and post-open) plus the
-    scan that just ran. This is what the TradingView list gets, so a
-    non-append list holds the whole day's gappers and yesterday's drop out
-    on the first scan of a new day that finds something. Reads either file
-    format (comma or newline); an unreadable file is skipped."""
+    """Every morning-gap name of `today` in ONE market: the union of the
+    day's per-scan files (US `<today>_MorningGap*.txt`, pre-market and
+    post-open; `hk=True` → `<today>_HKMorningGap*.txt`) plus the scan that
+    just ran. This is what the TradingView list gets, so a non-append list
+    holds that session's gappers and the previous session's drop out on the
+    first scan that finds something — the HK morning replaces last night's
+    US names, the US evening replaces the morning's HK names (2026-12-23).
+    The two stems never match each other's files. Reads either file format
+    (comma or newline); an unreadable file is skipped."""
     names = set(current)
-    for path in us_output_dir.glob(f"{today}_MorningGap*.txt"):
+    stem = "HKMorningGap" if hk else "MorningGap"
+    for path in scan_dir.glob(f"{today}_{stem}*.txt"):
         try:
             text = path.read_text()
         except OSError:
@@ -3492,7 +3500,6 @@ def main() -> int:
         )
         _write_webull(tv_tickers, dated, output_dir)
         _futu_sync(config, "hk_morning_gap", tv_tickers, "HK")
-        _tv_sync(config, "hk_morning_gap", tv_tickers, "HK")
         fresh, _ = _morning_gap_classify(
             today, tv_tickers, output_dir, is_pre=False, market="HK",
             persist=False,
@@ -3512,6 +3519,13 @@ def main() -> int:
                 "[HK Morning Gap] ntfy push failed — seen set not updated, "
                 "the next scan pushes these names again"
             )
+
+        # TradingView (GappersToday), same as the US path: after the push,
+        # the day's HK names, on every in-window scan (2026-12-23).
+        _tv_sync_morning_gap(
+            config, "hk_morning_gap", hk_output_dir, today, tv_tickers,
+            output_dir, market="HK",
+        )
 
         try:
             cleanup_old_outputs(output_dir, today_date)
