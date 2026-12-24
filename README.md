@@ -93,7 +93,7 @@ Doctrine: **event groups check long-term strength (12M ≥ 85); everything else 
 | Conditional RS                                                    | `min_rs_percentile_rs` = 0 (off)        | **90**                          |
 | US Shorts                                                         | `min_rs_percentile_shorts` = 0 (off)    | **90**                          |
 | US IPO (≥ 64 days of history)                                     | —                                       | **90**                          |
-| US IPO (< 64 days of history)                                     | —                                       | no RS — 4-week gain > 20%       |
+| US IPO (21–63 days; younger: floors only)                         | —                                       | no RS — 4-week gain > 20%       |
 | Wedge Drop / EMA Crossback, Morning Gap, ETF ranking              | —                                       | —                               |
 
 - Tickers **missing** from an RS table are kept, not dropped.
@@ -162,24 +162,32 @@ Computed by the US RS cloud job and published to `data/us_short_setups/`; `us-eo
 
 ### US IPO
 
-An auto-collected sidecar for candidates that passed a Longs / Leaders / RS Finviz screen but that yfinance could not evaluate: fewer than 20 daily bars (21 for the Rel Vol groups), or a data gap. A listing with enough bars stays in the regular groups, so this list is usually empty. Candidates go through a ladder whose gates switch on as history accumulates; HK applies the same ladder to a wider pool (see [HK IPO](#hk-ipo)):
+US names listed within the last year, emitted the first day they pass the ladder below — as early as the listing day. Floors are judged on the bars a listing has so far; the trend and strength gates switch on as history accumulates. HK uses the same gates on its own pool, with a 20-day minimum (see [HK IPO](#hk-ipo)).
 
-| Gate                       | US                | HK                 | Active when |
-| -------------------------- | ----------------- | ------------------ | ----------- |
-| History                    | ≥ 20 trading days | ≥ 20 trading days  | always      |
-| Market cap                 | ≥ $300M           | ≥ HK$300M          | always      |
-| Price                      | ≥ $20             | ≥ HK$50            | always      |
-| Avg volume / Dollar volume | ≥ 500K / ≥ $100M  | ≥ 1M / ≥ HK$100M   | ≥ 20 days   |
-| ADR%                       | ≥ 4.0%            | ≥ 4.0%             | ≥ 20 days   |
-| Above SMA50                | ✓                 | ✓                  | ≥ 50 days   |
-| 4-week gain                | > 20%             | > 20%              | < 64 days   |
-| RS 3M                      | ≥ 90 (vs SPY)     | ≥ 90 (vs HSI)      | ≥ 64 days   |
-| Above SMA200               | ✓                 | ✓                  | ≥ 200 days  |
+Candidates are the union of three sources:
 
-- **Direction gate below 64 days:** a listing that young has no 3M RS yet, so its 4-week gain must be strictly above 20% (`ipo_min_perf_4w`, in `[settings]` for US and `[hk_settings]` for HK; remove the key to disable). At exactly 20 days the 4-week gain can't be computed, so the name is not emitted that day.
+- **Futu listing dates** — every NASDAQ / NYSE / AMEX stock listed within 365 days. Futu carries a listing from its first day, so this is the source that makes first-day entry work; it needs OpenD.
+- **A Finviz IPO-date screen** (`ipodate_prevyear`) — keeps the list from going blank when OpenD is down.
+- **Long-side candidates yfinance could not evaluate** (too few bars, or a data gap).
+
+| Gate                       | US               | HK               | Active when (US)               | Active when (HK) |
+| -------------------------- | ---------------- | ---------------- | ------------------------------ | ---------------- |
+| History                    | —                | ≥ 20 trading days | —                              | always           |
+| Market cap                 | ≥ $300M          | ≥ HK$300M        | always                         | always           |
+| Price                      | ≥ $20            | ≥ HK$50          | always                         | always           |
+| Avg volume / Dollar volume | ≥ 500K / ≥ $100M | ≥ 1M / ≥ HK$100M | from day 1, on the bars so far | ≥ 20 days        |
+| ADR%                       | ≥ 4.0%           | ≥ 4.0%           | from day 1, on the bars so far | ≥ 20 days        |
+| 4-week gain                | > 20%            | > 20%            | 21–63 days                     | < 64 days        |
+| Above SMA50                | ✓                | ✓                | ≥ 50 days                      | ≥ 50 days        |
+| RS 3M                      | ≥ 90 (vs SPY)    | ≥ 90 (vs HSI)    | ≥ 64 days                      | ≥ 64 days        |
+| Above SMA200               | ✓                | ✓                | ≥ 200 days                     | ≥ 200 days       |
+
+- **First 20 days (US):** only the floors apply. There is no 4-week gain yet and the listing's direction is not judged — a first day that closes below its open still qualifies. If Yahoo has not published the first day's bar when `us-eod` runs, the bar comes from the Futu snapshot.
+- **Direction gate:** a listing without a 3M RS must have a 4-week gain strictly above 20% (`ipo_min_perf_4w`, in `[settings]` for US and `[hk_settings]` for HK; remove the key to disable). In HK a 20-day listing has no 4-week gain yet and is not emitted that day.
+- **Emitted once:** own master `eod_seen_IPO.txt`. The later gates therefore only matter for a listing that did not clear the floors in its first 20 days. The regular groups are unaffected — a new listing that passes a Longs screen still enters its group.
 - A US candidate's 3M score is computed locally from its own k-lines and ranked into the cloud table's `raw_score` distribution.
-- A ticker found in the 12M RS table (≥ 120 daily bars) is not a new issue — it is removed from the bucket (transient yfinance gap).
-- Own master `eod_seen_IPO.txt`, so a graduated name still enters its proper group later. Output: `<date>_IPO.txt`, Futu group `IPO`.
+- A long-side drop found in the 12M RS table (≥ 120 daily bars) is not a new issue and is left out (transient yfinance gap).
+- Config: `[us_ipo]` for the candidate pool, `[settings]` for the thresholds. Output: `<date>_IPO.txt`, Futu group `IPO`.
 
 ### EOD Repeat
 
@@ -345,7 +353,7 @@ Same shape as US Shorts, in HKD: RS 3M ≥ 90 (vs HSI), price 20%+ above SMA20 a
 
 ### HK IPO
 
-Main-board tickers with fewer than 253 daily closes (not enough for a 12M RS). Same history-tiered ladder as the US — see the [US IPO](#us-ipo) table. A ≥ 64-day name missing from the cloud 3M table is dropped. Own master `eod_seen_HKIPO.txt`; output `<date>_IPO.txt`, Futu group `HKIPO`.
+Main-board tickers with fewer than 253 daily closes (not enough for a 12M RS). Gates and thresholds are the HK columns of the [US IPO](#us-ipo) table. A ≥ 64-day name missing from the cloud 3M table is dropped. Own master `eod_seen_HKIPO.txt`; output `<date>_IPO.txt`, Futu group `HKIPO`.
 
 ### HK Morning Gap
 

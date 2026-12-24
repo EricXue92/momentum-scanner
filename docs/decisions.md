@@ -1223,3 +1223,42 @@ failure at 09:31 swallow the alert for a cookie that expired by the evening.
 The Futu mapping keeps `HKMorningGap` (Futu watchlist sync is off).
 — `.claude/rules/futu.md` TradingView section, scheduling rule, Invariants /
 morning-gap bullet.
+
+### 2026-12-24 — US IPO list had never fired; first-day entry
+Found while checking the README against the code: there was no
+`eod_seen_IPO.txt` and no `_IPO.txt` on the machine. Two designs had been
+stacked into a contradiction. The 2026-05-02 list took the long-side names
+yfinance could not evaluate (under 20 bars, 21 for the Rel Vol groups),
+ungated. The ladder added later (mirroring HK) starts with "at least 20
+bars", and the 2026-09-29 direction gate needs 21 for a 4-week return. A
+name had to have under 20 bars to get in and 20 or more to get through, so
+only a transient yfinance gap could reach the list — and the long-side
+Finviz screens (event + `ta_sma50_pa` / `ta_sma200_pa`) rarely pass a new
+listing anyway (1 of 121 master names, ANT, was outside the RS tables).
+User: the IPO names must meet the basic floors (ADR%, price × volume …),
+and "比如 ant 第一天肯定是要扫描出来的" — ANT listed 2026-11-19 and was never
+on the list. → **Pool**: every US name listed within a year, from three
+legs unioned in `main._us_ipo_kept` — Futu listing dates
+(`discover_us_recent_listings`), a Finviz `ipodate_prevyear` screen, and
+the old `ipo_drops`. Futu is the leg that matters for day one: it had ANT
+dated 2026-11-19, while whether Finviz lists a name on its first day could
+not be checked (no listing that day), so Finviz is the fallback for an
+OpenD outage. **Ladder**: no minimum history; average volume, dollar
+volume and ADR% on the bars so far, a NaN metric drops (it used to pass,
+harmless while 20 bars were guaranteed); the direction gate starts at 21
+rows. **This reverses, for the US only, the 2026-09-29 rule** that a NaN
+`perf_4w` is dropped: a first-day listing is emitted on the floors alone
+and its direction is not judged (ANT closed its first day below its open
+and still qualifies). HK is unchanged. A name is emitted once, so the
+later rungs only reach a listing that missed the floors in its first 20
+days. **First-day bar**: Yahoo can lack a session's bar for hours after
+the close (ANT's 12-23 Close was still NaN at 10:46 HKT), so a name listed
+on `expected_session()` with no Yahoo bar at all gets one from the Futu
+snapshot; never during market hours, and never for an older name Yahoo
+simply does not carry. Unit / share-class codes (`US.KACQ.U`) are skipped
+at discovery for the same reason. Live dry run that day: 53 candidates
+(Futu 45, Finviz 51), 2 kept (ANT, QNT), no SPACs — the dollar-volume and
+ADR% floors remove them. Not changed: the regular groups (a new listing
+that passes a Longs screen still enters its group), HK IPO, and Morning
+Gap (still drops listings under 50 bars). — RS gating / IPO bullets,
+`[us_ipo]`, spec `docs/superpowers/specs/2026-12-24-us-ipo-first-day-design.md`.

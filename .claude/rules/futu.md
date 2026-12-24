@@ -41,6 +41,12 @@ groups must be created by hand in the client (API can't create groups).
 - `get_market_snapshot` has no `change_rate` — derive from `(last_price -
 prev_close_price) / prev_close_price`. `pre_/after_change_rate` do exist.
 - `suspension` is a string (`"N/A"`), not bool — use bool `delisting` instead.
+- `discover_us_recent_listings` (US IPO pool, → decisions 2026-12-24) reads
+  `listing_date` from `get_stock_basicinfo` — a `YYYY-MM-DD` string, and
+  `1970-01-01` for names Futu has no date for (the age window drops them).
+  It skips codes with a `.` after `US.` (units, share classes: Yahoo spells
+  them differently) and returns `None` on any failure; the IPO step then
+  runs on the Finviz leg alone.
 - HK long-side data fetch hard-depends on OpenD (Futu _sync_ being soft-fail does
   not make the _fetch_ soft).
   Market caps are the partial exception (→ decisions 2026-11-12):
