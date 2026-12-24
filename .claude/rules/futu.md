@@ -46,7 +46,9 @@ prev_close_price) / prev_close_price`. `pre_/after_change_rate` do exist.
   `1970-01-01` for names Futu has no date for (the age window drops them).
   It skips codes with a `.` after `US.` (units, share classes: Yahoo spells
   them differently) and returns `None` on any failure; the IPO step then
-  runs on the Finviz leg alone.
+  runs on the Finviz leg alone. A failed snapshot batch is retried once
+  first (as `get_market_caps_futu`): losing the leg to one transient error
+  would push a first-day listing to the next day.
 - HK long-side data fetch hard-depends on OpenD (Futu _sync_ being soft-fail does
   not make the _fetch_ soft).
   Market caps are the partial exception (→ decisions 2026-11-12):
