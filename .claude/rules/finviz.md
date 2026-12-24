@@ -38,3 +38,7 @@ the "every Screener call goes through `run_screener`" rule.
   start); after the RS section `_alert_if_finviz_broken` logs ERROR + ntfys
   (once/day, `state/finviz_broken_alerted_<date>.txt`, 2-day cleanup) when
   ≥ 5 screens all returned 0 rows or any code was rejected. Alert only.
+  The US IPO-date screen runs after that check, so `_us_ipo_kept` resets
+  the tally before it and calls the check again (`finviz_check`): one
+  screen can only trip the rejected-code half. Same marker, so a day that
+  already pushed logs the ERROR without a second ntfy.
