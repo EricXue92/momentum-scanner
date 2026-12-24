@@ -9,6 +9,7 @@ import shutil
 import sys
 import time
 import tomllib
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 import io
 from pathlib import Path
@@ -2692,6 +2693,7 @@ def _us_ipo_kept(
     today_et: date,
     market_open: bool,
     session: date | None,
+    finviz_check: Callable[[], None] | None = None,
 ) -> list[str]:
     """Today's US IPO-list names: the candidates that pass the ladder
     (`us_ipo.filter_us_ipo_candidates`), before the cross-day dedup.
@@ -2705,6 +2707,8 @@ def _us_ipo_kept(
       3. A Finviz IPO-date screen (``[us_ipo].filters``) — keeps the list
          from going blank when OpenD is down.
     Legs 2 and 3 need ``[us_ipo].enabled``; each fails soft on its own.
+    ``finviz_check`` (us-eod passes `_alert_if_finviz_broken`) is called
+    after leg 3's screen, which resets `_finviz_tally` first.
 
     Market cap: Futu's (exact) over Finviz's. K-lines: one year from Yahoo;
     during market hours today's partial bar is trimmed, otherwise a
@@ -2758,10 +2762,17 @@ def _us_ipo_kept(
                     listings = found
             filters = ipo_cfg.get("filters") or []
             if filters:
+                # us-eod's broken-Finviz check has already run by now, so
+                # this screen gets a tally window of its own: without it a
+                # code Finviz stops recognising is a WARNING only, found on
+                # the day OpenD is down and this leg is the one left.
+                _finviz_tally.reset()
                 try:
                     screened = run_screener(filters, capture_caps=finviz_caps)
                 except Exception as e:
                     logger.warning(f"[IPO] Finviz IPO-date screen failed: {e}")
+                if finviz_check is not None:
+                    finviz_check()
 
         candidates = sorted(drops | set(listings) | set(screened))
         logger.info(
@@ -3416,6 +3427,9 @@ def main() -> int:
             today_et=_now_et.date(),
             market_open=9 <= _now_et.hour < 16 and _now_et.weekday() < 5,
             session=_ipo_session,
+            finviz_check=lambda: _alert_if_finviz_broken(
+                args.mode, config, output_dir, today
+            ),
         )
 
         sorted_ipo = sorted(ipo_kept)

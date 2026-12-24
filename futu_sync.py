@@ -654,6 +654,17 @@ def discover_us_recent_listings(
             batch = codes[i:i + BATCH]
             ret, snap = ctx.get_market_snapshot(batch)
             if ret != RET_OK:
+                # One retry, as `get_market_caps_futu`: a transient error
+                # would cost the whole leg, and with it a first-day listing
+                # (the Finviz leg has no snapshot bar to judge it on).
+                logger.warning(
+                    f"  Futu IPO discovery: snapshot batch {i}-{i + len(batch)} "
+                    f"failed — {snap}; retrying once in "
+                    f"{_SNAPSHOT_RETRY_DELAY_SEC:.0f}s"
+                )
+                time.sleep(_SNAPSHOT_RETRY_DELAY_SEC)
+                ret, snap = ctx.get_market_snapshot(batch)
+            if ret != RET_OK:
                 logger.warning(
                     f"  Futu IPO discovery: snapshot batch {i}-{i + len(batch)} "
                     f"failed — {snap}"

@@ -11,7 +11,10 @@ import pytest
 
 import main
 import us_rs_3m
+from finviz_screener import FinvizFilterError
 from futu_sync import IpoListing
+
+_REAL_RUN_SCREENER = main.run_screener      # the `world` fixture replaces it
 
 SETTINGS = {
     "min_market_cap": 300_000_000,
@@ -96,10 +99,11 @@ def world(monkeypatch):
 
 
 def _run(world, drops=(), finviz_caps=None, rs_table=None, config=CFG,
-         today_et=S, market_open=False, session=S):
+         today_et=S, market_open=False, session=S, **kw):
     return main._us_ipo_kept(
         config, SETTINGS, set(drops), {} if finviz_caps is None else finviz_caps,
         rs_table, None, today_et=today_et, market_open=market_open, session=session,
+        **kw,
     )
 
 
@@ -109,8 +113,12 @@ def test_first_day_listing_kept_from_snapshot_bar(world):
 
 
 def test_snapshot_bar_not_used_while_market_open(world):
+    # Listed on the last completed session (listing_date == session), no Yahoo
+    # bar, us-eod run by hand the next morning during market hours: only the
+    # market_open guard keeps today's intraday snapshot from being stamped as
+    # yesterday's bar. (A session mismatch would return [] on its own.)
     world.listings = {"ANT": IpoListing(S, 3.5e11, BAR)}
-    assert _run(world, market_open=True, session=date(2026, 11, 18)) == []
+    assert _run(world, today_et=date(2026, 11, 20), market_open=True, session=S) == []
 
 
 def test_open_session_bar_is_trimmed(world):
@@ -166,6 +174,49 @@ def test_other_sources_failing_is_soft(world):
     world.futu_caps = {"AAA": 5e9}
     world.klines = {"AAA": _kline()}
     assert _run(world, drops={"AAA"}) == ["AAA"]
+
+
+def _finviz_check(world, monkeypatch, tmp_path, inner):
+    """Run the step with the real `run_screener` (so the tally counts) over
+    `inner` as the Finviz edge, and the real broken-Finviz check as the
+    callback us-eod passes. Returns the detail strings that were pushed."""
+    pushed: list[str] = []
+    monkeypatch.setattr(main, "run_screener", _REAL_RUN_SCREENER)
+    monkeypatch.setattr(main, "_run_screener", inner)
+    monkeypatch.setattr(
+        main, "notify_finviz_broken",
+        lambda mode, detail, config, output_dir, today: pushed.append(detail),
+    )
+    _run(world, finviz_check=lambda: main._alert_if_finviz_broken(
+        "us-eod", CFG, tmp_path, "2026_11_19"))
+    return pushed
+
+
+def test_unknown_ipo_filter_code_is_alerted(world, monkeypatch, tmp_path):
+    # The IPO-date screen runs after us-eod's own broken-Finviz check: a code
+    # Finviz stops recognising must not be a WARNING only, since this leg is
+    # the fallback for an OpenD outage.
+    main._finviz_tally.reset()
+
+    def rejected(filters, signal=None, capture_caps=None):
+        raise FinvizFilterError(["ipodate_prevyear"])
+
+    pushed = _finviz_check(world, monkeypatch, tmp_path, rejected)
+    assert len(pushed) == 1 and "ipodate_prevyear" in pushed[0]
+
+
+def test_ipo_finviz_check_ignores_earlier_screens(world, monkeypatch, tmp_path):
+    # What the run's own check has already reported (13 empty screens, an
+    # unknown code in another group) is not reported a second time.
+    main._finviz_tally.reset()
+    main._finviz_tally.screens = 13
+    main._finviz_tally.unknown_filters = {"ta_perf_52w150o"}
+
+    pushed = _finviz_check(
+        world, monkeypatch, tmp_path,
+        lambda filters, signal=None, capture_caps=None: ["ANT"],
+    )
+    assert pushed == []
 
 
 def test_pool_off_without_section(world):

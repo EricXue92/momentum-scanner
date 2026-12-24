@@ -53,8 +53,10 @@ SNAP = [
 
 
 class _Ctx:
-    def __init__(self, snapshot_ok=True):
+    def __init__(self, snapshot_ok=True, snapshot_failures=0):
         self.snapshot_ok = snapshot_ok
+        self.snapshot_failures = snapshot_failures   # fail the first N calls
+        self.snapshot_calls = 0
         self.requested: list[str] = []
         self.closed = False
 
@@ -62,8 +64,9 @@ class _Ctx:
         return 0, pd.DataFrame(BASIC)
 
     def get_market_snapshot(self, codes):
+        self.snapshot_calls += 1
         self.requested.extend(codes)
-        if not self.snapshot_ok:
+        if not self.snapshot_ok or self.snapshot_calls <= self.snapshot_failures:
             return -1, "snapshot unavailable"
         snap = pd.DataFrame(SNAP)
         return 0, snap[snap["code"].isin(codes)]
@@ -82,6 +85,9 @@ def _install(monkeypatch, ctx, reachable=True):
     monkeypatch.setitem(sys.modules, "futu", fake)
     monkeypatch.setattr(futu_sync, "_opend_reachable", lambda h, p, **kw: reachable)
     monkeypatch.setattr(futu_sync, "_SNAPSHOT_RETRY_DELAY_SEC", 0.0)
+    sleeps: list[float] = []
+    monkeypatch.setattr(futu_sync.time, "sleep", lambda s: sleeps.append(s))
+    return sleeps
 
 
 def test_recent_listings_selection(monkeypatch):
@@ -119,4 +125,17 @@ def test_recent_listings_none_when_snapshot_fails(monkeypatch):
     ctx = _Ctx(snapshot_ok=False)
     _install(monkeypatch, ctx)
     assert discover_us_recent_listings(365, 300_000_000, 20.0, EXCH, TODAY) is None
+    assert ctx.snapshot_calls == 2      # one retry, then give up
+    assert ctx.closed
+
+
+def test_recent_listings_snapshot_failure_is_retried_once(monkeypatch):
+    # One transient snapshot error must not cost the whole Futu leg: it is
+    # the only leg that carries a first-day listing.
+    ctx = _Ctx(snapshot_failures=1)
+    sleeps = _install(monkeypatch, ctx)
+    out = discover_us_recent_listings(365, 300_000_000, 20.0, EXCH, TODAY)
+    assert sorted(out) == ["ANT", "EDGE", "IDLE", "NOCAP"]
+    assert ctx.snapshot_calls == 2
+    assert sleeps == [futu_sync._SNAPSHOT_RETRY_DELAY_SEC]
     assert ctx.closed

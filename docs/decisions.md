@@ -1262,3 +1262,12 @@ ADR% floors remove them. Not changed: the regular groups (a new listing
 that passes a Longs screen still enters its group), HK IPO, and Morning
 Gap (still drops listings under 50 bars). — RS gating / IPO bullets,
 `[us_ipo]`, spec `docs/superpowers/specs/2026-12-24-us-ipo-first-day-design.md`.
+Follow-ups from the post-merge review, same day: both were places where
+the day-one guarantee or its fallback could fail with a WARNING only.
+(1) `discover_us_recent_listings` gave up the whole Futu leg on one failed
+snapshot batch; it now retries once, as `get_market_caps_futu` does.
+(2) The Finviz IPO-date screen ran after `_alert_if_finviz_broken`, so a
+rejected `ipodate_prevyear` was never alerted; `_us_ipo_kept` now resets
+the tally before the screen and runs the check again after it. The test
+for the market-hours guard also passed without the guard (its session
+did not match the listing date); it now uses a matching session.
