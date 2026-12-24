@@ -1,9 +1,14 @@
-"""US IPO candidate filter — mirrors HK's filter_hk_ipo_candidates.
+"""US IPO candidate filter — a depth-conditional ladder.
 
-IPO candidates = tickers that passed a Finviz long-side screener but were
-dropped by yfinance for missing/insufficient daily history. They go through
-a conditional ladder based on data depth so a 30-day-old IPO can still surface
-while a 200-day-old one is held to nearly the full long-side baseline.
+Candidates are US names listed within the last year (Futu listing dates, a
+Finviz IPO-date screen) plus the long-side names yfinance could not
+evaluate; `main._us_ipo_kept` collects them. A name is emitted the first
+day it passes, as early as its first trading day: the floors (cap, price,
+average volume, dollar volume, ADR%) are judged on the bars it has so far,
+and the trend / strength gates switch on as history accumulates.
+
+Unlike HK's `filter_hk_ipo_candidates` there is no 20-bar minimum and no
+direction gate below 21 bars (→ decisions 2026-12-24).
 """
 
 from __future__ import annotations
@@ -25,13 +30,13 @@ def _build_ipo_metrics(
     Columns: market_cap, last_price, avg_vol_20d, avg_dollar_vol_20d,
     adr_pct, sma50, sma200, above_sma50, above_sma200, perf_4w, n_rows.
 
-    Tickers shorter than the relevant window get NaN for that window's
-    metrics (matching hk_eod.build_metrics_frame semantics). Caller checks
-    NaN via pd.notna in the ladder.
+    The 20-day metrics (avg_vol_20d, avg_dollar_vol_20d, adr_pct) use the
+    last ``min(n, 20)`` bars, so a first-day listing (one bar) has them.
+    sma50 / sma200 / perf_4w are NaN until their window exists.
     """
     rows: list[dict] = []
     for t, df in klines.items():
-        if df is None or df.empty or len(df) < 2:
+        if df is None or df.empty:
             continue
         closes = df["close"].astype(float).values
         highs = df["high"].astype(float).values if "high" in df.columns else closes
@@ -43,12 +48,10 @@ def _build_ipo_metrics(
         n = len(closes)
         last = float(closes[-1])
 
-        avg_vol_20 = float(volumes[-20:].mean()) if n >= 20 else float("nan")
-        avg_dv_20 = last * avg_vol_20 if n >= 20 else float("nan")
-        if n >= 20:
-            adr = float(((highs[-20:] - lows[-20:]) / closes[-20:]).mean()) * 100
-        else:
-            adr = float("nan")
+        # Slices of the last 20 are the whole series below 20 bars.
+        avg_vol_20 = float(volumes[-20:].mean())
+        avg_dv_20 = last * avg_vol_20
+        adr = float(((highs[-20:] - lows[-20:]) / closes[-20:]).mean()) * 100
         sma50 = float(closes[-50:].mean()) if n >= 50 else float("nan")
         sma200 = float(closes[-200:].mean()) if n >= 200 else float("nan")
         above_sma50 = bool(n >= 50 and last > sma50)
@@ -95,18 +98,18 @@ def filter_us_ipo_candidates(
     Drop buckets (first hit wins, mirrors HK filter_hk_ipo_candidates):
       - in ``candidates`` but absent from ``klines``   → drops['no_data']
         (the yfinance fetch failed; the name is re-evaluated next run)
-      - len(df) < 20                                   → drops['min_history']
+      - empty frame                                    → drops['min_history']
       - cap < min_market_cap                           → drops['cap']
       - price < min_price                              → drops['price']
-      - if n >= 20:
+      - on the last min(n, 20) bars — a NaN metric drops too:
           avg_vol_20d < min_avg_volume                 → drops['avg_vol']
           avg_dollar_vol_20d < min_dollar_volume       → drops['dvol']
           adr_pct < min_adr_percent                    → drops['adr']
       - if n >= 50: not above SMA50                    → drops['sma50']
       - if n >= 200: not above SMA200                  → drops['sma200']
-      - if n < 64 and ipo_min_perf_4w is set:          (direction gate)
+      - if 21 <= n < 64 and ipo_min_perf_4w is set:    (direction gate)
           not perf_4w > ipo_min_perf_4w                → drops['perf_4w']
-          (NaN drops too: 20 rows can't yield a 4-week return)
+          (n <= 20 has no 4-week return and is not gated on it)
       - if n >= 64 and rs_table_3m_full and threshold>0:
           compute IPO 3M score vs SPY; rank against
           rs_table_3m_full['raw_score'] distribution;
@@ -155,7 +158,7 @@ def filter_us_ipo_candidates(
 
     kept: list[str] = []
     for t, df in klines.items():
-        if df is None or df.empty or len(df) < 20:
+        if df is None or df.empty:
             drops["min_history"] += 1
             continue
         if t not in metrics.index:
@@ -170,14 +173,15 @@ def filter_us_ipo_candidates(
         if not (pd.notna(price) and price >= min_price):
             drops["price"] += 1
             continue
-        # >= 20 day metrics — guaranteed non-NaN since len(df) >= 20
-        if pd.notna(row["avg_vol_20d"]) and row["avg_vol_20d"] < min_avg_vol:
+        # Judged on the bars so far. `not >=` so a NaN metric (a bar Yahoo
+        # has not finished: no volume / close yet) drops instead of passing.
+        if not row["avg_vol_20d"] >= min_avg_vol:
             drops["avg_vol"] += 1
             continue
-        if pd.notna(row["avg_dollar_vol_20d"]) and row["avg_dollar_vol_20d"] < min_dvol:
+        if not row["avg_dollar_vol_20d"] >= min_dvol:
             drops["dvol"] += 1
             continue
-        if pd.notna(row["adr_pct"]) and row["adr_pct"] < min_adr:
+        if not row["adr_pct"] >= min_adr:
             drops["adr"] += 1
             continue
         if pd.notna(row["sma50"]) and not bool(row["above_sma50"]):
@@ -188,10 +192,10 @@ def filter_us_ipo_candidates(
             continue
         # Direction gate — below 64 rows there is no 3M RS (and mostly no
         # SMA50 either), so nothing else in the ladder looks at strength.
-        # NaN (exactly 20 rows) compares False → drop; the ticker isn't in
-        # the master yet, so it can still surface on a later scan.
+        # It needs 21 rows for a 4-week return; younger listings are judged
+        # on the floors alone (first-day entry, → decisions 2026-12-24).
         if (
-            len(df) < 64
+            21 <= len(df) < 64
             and min_perf_4w is not None
             and not row["perf_4w"] > min_perf_4w
         ):
@@ -216,3 +220,50 @@ def filter_us_ipo_candidates(
         kept.append(t)
 
     return kept, drops
+
+
+_BAR_COLUMNS = ["time_key", "open", "high", "low", "close", "volume"]
+
+
+def trim_open_session(klines: dict[str, pd.DataFrame], today_et) -> None:
+    """Drop, in place, the row dated ``today_et`` from every frame — the
+    session still trading when us-eod is run by hand during market hours.
+    The ladder judges completed bars only, like every other EOD filter."""
+    for t, df in klines.items():
+        if df is None or df.empty:
+            continue
+        keep = pd.to_datetime(df["time_key"]).dt.date != today_et
+        if not keep.all():
+            klines[t] = df[keep].reset_index(drop=True)
+
+
+def apply_first_day_bars(
+    klines: dict[str, pd.DataFrame],
+    listings: dict | None,
+    session,
+) -> list[str]:
+    """Give a first-day listing its one bar from the Futu snapshot when
+    Yahoo has none yet (it finalizes a session's bar over the hours after
+    the close). Returns the tickers filled, sorted.
+
+    Only for a name that listed on ``session`` (the latest completed US
+    session), has no k-lines at all, and whose snapshot traded. An older
+    name Yahoo simply does not carry is left without data: one snapshot
+    bar would pass it off as a first-day listing. ``listings`` values are
+    ``futu_sync.IpoListing`` (read: ``listing_date``, ``session_bar``).
+    """
+    if not listings or session is None:
+        return []
+    filled: list[str] = []
+    for t, listing in listings.items():
+        have = klines.get(t)
+        if have is not None and not have.empty:
+            continue
+        bar = listing.session_bar
+        if bar is None or listing.listing_date != session:
+            continue
+        klines[t] = pd.DataFrame(
+            [{"time_key": pd.Timestamp(session), **bar}], columns=_BAR_COLUMNS
+        )
+        filled.append(t)
+    return sorted(filled)

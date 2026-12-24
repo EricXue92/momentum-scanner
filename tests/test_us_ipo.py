@@ -1,4 +1,5 @@
 import math
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -28,7 +29,10 @@ def test_build_ipo_metrics_short_history_returns_nans():
     row = metrics.loc["NEW"]
     assert row["market_cap"] == 1e9
     assert row["last_price"] == 25.0
-    assert math.isnan(row["avg_vol_20d"])
+    assert row["avg_vol_20d"] == 1_000_000.0      # 15 根的均值, 不再等满 20 根
+    assert row["avg_dollar_vol_20d"] == 25_000_000.0
+    assert row["adr_pct"] == pytest.approx(4.0)
+    assert math.isnan(row["perf_4w"])
     assert math.isnan(row["sma50"])
     assert row["above_sma50"] is False
     assert row["above_sma200"] is False
@@ -64,13 +68,20 @@ def test_build_ipo_metrics_missing_cap_is_nan():
     assert math.isnan(row["market_cap"])
 
 
-def test_build_ipo_metrics_skips_single_row():
-    """1-row klines must be skipped (len(df) < 2 guard, parity with hk_eod)."""
+def test_build_ipo_metrics_single_row_is_a_first_day_listing():
+    """1 根日线 = 上市首日, 要出指标行 (2026-12-24 起; 港股仍跳过)。"""
     from us_ipo import _build_ipo_metrics
     klines = {"ONEROW": _make_kline([25.0] * 1)}
     caps = {"ONEROW": 1e9}
-    metrics = _build_ipo_metrics(klines, caps)
-    assert metrics.empty
+    row = _build_ipo_metrics(klines, caps).loc["ONEROW"]
+    assert row["n_rows"] == 1
+    assert row["avg_vol_20d"] == 1_000_000.0
+    assert row["adr_pct"] == pytest.approx(4.0)
+
+
+def test_build_ipo_metrics_skips_empty_frame():
+    from us_ipo import _build_ipo_metrics
+    assert _build_ipo_metrics({"NONE": _make_kline([])}, {"NONE": 1e9}).empty
 
 
 def _us_settings_default():
@@ -84,9 +95,10 @@ def _us_settings_default():
     }
 
 
-def test_filter_drops_when_history_below_20_days():
+def test_filter_keeps_listing_below_20_days():
     from us_ipo import filter_us_ipo_candidates
-    klines = {"NEW1": _make_kline([25.0] * 15)}
+    klines = {"NEW1": _make_kline([25.0] * 15, highs=[27.0] * 15, lows=[23.0] * 15,
+                                  volumes=[5_000_000.0] * 15)}
     kept, drops = filter_us_ipo_candidates(
         klines=klines,
         finviz_caps={"NEW1": 5e9},
@@ -94,8 +106,67 @@ def test_filter_drops_when_history_below_20_days():
         spy_kline=None,
         settings=_us_settings_default(),
     )
-    assert kept == []
-    assert drops["min_history"] == 1
+    assert kept == ["NEW1"]
+    assert sum(drops.values()) == 0
+
+
+ANT_DAY1 = dict(closes=[97.17], highs=[115.10], lows=[92.72], volumes=[857_312_300.0])
+
+
+def test_build_ipo_metrics_uses_available_bars_below_20():
+    from us_ipo import _build_ipo_metrics
+    kl = _make_kline([25.0] * 5, volumes=[1e6, 2e6, 3e6, 4e6, 5e6])
+    row = _build_ipo_metrics({"NEW": kl}, {"NEW": 1e9}).loc["NEW"]
+    assert row["avg_vol_20d"] == 3e6
+    assert row["avg_dollar_vol_20d"] == 75e6
+    assert row["adr_pct"] == pytest.approx(4.0)   # _make_kline: high/low = close ±2%
+    assert math.isnan(row["perf_4w"]) and math.isnan(row["sma50"])
+
+
+def test_filter_keeps_first_day_listing():
+    from us_ipo import filter_us_ipo_candidates
+    kept, drops = filter_us_ipo_candidates(
+        {"ANT": _make_kline(**ANT_DAY1)}, {"ANT": 3.5e11}, None, None, _us_settings_default())
+    assert kept == ["ANT"] and sum(drops.values()) == 0
+
+
+@pytest.mark.parametrize("kline_kw, cap, bucket", [
+    (dict(closes=[8.0]), 1e9, "price"),                                  # 测试用的 min_price 是 10
+    (dict(closes=[30.0], volumes=[300_000.0]), 1e9, "avg_vol"),
+    (dict(closes=[25.0], volumes=[2_000_000.0]), 1e9, "dvol"),           # $50M
+    (dict(closes=[100.0], highs=[101.0], lows=[100.0], volumes=[5e6]), 1e9, "adr"),
+    (dict(closes=[100.0], highs=[110.0], lows=[95.0], volumes=[5e6]), None, "cap"),
+    # 成交量是 NaN (Yahoo 收盘后数小时内常见): 算不出门槛 → 丢, 不能放行
+    (dict(closes=[100.0], highs=[110.0], lows=[95.0], volumes=[float("nan")]), 1e9, "avg_vol"),
+])
+def test_filter_first_day_floors(kline_kw, cap, bucket):
+    from us_ipo import filter_us_ipo_candidates
+    caps = {} if cap is None else {"X": cap}
+    kept, drops = filter_us_ipo_candidates(
+        {"X": _make_kline(**kline_kw)}, caps, None, None, _us_settings_default())
+    assert kept == [] and drops[bucket] == 1
+
+
+def test_filter_direction_gate_starts_at_21_rows():
+    from us_ipo import filter_us_ipo_candidates
+    settings = {**_us_settings_default(), "ipo_min_perf_4w": 20.0}   # 默认 fixture 没开方向闸
+
+    def falling(n):                                       # n 行, 每天跌 1; H/L ±5% 避开 ADR 边界
+        closes = [100.0 - i for i in range(n)]
+        return _make_kline(closes, highs=[c * 1.05 for c in closes],
+                           lows=[c * 0.95 for c in closes], volumes=[5e6] * n)
+
+    kept, _ = filter_us_ipo_candidates({"A": falling(20)}, {"A": 1e9}, None, None, settings)
+    assert kept == ["A"]                                  # 20 行: 算不出 perf_4w, 不过方向闸
+    kept, drops = filter_us_ipo_candidates({"B": falling(21)}, {"B": 1e9}, None, None, settings)
+    assert kept == [] and drops["perf_4w"] == 1           # 21 行: perf_4w = -20%
+
+
+def test_filter_empty_frame_counts_as_min_history():
+    from us_ipo import filter_us_ipo_candidates
+    kept, drops = filter_us_ipo_candidates(
+        {"E": _make_kline([])}, {"E": 1e9}, None, None, _us_settings_default())
+    assert kept == [] and drops["min_history"] == 1
 
 
 def test_filter_drops_when_cap_below_threshold():
@@ -351,7 +422,7 @@ def _ipo_kline(closes):
         ([25.0] * 10 + [25.5] * 20, ["T"]),        # 4 周 +2%
         # 63 行: 现价 28 在 SMA50 (24.4) 之上, 但 20 日前收 30 → 4 周 -6.7%
         ([20.0] * 38 + [30.0] * 10 + [28.0] * 15, []),
-        ([20.0] * 19 + [25.0], []),                # 20 行算不出 perf_4w → 等 21 行
+        ([20.0] * 19 + [25.0], ["T"]),             # 20 行算不出 perf_4w → 不过方向闸 (2026-12-24 起)
     ],
 )
 def test_filter_direction_gate_below_64_days(closes, want_kept):
@@ -414,7 +485,7 @@ def test_filter_counts_candidates_without_klines_as_no_data():
         candidates=["NEW1", "GONE1", "GONE2"],
     )
     assert kept == []
-    assert drops["min_history"] == 1
+    assert drops["dvol"] == 1          # NEW1: 15 根, $25M — 按已有日线判, 不再算 min_history
     assert drops["no_data"] == 2
 
 
@@ -431,3 +502,64 @@ def test_filter_no_data_when_every_fetch_failed():
     assert kept == []
     assert drops["no_data"] == 2
     assert drops["min_history"] == 0
+
+
+# --- first-day bar from the Futu snapshot / open-session trim (2026-12-24) ---
+
+class _L:
+    """Duck-typed futu_sync.IpoListing: us_ipo reads only these two fields."""
+
+    def __init__(self, listing_date, session_bar):
+        self.listing_date, self.session_bar = listing_date, session_bar
+
+
+BAR = {"open": 111.50, "high": 115.10, "low": 92.72, "close": 97.17,
+       "volume": 857_312_300.0}
+S = date(2026, 11, 19)
+
+
+def test_apply_first_day_bars_fills_missing_ticker():
+    from us_ipo import apply_first_day_bars, filter_us_ipo_candidates
+    klines = {}
+    assert apply_first_day_bars(klines, {"ANT": _L(S, BAR)}, S) == ["ANT"]
+    assert list(klines["ANT"].columns) == ["time_key", "open", "high", "low", "close", "volume"]
+    assert len(klines["ANT"]) == 1
+    assert klines["ANT"]["time_key"].iloc[0] == pd.Timestamp(S)
+    kept, _ = filter_us_ipo_candidates(klines, {"ANT": 3.5e11}, None, None, _us_settings_default())
+    assert kept == ["ANT"]
+
+
+def test_apply_first_day_bars_replaces_empty_frame():
+    from us_ipo import apply_first_day_bars
+    klines = {"ANT": _make_kline([])}
+    assert apply_first_day_bars(klines, {"ANT": _L(S, BAR)}, S) == ["ANT"]
+    assert klines["ANT"]["close"].iloc[0] == 97.17
+
+
+@pytest.mark.parametrize("klines, listing, session", [
+    ({"ANT": _make_kline([97.17])}, _L(S, BAR), S),      # Yahoo 已有日线 → 不动
+    ({}, _L(date(2026, 11, 12), BAR), S),                # 不是首日
+    ({}, _L(S, None), S),                                # 快照没成交
+    ({}, _L(S, BAR), None),                              # 交易日历不可用
+])
+def test_apply_first_day_bars_leaves_alone(klines, listing, session):
+    from us_ipo import apply_first_day_bars
+    before = {k: v.copy() for k, v in klines.items()}
+    assert apply_first_day_bars(klines, {"ANT": listing}, session) == []
+    assert klines.keys() == before.keys()
+    for k in before:
+        pd.testing.assert_frame_equal(klines[k], before[k])
+
+
+def test_apply_first_day_bars_without_listings():
+    from us_ipo import apply_first_day_bars
+    assert apply_first_day_bars({}, None, S) == []
+
+
+def test_trim_open_session_drops_only_today():
+    from us_ipo import trim_open_session
+    klines = {"A": _make_kline([10.0, 11.0, 12.0])}      # 最后一根 = 2026-05-21
+    trim_open_session(klines, date(2026, 5, 21))
+    assert len(klines["A"]) == 2 and klines["A"]["close"].iloc[-1] == 11.0
+    trim_open_session(klines, date(2026, 5, 22))         # 当天没有日线 → 不变
+    assert len(klines["A"]) == 2

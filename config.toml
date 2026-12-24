@@ -34,14 +34,14 @@ min_rs_percentile_rs     = 0     # 条件 RS 组 12M 层已关闭; 只走下方 
 min_rs_percentile_shorts = 0     # US Shorts 12M 层已关闭; 只走下方 3M 单闸
 min_rs_percentile_3m     = 90    # 3M 层 (≥90 = top 10%): Leaders / 条件 RS 组 / Shorts / IPO(≥64天)
 
-# 美股 IPO ladder 阈值 (Finviz 屏过但 yfinance 历史不足的票)
+# 美股 IPO ladder 阈值 (候选池见 [us_ipo]; 均量 / dollar volume / ADR% 按已有日线算, 首日即可入选)
 min_market_cap = 300_000_000     # USD; = Finviz cap_smallover
 min_price      = 20.0            # USD; = Finviz sh_price_o20
 min_avg_volume = 500_000         # 20日股/天; = Finviz sh_avgvol_o500 (2026-10-03 → 10-10 为 1M)
 # min_dollar_volume / min_adr_percent 复用上方 [settings] 值
 # 方向闸: 不足 64 天的新股 (还没有 3M RS) 要求 perf_4w 严格大于此值 (%)。
-# 20 行时 perf_4w 算不出 → 当天不出, 21 行起评估。删除/注释此键 = 关闭。
-# 港股同名键在 [hk_settings]。
+# 21 行起才评估; 20 行及以下算不出 perf_4w, 只过基本门槛 (2026-12-24, 首日入选)。
+# 删除/注释此键 = 关闭。港股同名键在 [hk_settings], 那边 20 行时仍是当天不出。
 ipo_min_perf_4w = 20.0
 
 # RS line 趋势 (TraderLion 式 RS line = 价/指数, vs 它自己的 EMA)。
@@ -702,6 +702,21 @@ min_consecutive_up_days = 3
 perf_large_cap = 50     # ≥ $10B
 perf_mid_cap = 200      # $2B–$10B
 perf_small_cap = 300    # $50M–$2B
+
+# 美股 IPO 名单的候选池 (2026-12-24): 近一年上市的票, 第一次通过 ladder 的那天进
+# <date>_IPO.txt, 最早是上市首日。候选 = 三路并集:
+#   1. Futu 上市日期 (get_stock_basicinfo 的 listing_date) 在 max_listing_age_days 天内
+#      —— 上市当天就有, 是「首日」的保证; 需要 OpenD 在线
+#   2. 下面 filters 的 Finviz 筛选 —— OpenD 不在线时名单不至于全空
+#   3. 长线筛选里 yfinance 评估不了的票 (原有入口, 不受 enabled 控制)
+# ladder 的门槛读 [settings] (min_market_cap / min_price / min_avg_volume /
+# min_dollar_volume / min_adr_percent / ipo_min_perf_4w / min_rs_percentile_3m)。
+# enabled = false 或删掉本节 = 只剩第 3 路 (2026-12-24 之前的行为, 名单基本为空)。
+[us_ipo]
+enabled = true
+max_listing_age_days = 365
+exchanges = ["US_NASDAQ", "US_NYSE", "US_AMEX"]
+filters = ["ind_stocksonly", "ipodate_prevyear", "sh_price_o20", "cap_smallover"]
 
 # 美股做空候选 (Oliver Kell): Wedge Drop (及破位前的 Setup) / EMA Crossback。云端计算 (GitHub Actions),
 # 改数值要 push 后才影响下一次云端计算; enabled 和 min_market_cap 在本地即时生效。

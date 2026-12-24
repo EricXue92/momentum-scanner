@@ -218,11 +218,24 @@ k-line fetch.
   **An IPO below 64 rows has no RS at all**, so both ladders carry a
   direction gate instead: `perf_4w > ipo_min_perf_4w` (strict;
   `drops['perf_4w']`; key in `[hk_settings]` for HK, `[settings]` for US;
-  both 20.0; → decisions 2026-09-29). NaN `perf_4w` (exactly 20 rows) is
-  **dropped, not kept**: the name isn't in the master yet, and keeping it
-  would let every IPO through ungated on its first eligible day. HK
-  re-evaluates it at 21 rows; a US name only comes back if it passes a
-  Finviz long-side screener again. Key unset = gate off.
+  both 20.0; → decisions 2026-09-29). Key unset = gate off. **The two
+  ladders differ below 21 rows** (→ decisions 2026-12-24). HK needs 20 rows
+  and **drops** a NaN `perf_4w` (exactly 20 rows; re-evaluated at 21):
+  keeping it would let every IPO through ungated on its first eligible
+  day. The US ladder has no minimum history: the floors are judged on the
+  bars so far (a NaN metric drops), the direction gate starts at 21 rows,
+  and a listing can be emitted on its first day — that is the point, do
+  not align it back to HK.
+- **US IPO pool** (`main._us_ipo_kept`, `[us_ipo]`; → decisions
+  2026-12-24): the union of Futu listing dates within 365 days
+  (`futu_sync.discover_us_recent_listings` — the leg that has a listing on
+  day one; needs OpenD), a Finviz `ipodate_prevyear` screen, and the
+  long-side `ipo_drops`. The "in the 12M RS table → not an IPO" guard is
+  for `ipo_drops` alone. A first-day bar is built from the Futu snapshot
+  only when Yahoo has no bar at all, the listing date is
+  `expected_session()` and the US market is closed; during market hours
+  today's partial bar is trimmed instead. The step is soft — any failure
+  returns no names, never an exception.
 - **Do NOT make fetch failure hard-fail:** walk back ≤ 3 days of stale cache, then
   pass through (no gate) with a warning. Tickers **missing** from the table are
   KEPT, not dropped.
