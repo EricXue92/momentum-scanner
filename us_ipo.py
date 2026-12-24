@@ -220,3 +220,50 @@ def filter_us_ipo_candidates(
         kept.append(t)
 
     return kept, drops
+
+
+_BAR_COLUMNS = ["time_key", "open", "high", "low", "close", "volume"]
+
+
+def trim_open_session(klines: dict[str, pd.DataFrame], today_et) -> None:
+    """Drop, in place, the row dated ``today_et`` from every frame — the
+    session still trading when us-eod is run by hand during market hours.
+    The ladder judges completed bars only, like every other EOD filter."""
+    for t, df in klines.items():
+        if df is None or df.empty:
+            continue
+        keep = pd.to_datetime(df["time_key"]).dt.date != today_et
+        if not keep.all():
+            klines[t] = df[keep].reset_index(drop=True)
+
+
+def apply_first_day_bars(
+    klines: dict[str, pd.DataFrame],
+    listings: dict | None,
+    session,
+) -> list[str]:
+    """Give a first-day listing its one bar from the Futu snapshot when
+    Yahoo has none yet (it finalizes a session's bar over the hours after
+    the close). Returns the tickers filled, sorted.
+
+    Only for a name that listed on ``session`` (the latest completed US
+    session), has no k-lines at all, and whose snapshot traded. An older
+    name Yahoo simply does not carry is left without data: one snapshot
+    bar would pass it off as a first-day listing. ``listings`` values are
+    ``futu_sync.IpoListing`` (read: ``listing_date``, ``session_bar``).
+    """
+    if not listings or session is None:
+        return []
+    filled: list[str] = []
+    for t, listing in listings.items():
+        have = klines.get(t)
+        if have is not None and not have.empty:
+            continue
+        bar = listing.session_bar
+        if bar is None or listing.listing_date != session:
+            continue
+        klines[t] = pd.DataFrame(
+            [{"time_key": pd.Timestamp(session), **bar}], columns=_BAR_COLUMNS
+        )
+        filled.append(t)
+    return sorted(filled)

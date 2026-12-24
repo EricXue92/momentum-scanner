@@ -1,4 +1,5 @@
 import math
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -501,3 +502,64 @@ def test_filter_no_data_when_every_fetch_failed():
     assert kept == []
     assert drops["no_data"] == 2
     assert drops["min_history"] == 0
+
+
+# --- first-day bar from the Futu snapshot / open-session trim (2026-12-24) ---
+
+class _L:
+    """Duck-typed futu_sync.IpoListing: us_ipo reads only these two fields."""
+
+    def __init__(self, listing_date, session_bar):
+        self.listing_date, self.session_bar = listing_date, session_bar
+
+
+BAR = {"open": 111.50, "high": 115.10, "low": 92.72, "close": 97.17,
+       "volume": 857_312_300.0}
+S = date(2026, 11, 19)
+
+
+def test_apply_first_day_bars_fills_missing_ticker():
+    from us_ipo import apply_first_day_bars, filter_us_ipo_candidates
+    klines = {}
+    assert apply_first_day_bars(klines, {"ANT": _L(S, BAR)}, S) == ["ANT"]
+    assert list(klines["ANT"].columns) == ["time_key", "open", "high", "low", "close", "volume"]
+    assert len(klines["ANT"]) == 1
+    assert klines["ANT"]["time_key"].iloc[0] == pd.Timestamp(S)
+    kept, _ = filter_us_ipo_candidates(klines, {"ANT": 3.5e11}, None, None, _us_settings_default())
+    assert kept == ["ANT"]
+
+
+def test_apply_first_day_bars_replaces_empty_frame():
+    from us_ipo import apply_first_day_bars
+    klines = {"ANT": _make_kline([])}
+    assert apply_first_day_bars(klines, {"ANT": _L(S, BAR)}, S) == ["ANT"]
+    assert klines["ANT"]["close"].iloc[0] == 97.17
+
+
+@pytest.mark.parametrize("klines, listing, session", [
+    ({"ANT": _make_kline([97.17])}, _L(S, BAR), S),      # Yahoo 已有日线 → 不动
+    ({}, _L(date(2026, 11, 12), BAR), S),                # 不是首日
+    ({}, _L(S, None), S),                                # 快照没成交
+    ({}, _L(S, BAR), None),                              # 交易日历不可用
+])
+def test_apply_first_day_bars_leaves_alone(klines, listing, session):
+    from us_ipo import apply_first_day_bars
+    before = {k: v.copy() for k, v in klines.items()}
+    assert apply_first_day_bars(klines, {"ANT": listing}, session) == []
+    assert klines.keys() == before.keys()
+    for k in before:
+        pd.testing.assert_frame_equal(klines[k], before[k])
+
+
+def test_apply_first_day_bars_without_listings():
+    from us_ipo import apply_first_day_bars
+    assert apply_first_day_bars({}, None, S) == []
+
+
+def test_trim_open_session_drops_only_today():
+    from us_ipo import trim_open_session
+    klines = {"A": _make_kline([10.0, 11.0, 12.0])}      # 最后一根 = 2026-05-21
+    trim_open_session(klines, date(2026, 5, 21))
+    assert len(klines["A"]) == 2 and klines["A"]["close"].iloc[-1] == 11.0
+    trim_open_session(klines, date(2026, 5, 22))         # 当天没有日线 → 不变
+    assert len(klines["A"]) == 2
