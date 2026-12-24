@@ -29,6 +29,7 @@ from futu_sync import (
     _opend_reachable,
     discover_hk_morning_gap_candidates,
     discover_morning_gap_candidates,
+    discover_us_recent_listings,
     get_market_caps_futu,
     intraday_cumulative_volume_futu,
     pre_market_gap_futu,
@@ -2680,6 +2681,142 @@ def _morning_gap_day_tickers(
     return sorted(names)
 
 
+def _us_ipo_kept(
+    config: dict,
+    settings: dict,
+    ipo_drops: set[str],
+    finviz_caps: dict[str, float],
+    rs_table,
+    rs_table_3m,
+    *,
+    today_et: date,
+    market_open: bool,
+    session: date | None,
+) -> list[str]:
+    """Today's US IPO-list names: the candidates that pass the ladder
+    (`us_ipo.filter_us_ipo_candidates`), before the cross-day dedup.
+
+    Candidates are the union of three legs (→ decisions 2026-12-24):
+      1. ``ipo_drops`` — long-side names yfinance could not evaluate. A name
+         in the 12M RS table has history, so its drop was a transient gap
+         and it is removed; this guard is for this leg alone.
+      2. Futu listing dates within ``[us_ipo].max_listing_age_days`` — the
+         leg that carries a listing from its first day.
+      3. A Finviz IPO-date screen (``[us_ipo].filters``) — keeps the list
+         from going blank when OpenD is down.
+    Legs 2 and 3 need ``[us_ipo].enabled``; each fails soft on its own.
+
+    Market cap: Futu's (exact) over Finviz's. K-lines: one year from Yahoo;
+    during market hours today's partial bar is trimmed, otherwise a
+    first-day listing Yahoo has no bar for yet gets one from the Futu
+    snapshot (``session`` = the latest completed US session, None = skip).
+
+    Soft: any failure logs a WARNING and returns [] — the IPO list must
+    never cost the run its other outputs.
+    """
+    try:
+        import us_ipo
+        import us_rs_3m
+
+        drops = set(ipo_drops)
+        if rs_table and drops:
+            non_ipo = {t for t in drops if t.upper() in rs_table}
+            if non_ipo:
+                logger.info(
+                    f"[IPO] Dropping {len(non_ipo)} tickers with RS history "
+                    f"(transient yfinance gaps, not IPOs): {sorted(non_ipo)}"
+                )
+                drops -= non_ipo
+
+        ipo_cfg = config.get("us_ipo") or {}
+        futu_cfg = config.get("futu") or {}
+        host = futu_cfg.get("host", "127.0.0.1")
+        port = futu_cfg.get("port", 11111)
+        listings: dict = {}
+        screened: list[str] = []
+        if ipo_cfg.get("enabled", False):
+            if futu_cfg.get("enabled", False):
+                try:
+                    found = discover_us_recent_listings(
+                        int(ipo_cfg.get("max_listing_age_days", 365)),
+                        float(settings.get("min_market_cap", 300_000_000)),
+                        float(settings.get("min_price", 20.0)),
+                        ipo_cfg.get("exchanges") or ["US_NASDAQ", "US_NYSE", "US_AMEX"],
+                        today_et,
+                        host=host,
+                        port=port,
+                    )
+                except Exception as e:
+                    logger.warning(f"[IPO] Futu listing discovery failed: {e}")
+                    found = None
+                if found is None:
+                    logger.warning(
+                        "[IPO] No Futu listing dates this run — a first-day "
+                        "listing may only show up tomorrow"
+                    )
+                else:
+                    listings = found
+            filters = ipo_cfg.get("filters") or []
+            if filters:
+                try:
+                    screened = run_screener(filters, capture_caps=finviz_caps)
+                except Exception as e:
+                    logger.warning(f"[IPO] Finviz IPO-date screen failed: {e}")
+
+        candidates = sorted(drops | set(listings) | set(screened))
+        logger.info(
+            f"[IPO] {len(candidates)} candidates (yfinance drops {len(drops)}, "
+            f"Futu listings {len(listings)}, Finviz IPO-date {len(screened)})"
+        )
+        if not candidates:
+            return []
+
+        caps = dict(finviz_caps)
+        futu_caps = {
+            t: l.market_cap for t, l in listings.items() if l.market_cap is not None
+        }
+        need = [t for t in candidates if t not in futu_caps]
+        if need and futu_cfg.get("enabled", False):
+            futu_caps.update(get_market_caps_futu(need, "US", host=host, port=port) or {})
+        caps.update(futu_caps)
+
+        logger.info(f"[IPO] Fetching k-lines for {len(candidates)} candidates...")
+        klines = us_rs_3m.fetch_us_klines_yf(
+            candidates, period="1y", batch_size=500, include_ohlcv=True,
+        )
+        if market_open:
+            us_ipo.trim_open_session(klines, today_et)
+        else:
+            filled = us_ipo.apply_first_day_bars(klines, listings, session)
+            if filled:
+                logger.info(
+                    f"[IPO] First-day bar from the Futu snapshot (no Yahoo bar yet): {filled}"
+                )
+
+        spy_kline = None
+        if rs_table_3m is not None and settings.get("min_rs_percentile_3m", 0) > 0:
+            # Reuse SPY data (single ticker, yfinance caches it briefly).
+            spy_kline = us_rs_3m._fetch_spy_kline(period="6mo")
+        kept, drop_counts = us_ipo.filter_us_ipo_candidates(
+            klines=klines,
+            finviz_caps=caps,
+            rs_table_3m_full=rs_table_3m,
+            spy_kline=spy_kline,
+            settings=settings,
+            candidates=candidates,
+        )
+        logger.info(f"[IPO] {len(kept)}/{len(candidates)} kept; drops={drop_counts}")
+        if drop_counts.get("no_data"):
+            logger.warning(
+                f"[IPO] {drop_counts['no_data']} candidate(s) got no k-lines "
+                "(yfinance fetch failed) — not evaluated today, re-checked next run"
+            )
+        return kept
+    except Exception as e:
+        logger.warning(f"[IPO] step failed, no IPO list this run: {e}")
+        return []
+
+
 def _write_webull(tickers: list[str], dated_path: Path, output_dir: Path) -> None:
     """Mirror tickers as newline-separated .txt under output/Webull/{market}/.
     Webull's "Upload as File" only recognizes one ticker per line — comma-
@@ -3264,50 +3401,22 @@ def main() -> int:
                 logger.info(f"[RS] {_s}")
 
         # --- Write IPO list ---
-        # Tickers dropped by yfinance across the long-side pipeline are
-        # passed through a depth-conditional ladder (mirror of HK's
-        # filter_hk_ipo_candidates): 20-day floor, cap/price/vol/dv/ADR,
-        # SMA50/200, perf_4w > ipo_min_perf_4w below 64 rows, 3M RS ≥
-        # min_rs_percentile_3m from 64. Guard: tickers in the 12M RS table cannot
-        # be fresh IPOs (need ≥12mo history) — those drops are transient
-        # yfinance gaps and excluded before the ladder.
-        if rs_table and ipo_drops:
-            non_ipo = {t for t in ipo_drops if t.upper() in rs_table}
-            if non_ipo:
-                logger.info(
-                    f"[IPO] Dropping {len(non_ipo)} tickers with RS history "
-                    f"(transient yfinance gaps, not IPOs): {sorted(non_ipo)}"
-                )
-                ipo_drops -= non_ipo
-
-        ipo_kept: list[str] = []
-        if ipo_drops:
-            import us_ipo
-            ipo_tickers = sorted(ipo_drops)
-            logger.info(f"[IPO] Fetching k-lines for {len(ipo_tickers)} candidates...")
-            ipo_klines = us_rs_3m.fetch_us_klines_yf(
-                ipo_tickers, period="1y", batch_size=500, include_ohlcv=True,
-            )
-            spy_kline = None
-            if rs_table_3m is not None and min_rs_percentile_3m > 0:
-                # Reuse SPY data (single ticker, yfinance caches it briefly).
-                spy_kline = us_rs_3m._fetch_spy_kline(period="6mo")
-            ipo_kept, ipo_drop_counts = us_ipo.filter_us_ipo_candidates(
-                klines=ipo_klines,
-                finviz_caps=ipo_finviz_caps,
-                rs_table_3m_full=rs_table_3m,
-                spy_kline=spy_kline,
-                settings=settings,
-                candidates=ipo_tickers,
-            )
-            logger.info(
-                f"[IPO] {len(ipo_kept)}/{len(ipo_tickers)} kept; drops={ipo_drop_counts}"
-            )
-            if ipo_drop_counts.get("no_data"):
-                logger.warning(
-                    f"[IPO] {ipo_drop_counts['no_data']} candidate(s) got no k-lines "
-                    "(yfinance fetch failed) — not evaluated today, re-checked next run"
-                )
+        # US names listed within the last year, emitted the first day they
+        # pass the ladder — as early as the listing day (→ decisions
+        # 2026-12-24). Candidates and gates: `_us_ipo_kept`.
+        _now_et = datetime.now(ZoneInfo("America/New_York"))
+        try:
+            import us_rs_12m
+            _ipo_session = us_rs_12m.expected_session(_now_et)
+        except Exception as e:
+            logger.warning(f"[IPO] NYSE calendar unavailable ({e}); no first-day snapshot bar")
+            _ipo_session = None
+        ipo_kept = _us_ipo_kept(
+            config, settings, ipo_drops, ipo_finviz_caps, rs_table, rs_table_3m,
+            today_et=_now_et.date(),
+            market_open=9 <= _now_et.hour < 16 and _now_et.weekday() < 5,
+            session=_ipo_session,
+        )
 
         sorted_ipo = sorted(ipo_kept)
         sorted_ipo = _dedup_seen("[IPO]", sorted_ipo, ipo_seen, ipo_seen_path)
