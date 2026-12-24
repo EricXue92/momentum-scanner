@@ -1,0 +1,16 @@
+# session=2026-12-23
+ticker,setup,extension_pct,close,adr_pct,dollar_volume,tight_atr,sma50_down,gap_down
+MBX,wedge_drop,36.61,69.39,8.17,104370048,1.87,False,False
+ESAB,ema_crossback,21.22,77.38,4.19,51309714,0.89,False,False
+PRAX,ema_crossback,20.52,337.98,6.92,286265379,1.64,False,True
+HUT,wedge_drop_setup,17.41,58.65,8.39,273136370,1.33,True,True
+KSS,ema_crossback,15.5,22.7,5.48,107790407,1.19,False,False
+VC,wedge_drop_setup,13.62,84.12,4.63,57493323,0.96,True,False
+SYM,wedge_drop,12.89,33.62,5.2,110207331,1.44,True,False
+CSGP,wedge_drop,11.32,31.36,4.58,160234476,2.12,False,False
+CAVA,ema_crossback,11.3,56.0,4.45,119167409,0.84,False,True
+AXTI,wedge_drop_setup,11.24,36.6,8.97,280359573,1.79,True,True
+CIEN,wedge_drop_setup,10.54,274.38,6.12,892768255,1.32,True,False
+ALK,ema_crossback,10.51,36.71,4.11,102725141,0.69,True,False
+FLY,wedge_drop_setup,10.42,20.46,8.2,58115932,1.91,True,False
+OUST,wedge_drop,10.09,28.79,7.33,62857138,1.98,True,True
