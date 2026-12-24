@@ -11,6 +11,8 @@ warning and return False without raising.
 import time
 import logging
 import socket
+from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Literal, NamedTuple
 
 logger = logging.getLogger(__name__)
@@ -534,6 +536,158 @@ def discover_morning_gap_candidates(
         return survivors
     except Exception as e:
         logger.warning(f"  Futu discovery: unexpected error — {e}")
+        return None
+    finally:
+        if ctx is not None:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
+@dataclass(frozen=True)
+class IpoListing:
+    """A recently listed US name, as the Futu snapshot sees it.
+
+    ``market_cap`` is USD, ``None`` when the snapshot has none (the caller
+    falls back to the Finviz cap). ``session_bar`` is the snapshot's own
+    session as one daily bar (open / high / low / close / volume) — the
+    first-day stand-in for a bar Yahoo has not published yet; ``None`` when
+    the name has not traded or a field is not a number.
+    """
+
+    listing_date: date
+    market_cap: float | None
+    session_bar: dict[str, float] | None
+
+
+def _positive_float(value) -> float | None:
+    """``value`` as a float when it is a number above zero, else ``None``
+    (Futu reports missing fields as the string ``"N/A"``)."""
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f if f > 0 else None
+
+
+def discover_us_recent_listings(
+    max_age_days: int,
+    min_market_cap: float,
+    min_price: float,
+    exchanges: list[str],
+    today: date,
+    host: str = "127.0.0.1",
+    port: int = 11111,
+) -> dict[str, IpoListing] | None:
+    """US names listed within ``max_age_days`` of ``today`` — the Futu leg of
+    the US IPO pool. Futu carries a listing from its first day, which the
+    Finviz IPO-date screen is not known to do.
+
+    Pipeline:
+      1. ``get_stock_basicinfo(market=US, stock_type=STOCK)``; keep
+         ``exchange_type in exchanges``, not delisted, and
+         ``today - max_age_days <= listing_date <= today`` (an unparsable
+         date — ``""``, and in effect ``1970-01-01`` — is skipped).
+      2. Skip codes with a ``.`` after the ``US.`` prefix (units, share
+         classes): Yahoo spells them differently, so no k-lines would come
+         back and the snapshot bar alone would decide.
+      3. ``get_market_snapshot`` in batches of 400.
+      4. Keep ``last_price >= min_price`` and a cap that is unknown or
+         ``>= min_market_cap``.
+
+    Returns ``{plain_ticker: IpoListing}``, or ``None`` on any failure
+    (futu-api missing, OpenD unreachable, an API error) after one warning.
+    """
+    try:
+        from futu import OpenQuoteContext, RET_OK, Market, SecurityType
+    except ImportError:
+        logger.warning("  Futu IPO discovery: futu-api not installed")
+        return None
+
+    if not _opend_reachable(host, port):
+        logger.warning(f"  Futu IPO discovery: OpenD not reachable at {host}:{port}")
+        return None
+
+    exchanges_set = set(exchanges)
+    oldest = today - timedelta(days=max_age_days)
+    ctx = None
+    try:
+        ctx = OpenQuoteContext(host=host, port=port)
+        ret, basic = ctx.get_stock_basicinfo(
+            market=Market.US, stock_type=SecurityType.STOCK
+        )
+        if ret != RET_OK:
+            logger.warning(f"  Futu IPO discovery: get_stock_basicinfo failed — {basic}")
+            return None
+
+        listed: dict[str, date] = {}
+        skipped_suffix = 0
+        for _, row in basic.iterrows():
+            if row.get("exchange_type") not in exchanges_set:
+                continue
+            if bool(row.get("delisting", True)):
+                continue
+            try:
+                listing = date.fromisoformat(str(row.get("listing_date")))
+            except ValueError:
+                continue
+            if not (oldest <= listing <= today):
+                continue
+            code = str(row.get("code") or "")
+            if not code.startswith("US."):
+                continue
+            if "." in code[len("US."):]:
+                skipped_suffix += 1
+                continue
+            listed[code] = listing
+        if skipped_suffix:
+            logger.info(
+                f"  Futu IPO discovery: skipped {skipped_suffix} unit / "
+                "share-class codes (no Yahoo k-lines under that symbol)"
+            )
+
+        found: dict[str, IpoListing] = {}
+        codes = list(listed)
+        BATCH = 400
+        for i in range(0, len(codes), BATCH):
+            batch = codes[i:i + BATCH]
+            ret, snap = ctx.get_market_snapshot(batch)
+            if ret != RET_OK:
+                logger.warning(
+                    f"  Futu IPO discovery: snapshot batch {i}-{i + len(batch)} "
+                    f"failed — {snap}"
+                )
+                return None
+            for _, row in snap.iterrows():
+                code = row.get("code")
+                if code not in listed:
+                    continue
+                price = _positive_float(row.get("last_price"))
+                if price is None or price < min_price:
+                    continue
+                cap = _positive_float(row.get("total_market_val"))
+                if cap is not None and cap < min_market_cap:
+                    continue
+                open_ = _positive_float(row.get("open_price"))
+                high = _positive_float(row.get("high_price"))
+                low = _positive_float(row.get("low_price"))
+                volume = _positive_float(row.get("volume"))
+                bar = None
+                if None not in (open_, high, low, volume):
+                    bar = {"open": open_, "high": high, "low": low,
+                           "close": price, "volume": volume}
+                found[code[len("US."):]] = IpoListing(
+                    listing_date=listed[code], market_cap=cap, session_bar=bar,
+                )
+
+        logger.info(
+            f"  Futu IPO discovery: {len(found)} of {len(listed)} names listed "
+            f"since {oldest} at price>=${min_price:.2f}, cap>=${min_market_cap:,.0f}"
+        )
+        return found
+    except Exception as e:
+        logger.warning(f"  Futu IPO discovery: unexpected error — {e}")
         return None
     finally:
         if ctx is not None:
