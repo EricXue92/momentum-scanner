@@ -1,0 +1,16 @@
+# session=2026-12-24
+ticker,setup,extension_pct,close,adr_pct,dollar_volume,tight_atr,sma50_down,gap_down
+REPL,wedge_drop_setup,21.4,23.52,5.0,59157224,0.34,False,False
+PRAX,ema_crossback,20.52,336.0,6.71,282444963,0.9,False,True
+HUT,wedge_drop_setup,17.41,58.9,7.81,260445584,1.42,True,True
+MU,wedge_drop_setup,15.34,760.19,5.82,28358075822,0.83,True,True
+AEHR,wedge_drop,14.53,50.7,7.63,83903530,1.21,True,True
+MRVL,wedge_drop_setup,13.85,160.61,5.48,4032254592,1.46,True,True
+CELH,wedge_drop_setup,12.91,34.38,5.79,233491876,0.93,False,False
+SYM,wedge_drop_setup,12.89,34.07,4.99,106473464,0.41,True,False
+TNGX,wedge_drop_setup,11.97,26.33,5.57,66141502,0.59,False,False
+CSGP,wedge_drop_setup,11.32,32.16,4.45,150925488,1.79,False,False
+AXTI,wedge_drop,11.24,35.21,8.41,268293182,1.79,True,True
+DOCU,wedge_drop_setup,11.22,80.84,4.07,282174430,0.41,False,False
+CIEN,wedge_drop,10.54,267.35,5.7,868957807,1.32,True,False
+BSP,ema_crossback,10.14,41.3,5.44,157882477,1.75,False,False
