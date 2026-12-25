@@ -144,17 +144,17 @@ def test_scan_without_the_key_keeps_the_full_day_rule(monkeypatch, hk):
 
 
 @pytest.mark.parametrize("hk", [False, True])
-def test_gap_fallback_for_an_unset_key_is_4_percent(monkeypatch, hk):
-    assert _run(monkeypatch, hk=hk, cfg_extra={})["min_gap_pct"] == 4.0
+def test_gap_fallback_for_an_unset_key_is_3_percent(monkeypatch, hk):
+    assert _run(monkeypatch, hk=hk, cfg_extra={})["min_gap_pct"] == 3.0
 
 
 # --- shipped config ---
 
 
-def test_shipped_config_has_the_2x_pace_and_the_4_percent_gap_in_both_markets():
+def test_shipped_config_has_the_2x_pace_and_the_3_percent_gap_in_both_markets():
     with open(_CONFIG, "rb") as f:
         cfg = tomllib.load(f)
     us, hk = cfg["morning_gap"], cfg["hk_morning_gap"]
     assert us["cumulative_volume_pace"] == 2.0 and hk["cumulative_volume_pace"] == 2.0
-    assert us["min_gap_percent"] == 4.0 and us["min_gap_percent_pre"] == 4.0
-    assert hk["min_gap_percent"] == 4.0
+    assert us["min_gap_percent"] == 3.0 and us["min_gap_percent_pre"] == 3.0
+    assert hk["min_gap_percent"] == 3.0

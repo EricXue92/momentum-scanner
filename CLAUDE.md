@@ -142,9 +142,9 @@ uv run pytest tests/ -v             # `uv run python -m pytest` works too
   `notify_morning_gap` → `_morning_gap_mark_seen`): a failed POST leaves the
   names fresh for the next scan, and the catalyst spawn waits with it. Spec:
   `docs/superpowers/specs/2026-08-13-morning-gap-live-price-trend-gate-design.md`.
-  **Discovery gap floor is 4%** at all three places (US pre-market
+  **Discovery gap floor is 3%** (→ decisions 2026-12-25) at all three places (US pre-market
   `min_gap_percent_pre`, US post-open `min_gap_percent`, HK post-open
-  `[hk_morning_gap].min_gap_percent`; code-side fallback 4.0). **Post-open
+  `[hk_morning_gap].min_gap_percent`; code-side fallback 3.0). **Post-open
   cumulative-volume gate is paced, not a full day** (→ decisions 2026-12-18):
   Futu RTH `volume` ≥ 20d avg × `_cumulative_volume_ratio` = `cumulative_volume_pace`
   (2.0, both markets) × offset ÷ session minutes (US 390, HK 330; capped at

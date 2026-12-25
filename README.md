@@ -294,8 +294,8 @@ Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{
 | Filter            | Threshold                                      |
 | ----------------- | ---------------------------------------------- |
 | Market cap, price | ≥ $300M, ≥ $20                                 |
-| Gap (pre-market)  | `pre_change_rate` ≥ 4%, with pre-market trades |
-| Gap (post-open)   | `(last_price − prev_close) / prev_close` ≥ 4%  |
+| Gap (pre-market)  | `pre_change_rate` ≥ 3%, with pre-market trades |
+| Gap (post-open)   | `(last_price − prev_close) / prev_close` ≥ 3%  |
 
 **Phase 2 — yfinance + Futu volume:**
 
@@ -359,7 +359,7 @@ Main-board tickers with fewer than 253 daily closes (not enough for a 12M RS). G
 
 ### HK Morning Gap
 
-Post-open only (Futu has no HK pre-market data): 7 scans at +1 / +2 / +5 / +10 / +15 / +20 / +30 min after the 09:30 HKT open → `HKMorningGap{1..30}.txt`; the names also go to the TradingView `🔥GappersToday` list (see TradingView sync). Gap ≥ 4%, with the same floors as the HK baseline for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US (the volume gate scaled to the 330-minute HK session); there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
+Post-open only (Futu has no HK pre-market data): 7 scans at +1 / +2 / +5 / +10 / +15 / +20 / +30 min after the 09:30 HKT open → `HKMorningGap{1..30}.txt`; the names also go to the TradingView `🔥GappersToday` list (see TradingView sync). Gap ≥ 3%, with the same floors as the HK baseline for cap, price, volume, dollar volume and ADR%. The live-price trend gate, the SMA50 waiver, the 3.5% ADR% bypass and the cumulative-volume gate work as in the US (the volume gate scaled to the 330-minute HK session); there is no dollar-volume bypass. Config: `[hk_morning_gap]`.
 
 ## RS Data
 

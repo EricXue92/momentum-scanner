@@ -1294,3 +1294,17 @@ session (calendar raised) → no check. IRDM stays in `eod_seen_IPO.txt`
 (harmless; removing it changes nothing now that the guard drops it). Not
 changed: Leaders / Longs still see a delisted name Finviz lists — there it
 only ever reaches "insufficient data, dropping". — RS gating / US IPO pool.
+
+### 2026-12-25 — morning-gap: discovery gap floor 4% → 3%
+User, after reading the list of gates that feed `🔥GappersToday`: "Gap ≥ 4%
+… 改成 >=3% 即可". No incident behind it — a preference for a wider net.
+→ `min_gap_percent` / `min_gap_percent_pre` (US) and
+`[hk_morning_gap].min_gap_percent` 4.0 → 3.0, and the code-side fallback
+for an unset key with them (the three stay equal, as on 2026-12-18). Not
+changed: every other gate, and the big-gap bypasses — ADR%, SMA50, dollar
+volume and pre-market volume still start at a 10% gap. Expect longer lists
+and more ntfy pushes; nothing was measured (the morning-gap log is
+truncated daily, so there is no record of how many 3–4% names the other
+gates would have passed). The EOD gap screens (`ta_gap_u5` EarningsGap,
+`ta_gap_u3` GapUp, HK `[[hk_longs]]`) are untouched. — Invariants /
+morning-gap bullet.

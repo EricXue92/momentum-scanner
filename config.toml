@@ -757,8 +757,8 @@ filters = ["ind_stocksonly","cap_smallover","sh_avgvol_o500","sh_price_o20","ta_
 [morning_gap]
 name = "Morning Gap Up"
 exchanges = ["US_NASDAQ", "US_NYSE", "US_AMEX"]
-min_gap_percent = 4.0           # 盘后 discovery (2026-12-18 由 5.0 下调)
-min_gap_percent_pre = 4.0       # 盘前 discovery (负 offset); 不设则回落到 min_gap_percent (2026-12-18 由 5.0 下调)
+min_gap_percent = 3.0           # 盘后 discovery (2026-12-18 5.0 → 4.0; 2026-12-25 → 3.0)
+min_gap_percent_pre = 3.0       # 盘前 discovery (负 offset); 不设则回落到 min_gap_percent (2026-12-18 5.0 → 4.0; 2026-12-25 → 3.0)
 min_market_cap = 300_000_000    # USD; = Finviz cap_smallover
 min_price = 20.0                # USD; = Finviz sh_price_o20
 min_avg_volume = 500_000        # 20日股/天; = Finviz sh_avgvol_o500 (2026-10-03 → 10-10 为 1M)
@@ -913,7 +913,7 @@ name = "HK Relative Strength"
 [hk_morning_gap]
 name = "HK Morning Gap Up"
 exchanges = ["HK_MAINBOARD"]
-min_gap_percent = 4.0           # 港股仅盘后一档; 对齐美股 (2026-12-18 由 5.0 下调)
+min_gap_percent = 3.0           # 港股仅盘后一档; 对齐美股 (2026-12-18 5.0 → 4.0; 2026-12-25 → 3.0)
 min_market_cap = 300_000_000    # HKD
 min_price = 50.0                # HKD (2026-10-03 前 20)
 min_avg_volume = 1_000_000      # 20日股/天 (2026-10-03 前 500K)

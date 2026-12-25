@@ -292,8 +292,8 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 | 过滤       | 阈值                                          |
 | ---------- | --------------------------------------------- |
 | 市值、价格 | ≥ $300M、≥ $20                                |
-| Gap(盘前)  | `pre_change_rate` ≥ 4%,且盘前有成交           |
-| Gap(开盘后)  | `(last_price − prev_close) / prev_close` ≥ 4% |
+| Gap(盘前)  | `pre_change_rate` ≥ 3%,且盘前有成交           |
+| Gap(开盘后)  | `(last_price − prev_close) / prev_close` ≥ 3% |
 
 **Phase 2 — yfinance + Futu 成交量:**
 
@@ -357,7 +357,7 @@ Oliver Kell 下跌周期里先后出现的三个阶段。**这是看图名单,�
 
 ### 港股 Morning Gap
 
-仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +1 / +2 / +5 / +10 / +15 / +20 / +30 分钟共 7 次扫描 → `HKMorningGap{1..30}.txt`;扫出的票同时进 TradingView 的 `🔥GappersToday` 列表(见 TradingView 同步)。Gap ≥ 4%,市值、价格、均量、dollar volume、ADR% 的门槛与港股基线相同。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同(累计量按港股全天 330 分钟折算);没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
+仅开盘后(Futu 没有港股盘前数据):09:30 HKT 开盘后 +1 / +2 / +5 / +10 / +15 / +20 / +30 分钟共 7 次扫描 → `HKMorningGap{1..30}.txt`;扫出的票同时进 TradingView 的 `🔥GappersToday` 列表(见 TradingView 同步)。Gap ≥ 3%,市值、价格、均量、dollar volume、ADR% 的门槛与港股基线相同。实时价趋势闸、SMA50 豁免、ADR% 3.5% 旁路和累计量闸都与美股相同(累计量按港股全天 330 分钟折算);没有 dollar volume 旁路。配置:`[hk_morning_gap]`。
 
 ## RS 数据
 
