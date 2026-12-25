@@ -234,7 +234,11 @@ k-line fetch.
   for `ipo_drops` alone. A first-day bar is built from the Futu snapshot
   only when Yahoo has no bar at all, the listing date is
   `expected_session()` and the US market is closed; during market hours
-  today's partial bar is trimmed instead. The step is soft — any failure
+  today's partial bar is trimmed instead. A candidate whose last bar is
+  more than one session behind `expected_session()` is dropped as no
+  longer trading (`us_ipo.stale_cutoff`, `drops['stale']`) — one session of
+  slack on purpose, Yahoo lags the latest bar (→ decisions 2026-12-25).
+  The step is soft — any failure
   returns no names, never an exception.
 - **Do NOT make fetch failure hard-fail:** walk back ≤ 3 days of stale cache, then
   pass through (no gate) with a warning. Tickers **missing** from the table are

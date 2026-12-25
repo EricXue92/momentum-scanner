@@ -1271,3 +1271,26 @@ rejected `ipodate_prevyear` was never alerted; `_us_ipo_kept` now resets
 the tally before the screen and runs the check again after it. The test
 for the market-hours guard also passed without the guard (its session
 did not match the listing date); it now uses a matching session.
+
+### 2026-12-25 — US IPO: a name that stopped trading passed as a first-day listing
+The first run after the 12-24 change wrote `ANT,IRDM,QNT`. IRDM is Iridium:
+acquired by Rocket Lab, last trade 2026-12-16, `SUSPENDED` in Futu. Finviz
+still carried it on the Leaders YTD / 52W screens; Yahoo had one bar left
+(12-16), so the long side logged "insufficient data" and it went into
+`ipo_drops`; the cloud RS table had dropped it by 12-19, so the "in the 12M
+table → not an IPO" guard said nothing; and the ladder, with no minimum
+history since 12-24, judged the one old bar ($48.46, 12.3M shares, 4.8%
+range) exactly as it would a listing's first day. The old 20-bar minimum
+had been hiding this path. → **Stale guard**: a candidate whose last bar is
+older than the session before `expected_session()` is dropped
+(`drops['stale']`, names logged; `us_ipo.stale_cutoff`, every leg). **One
+session of slack is deliberate**: Yahoo can lack the latest session's bar
+for hours after the close (12-24 entry), us-eod runs inside that window,
+and the fetcher drops a NaN-close row — a strict "last bar ==
+expected_session" would hold a lagging listing back on every run, not for
+one day. The cost is a name whose final session was the one just before:
+it needs Finviz stale and Yahoo history already gone on that same day. No
+session (calendar raised) → no check. IRDM stays in `eod_seen_IPO.txt`
+(harmless; removing it changes nothing now that the guard drops it). Not
+changed: Leaders / Longs still see a delisted name Finviz lists — there it
+only ever reaches "insufficient data, dropping". — RS gating / US IPO pool.

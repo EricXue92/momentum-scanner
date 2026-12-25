@@ -170,6 +170,8 @@ Candidates are the union of three sources:
 - **A Finviz IPO-date screen** (`ipodate_prevyear`) — keeps the list from going blank when OpenD is down.
 - **Long-side candidates yfinance could not evaluate** (too few bars, or a data gap).
 
+A candidate whose last daily bar is more than one session old is dropped before the ladder: it stopped trading (acquired, delisted) and its last bars would otherwise read as a first-day listing.
+
 | Gate                       | US               | HK               | Active when (US)               | Active when (HK) |
 | -------------------------- | ---------------- | ---------------- | ------------------------------ | ---------------- |
 | History                    | —                | ≥ 20 trading days | —                              | always           |

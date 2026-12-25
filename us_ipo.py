@@ -14,6 +14,7 @@ direction gate below 21 bars (→ decisions 2026-12-24).
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -92,6 +93,7 @@ def filter_us_ipo_candidates(
     spy_kline: pd.DataFrame | None,
     settings: dict,
     candidates: list[str] | None = None,
+    stale_before: date | None = None,
 ) -> tuple[list[str], dict[str, int]]:
     """Filter US IPO candidates through the depth-conditional ladder.
 
@@ -99,6 +101,8 @@ def filter_us_ipo_candidates(
       - in ``candidates`` but absent from ``klines``   → drops['no_data']
         (the yfinance fetch failed; the name is re-evaluated next run)
       - empty frame                                    → drops['min_history']
+      - last bar before ``stale_before``               → drops['stale']
+        (the name stopped trading — see `stale_cutoff`; None = not checked)
       - cap < min_market_cap                           → drops['cap']
       - price < min_price                              → drops['price']
       - on the last min(n, 20) bars — a NaN metric drops too:
@@ -126,6 +130,7 @@ def filter_us_ipo_candidates(
     drops: dict[str, int] = {
         "no_data": len([t for t in (candidates or []) if t not in klines]),
         "min_history": 0,
+        "stale": 0,
         "cap": 0, "price": 0,
         "avg_vol": 0, "dvol": 0, "adr": 0,
         "sma50": 0, "sma200": 0,
@@ -157,12 +162,22 @@ def filter_us_ipo_candidates(
         return [], drops
 
     kept: list[str] = []
+    stale: list[str] = []
     for t, df in klines.items():
         if df is None or df.empty:
             drops["min_history"] += 1
             continue
         if t not in metrics.index:
             drops["min_history"] += 1
+            continue
+        # Before the floors: with no minimum history, the last bars of a
+        # name that stopped trading read exactly like a first-day listing.
+        if (
+            stale_before is not None
+            and pd.Timestamp(df["time_key"].iloc[-1]).date() < stale_before
+        ):
+            drops["stale"] += 1
+            stale.append(t)
             continue
         row = metrics.loc[t]
         cap = row["market_cap"]
@@ -219,7 +234,35 @@ def filter_us_ipo_candidates(
                 continue
         kept.append(t)
 
+    if stale:
+        logger.info(
+            f"[IPO] {len(stale)} candidate(s) with no bar since before "
+            f"{stale_before} (stopped trading, not a listing): {sorted(stale)}"
+        )
     return kept, drops
+
+
+def stale_cutoff(session: date | None) -> date | None:
+    """The oldest last-bar date a live candidate can have: the trading
+    session before ``session`` (the latest completed one). None in, None
+    out — no check.
+
+    A name that stopped trading (acquired, delisted) can stay on a Finviz
+    screen while Yahoo keeps a bar or two of it; the ladder has no minimum
+    history, so those bars would pass as a first-day listing (IRDM,
+    → decisions 2026-12-25). One session of slack, not zero: Yahoo can lack
+    the latest session's bar for hours after the close, and us-eod runs
+    inside that window every day — a strict cutoff would hold such a
+    listing back on every run, not just one.
+    """
+    if session is None:
+        return None
+    from us_rs_12m import is_trading_day
+
+    d = session - timedelta(days=1)
+    while not is_trading_day(d):
+        d -= timedelta(days=1)
+    return d
 
 
 _BAR_COLUMNS = ["time_key", "open", "high", "low", "close", "volume"]

@@ -133,6 +133,46 @@ def test_open_session_bar_is_trimmed(world):
     assert _run(world, market_open=False) == ["NEW"]
 
 
+def _kline_ending(day, n=1):
+    df = _kline(n=n)
+    df["time_key"] = pd.date_range(end=day, periods=n, freq="B")
+    return df
+
+
+def test_name_that_stopped_trading_is_not_an_ipo(world):
+    # 2026-12-25, IRDM: acquired, last trade 6 sessions back, still on the
+    # Finviz Leaders screens. Yahoo kept one bar → "insufficient data" →
+    # `ipo_drops`; it was out of the RS table, and the one old bar cleared
+    # every floor of a ladder that has no minimum history.
+    world.klines = {"IRDM": _kline_ending("2026-11-11")}
+    world.futu_caps = {"IRDM": 5e9}
+    assert _run(world, drops={"IRDM"}) == []
+
+
+def test_one_session_of_yahoo_lag_is_not_stale(world):
+    # Yahoo can lack the latest session's bar for hours after the close (→
+    # decisions 2026-12-24): a series ending one session back is still live.
+    world.finviz = ["LAG", "GONE"]
+    world.finviz_caps = {"LAG": 5e9, "GONE": 5e9}
+    world.klines = {"LAG": _kline_ending("2026-11-18"), "GONE": _kline_ending("2026-11-17")}
+    assert _run(world) == ["LAG"]
+
+
+def test_stale_cutoff_skips_the_weekend(world):
+    world.finviz = ["FRI", "THU"]
+    world.finviz_caps = {"FRI": 5e9, "THU": 5e9}
+    world.klines = {"FRI": _kline_ending("2026-11-20"), "THU": _kline_ending("2026-11-19")}
+    assert _run(world, today_et=date(2026, 11, 23), session=date(2026, 11, 23)) == ["FRI"]
+
+
+def test_no_session_means_no_stale_check(world):
+    # The NYSE calendar raised in us-eod: the step still runs, unchecked.
+    world.finviz = ["OLD"]
+    world.finviz_caps = {"OLD": 5e9}
+    world.klines = {"OLD": _kline_ending("2026-11-11")}
+    assert _run(world, session=None) == ["OLD"]
+
+
 def test_three_sources_are_unioned(world):
     world.listings = {"BBB": IpoListing(date(2026, 11, 2), 5e9, None)}
     world.finviz = ["CCC"]

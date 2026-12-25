@@ -563,3 +563,49 @@ def test_trim_open_session_drops_only_today():
     assert len(klines["A"]) == 2 and klines["A"]["close"].iloc[-1] == 11.0
     trim_open_session(klines, date(2026, 5, 22))         # 当天没有日线 → 不变
     assert len(klines["A"]) == 2
+
+
+# --- stale series (a name that stopped trading) ------------------------------
+# 2026-12-25: IRDM (acquired, last trade 2026-12-16) was still on the Finviz
+# Leaders screens; Yahoo had one bar left for it, so it reached the ladder
+# through `ipo_drops` and its one old bar passed as a first-day listing.
+
+def _floor_passing_kline(n=1):
+    """$50, 5M shares, ±5% range — clears every floor; last bar 2026-05-21."""
+    return _make_kline([50.0] * n, highs=[52.5] * n, lows=[47.5] * n,
+                       volumes=[5_000_000.0] * n)
+
+
+def test_filter_drops_series_ending_before_stale_cutoff():
+    from us_ipo import filter_us_ipo_candidates
+    kept, drops = filter_us_ipo_candidates(
+        {"GONE": _floor_passing_kline()}, {"GONE": 5e9}, None, None,
+        _us_settings_default(), stale_before=date(2026, 5, 22),
+    )
+    assert kept == [] and drops["stale"] == 1
+
+
+def test_filter_keeps_series_ending_on_stale_cutoff():
+    from us_ipo import filter_us_ipo_candidates
+    kept, drops = filter_us_ipo_candidates(
+        {"LIVE": _floor_passing_kline()}, {"LIVE": 5e9}, None, None,
+        _us_settings_default(), stale_before=date(2026, 5, 21),
+    )
+    assert kept == ["LIVE"] and drops["stale"] == 0
+
+
+def test_filter_without_stale_cutoff_does_not_check_dates():
+    from us_ipo import filter_us_ipo_candidates
+    kept, drops = filter_us_ipo_candidates(
+        {"OLD": _floor_passing_kline()}, {"OLD": 5e9}, None, None,
+        _us_settings_default(),
+    )
+    assert kept == ["OLD"] and drops["stale"] == 0
+
+
+def test_stale_cutoff_is_the_session_before():
+    from us_ipo import stale_cutoff
+    assert stale_cutoff(date(2026, 11, 19)) == date(2026, 11, 18)
+    assert stale_cutoff(date(2026, 11, 23)) == date(2026, 11, 20)   # Monday → Friday
+    assert stale_cutoff(date(2026, 11, 27)) == date(2026, 11, 25)   # over Thanksgiving
+    assert stale_cutoff(None) is None

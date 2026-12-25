@@ -2714,6 +2714,8 @@ def _us_ipo_kept(
     during market hours today's partial bar is trimmed, otherwise a
     first-day listing Yahoo has no bar for yet gets one from the Futu
     snapshot (``session`` = the latest completed US session, None = skip).
+    A candidate whose last bar is more than one session behind ``session``
+    stopped trading and is dropped (`us_ipo.stale_cutoff`; None = no check).
 
     Soft: any failure logs a WARNING and returns [] — the IPO list must
     never cost the run its other outputs.
@@ -2808,6 +2810,11 @@ def _us_ipo_kept(
         if rs_table_3m is not None and settings.get("min_rs_percentile_3m", 0) > 0:
             # Reuse SPY data (single ticker, yfinance caches it briefly).
             spy_kline = us_rs_3m._fetch_spy_kline(period="6mo")
+        try:
+            stale_before = us_ipo.stale_cutoff(session)
+        except Exception as e:
+            logger.warning(f"[IPO] NYSE calendar unavailable ({e}); stale-series check skipped")
+            stale_before = None
         kept, drop_counts = us_ipo.filter_us_ipo_candidates(
             klines=klines,
             finviz_caps=caps,
@@ -2815,6 +2822,7 @@ def _us_ipo_kept(
             spy_kline=spy_kline,
             settings=settings,
             candidates=candidates,
+            stale_before=stale_before,
         )
         logger.info(f"[IPO] {len(kept)}/{len(candidates)} kept; drops={drop_counts}")
         if drop_counts.get("no_data"):
