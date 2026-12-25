@@ -105,5 +105,5 @@ def test_config_earnings_gap_covers_yesterdays_after_close_reporters():
     # would AND with the alternative and empty the after-close screen.
     assert not [f for f in eg["filters"] if f.startswith("earningsdate_")]
     # The rest of the group is unchanged.
-    assert {"cap_smallover", "sh_avgvol_o500", "sh_price_o20", "sh_relvol_o1.5",
+    assert {"cap_smallover", "sh_avgvol_o500", "sh_price_o10", "sh_relvol_o1.5",
             "ta_gap_u5", "ta_sma50_pa", "ta_sma200_pa"} <= set(eg["filters"])

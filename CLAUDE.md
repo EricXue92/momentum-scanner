@@ -6,17 +6,18 @@ behind them are in `docs/decisions.md`; a `→ decisions <date>` reference
 points there — read it before changing the rule it is attached to.
 
 Current floors (long-side, IPO and morning-gap):
-**US** price ≥ $20 (Finviz `sh_price_o20`) and 20-day avg volume ≥ 500K
+**US** price ≥ $10 (Finviz `sh_price_o10`; $20 until 2026-12-25, →
+decisions 2026-12-25) and 20-day avg volume ≥ 500K
 (`sh_avgvol_o500`, `[settings]` / `[morning_gap]` `min_avg_volume`);
 **HK** price ≥ HK$50 and avg volume ≥ 1M (`[hk_settings]` /
 `[hk_morning_gap]`). The code-side fallbacks for unset `min_price` /
 `min_avg_volume` match these values (history → decisions 2026-10-02).
 **Shorts have their own floors** and share only the US 500K avg volume:
 US price ≥ $5 (`sh_price_o5`) and cap ≥ $50M (`cap_microover`) — $5 is
-intended, not $20; HK Shorts have no price floor, cap ≥ HK$50M and avg
+intended, not $10; HK Shorts have no price floor, cap ≥ HK$50M and avg
 volume ≥ 1M (`[hk_shorts]`).
 **US short setups** (Wedge Drop Setup / Wedge Drop / EMA Crossback, `[us_short_setups]`) have the
-long-side floors plus their own dollar-volume basis: price > $20, cap ≥ $300M,
+long-side floors plus their own dollar-volume basis: price > $10, cap ≥ $300M,
 ADR% ≥ 4.0, avg volume ≥ 500K, 20-day mean of close × volume ≥ $50M (as the
 ETF leaders master; every other scan uses latest close × avg volume).
 

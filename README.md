@@ -106,16 +106,16 @@ Oliver Kell's momentum/breakout setups. Six mutually exclusive groups — the ea
 
 | Priority | Group         | Additional filters                                                                                                |
 | -------- | ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 0        | `TheSetup`    | Price > $20, Gap Up 10%+, Rel Vol ≥ 2× 20-day avg (yfinance). **No RS gate** — the heavy-volume gap is the signal |
-| 1        | `EarningsGap` | Price > $20, Earnings today or yesterday after the close (two screens, unioned), Rel Vol > 1.5, Gap Up 5%+        |
-| 2        | `NewHigh52W`  | Price > $20, New 52-week High                                                                                     |
-| 3        | `HighVolume`  | Price > $20, Day Up, Rel Vol ≥ 3× 20-day avg (yfinance)                                                           |
-| 4        | `GapUp`       | Price > $20, Gap Up 3%+                                                                                           |
-| 5        | `TopGainers`  | Price > $20, Finviz signal Top Gainers                                                                            |
+| 0        | `TheSetup`    | Price > $10, Gap Up 10%+, Rel Vol ≥ 2× 20-day avg (yfinance). **No RS gate** — the heavy-volume gap is the signal |
+| 1        | `EarningsGap` | Price > $10, Earnings today or yesterday after the close (two screens, unioned), Rel Vol > 1.5, Gap Up 5%+        |
+| 2        | `NewHigh52W`  | Price > $10, New 52-week High                                                                                     |
+| 3        | `HighVolume`  | Price > $10, Day Up, Rel Vol ≥ 3× 20-day avg (yfinance)                                                           |
+| 4        | `GapUp`       | Price > $10, Gap Up 3%+                                                                                           |
+| 5        | `TopGainers`  | Price > $10, Finviz signal Top Gainers                                                                            |
 
 ### Leaders
 
-Long-term trend leaders: Small Cap+, Avg Vol ≥ 500K, Price > $20, above SMA50 & SMA200, shared gates, RS 3M ≥ 90. Five performance windows merged into one `Leaders.txt`:
+Long-term trend leaders: Small Cap+, Avg Vol ≥ 500K, Price > $10, above SMA50 & SMA200, shared gates, RS 3M ≥ 90. Five performance windows merged into one `Leaders.txt`:
 
 | 4 weeks | 13 weeks | 26 weeks | YTD     | 52 weeks |
 | ------- | -------- | -------- | ------- | -------- |
@@ -125,7 +125,7 @@ The 52-week window is +100% because Finviz has no +150% preset. HK Leaders compu
 
 ### Conditional RS
 
-Stocks holding up in a weak tape. **Runs only when SPY and QQQ are both down ≥ 1.0% on the day.** Filters: Small Cap+, Avg Vol ≥ 500K, Price > $20, Day Up, above SMA50 & SMA200, shared gates, RS 3M ≥ 90.
+Stocks holding up in a weak tape. **Runs only when SPY and QQQ are both down ≥ 1.0% on the day.** Filters: Small Cap+, Avg Vol ≥ 500K, Price > $10, Day Up, above SMA50 & SMA200, shared gates, RS 3M ≥ 90.
 
 ### US Shorts
 
@@ -156,7 +156,7 @@ Three consecutive stages of Oliver Kell's down cycle, as **lists for chart revie
 
 A name can go through the stages more than once: in the backtest about half of the Setup names had already broken down and bounced within the prior 30 sessions (they broke again as often as fresh ones), and about one in ten was in EMACrossback on the same day.
 
-Floors: price > $20, cap ≥ $300M, Avg Vol ≥ 500K, ADR% ≥ 4.0%, 20-day mean of close × volume ≥ $50M. No RS gate.
+Floors: price > $10, cap ≥ $300M, Avg Vol ≥ 500K, ADR% ≥ 4.0%, 20-day mean of close × volume ≥ $50M. No RS gate.
 
 Computed by the US RS cloud job and published to `data/us_short_setups/`; `us-eod` writes the lists only when the file is for the latest completed session. Backtest and caveats: `docs/decisions.md`, 2026-12-16. Config: `[us_short_setups]` — the thresholds are read by the cloud job, so a change takes effect once pushed; `enabled` and `min_market_cap` apply locally.
 
@@ -176,7 +176,7 @@ A candidate whose last daily bar is more than one session old is dropped before 
 | -------------------------- | ---------------- | ---------------- | ------------------------------ | ---------------- |
 | History                    | —                | ≥ 20 trading days | —                              | always           |
 | Market cap                 | ≥ $300M          | ≥ HK$300M        | always                         | always           |
-| Price                      | ≥ $20            | ≥ HK$50          | always                         | always           |
+| Price                      | ≥ $10            | ≥ HK$50          | always                         | always           |
 | Avg volume / Dollar volume | ≥ 500K / ≥ $100M | ≥ 1M / ≥ HK$100M | from day 1, on the bars so far | ≥ 20 days        |
 | ADR%                       | ≥ 4.0%           | ≥ 4.0%           | from day 1, on the bars so far | ≥ 20 days        |
 | 4-week gain                | > 20%            | > 20%            | 21–63 days                     | < 64 days        |
@@ -293,7 +293,7 @@ Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{
 
 | Filter            | Threshold                                      |
 | ----------------- | ---------------------------------------------- |
-| Market cap, price | ≥ $300M, ≥ $20                                 |
+| Market cap, price | ≥ $300M, ≥ $10                                 |
 | Gap (pre-market)  | `pre_change_rate` ≥ 3%, with pre-market trades |
 | Gap (post-open)   | `(last_price − prev_close) / prev_close` ≥ 3%  |
 

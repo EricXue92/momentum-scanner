@@ -58,7 +58,7 @@ _MIN_EVALUATED_SHARE = 0.5
 class SetupParams:
     """`[us_short_setups]`, same key names (`enabled` aside)."""
 
-    min_price: float = 20.0  # strict
+    min_price: float = 10.0  # strict
     min_adr_percent: float = 4.0
     min_avg_volume: float = 500_000
     min_dollar_volume: float = 50_000_000  # 20d mean of close x volume

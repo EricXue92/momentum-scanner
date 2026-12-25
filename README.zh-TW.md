@@ -106,16 +106,16 @@ Oliver Kell 的動量/突破 setup。6 組互斥——靠前的組優先,每隻 
 
 | 優先級 | 分組          | 額外過濾                                                                                           |
 | ------ | ------------- | -------------------------------------------------------------------------------------------------- |
-| 0      | `TheSetup`    | Price > $20、Gap Up 10%+、Rel Vol ≥ 2× 20 日均量(yfinance)。**不過 RS 閘**——放量大缺口本身就是信號 |
-| 1      | `EarningsGap` | Price > $20、財報日為今天或昨天盤後(兩次 screen 取並集)、Rel Vol > 1.5、Gap Up 5%+                  |
-| 2      | `NewHigh52W`  | Price > $20、52 週新高                                                                             |
-| 3      | `HighVolume`  | Price > $20、Day Up、Rel Vol ≥ 3× 20 日均量(yfinance)                                              |
-| 4      | `GapUp`       | Price > $20、Gap Up 3%+                                                                            |
-| 5      | `TopGainers`  | Price > $20、Finviz 信號 Top Gainers                                                               |
+| 0      | `TheSetup`    | Price > $10、Gap Up 10%+、Rel Vol ≥ 2× 20 日均量(yfinance)。**不過 RS 閘**——放量大缺口本身就是信號 |
+| 1      | `EarningsGap` | Price > $10、財報日為今天或昨天盤後(兩次 screen 取並集)、Rel Vol > 1.5、Gap Up 5%+                  |
+| 2      | `NewHigh52W`  | Price > $10、52 週新高                                                                             |
+| 3      | `HighVolume`  | Price > $10、Day Up、Rel Vol ≥ 3× 20 日均量(yfinance)                                              |
+| 4      | `GapUp`       | Price > $10、Gap Up 3%+                                                                            |
+| 5      | `TopGainers`  | Price > $10、Finviz 信號 Top Gainers                                                               |
 
 ### Leaders
 
-長期趨勢領頭羊:Small Cap+、Avg Vol ≥ 500K、Price > $20、站上 SMA50 與 SMA200、共用閘門、RS 3M ≥ 90。5 個漲幅窗口合併寫入同一個 `Leaders.txt`:
+長期趨勢領頭羊:Small Cap+、Avg Vol ≥ 500K、Price > $10、站上 SMA50 與 SMA200、共用閘門、RS 3M ≥ 90。5 個漲幅窗口合併寫入同一個 `Leaders.txt`:
 
 | 4 週   | 13 週  | 26 週   | YTD     | 52 週   |
 | ------ | ------ | ------- | ------- | ------- |
@@ -125,7 +125,7 @@ Oliver Kell 的動量/突破 setup。6 組互斥——靠前的組優先,每隻 
 
 ### 條件 RS 組
 
-弱市裡扛得住的股票。**僅當 SPY 與 QQQ 當日都跌 ≥ 1.0% 時才運行。** 過濾:Small Cap+、Avg Vol ≥ 500K、Price > $20、Day Up、站上 SMA50 與 SMA200、共用閘門、RS 3M ≥ 90。
+弱市裡扛得住的股票。**僅當 SPY 與 QQQ 當日都跌 ≥ 1.0% 時才運行。** 過濾:Small Cap+、Avg Vol ≥ 500K、Price > $10、Day Up、站上 SMA50 與 SMA200、共用閘門、RS 3M ≥ 90。
 
 ### 美股 Shorts
 
@@ -156,7 +156,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 同一隻票可以反覆經歷這三個階段:回測裡 Setup 名單約一半的票在近 30 個交易日內已經破位過一次、又彈了回來(再次破位的比例與首次相當),約十分之一當天同時出現在 EMACrossback。
 
-下限:價格 > $20、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日 收盤 × 成交量 的均值 ≥ $50M。沒有 RS 閘。
+下限:價格 > $10、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日 收盤 × 成交量 的均值 ≥ $50M。沒有 RS 閘。
 
 由美股 RS 雲端任務計算並發布到 `data/us_short_setups/`;只有檔案對應最近一個已收盤交易日時,`us-eod` 才寫名單。回測與局限見 `docs/decisions.md` 2026-12-16。配置:`[us_short_setups]`——閾值由雲端任務讀取,改動 push 後才生效;`enabled` 和 `min_market_cap` 在本地生效。
 
@@ -174,7 +174,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 | ---------------------- | ---------------- | ---------------- | ---------------------- | -------------- |
 | 歷史長度               | —                | ≥ 20 個交易日    | —                      | 始終           |
 | 市值                   | ≥ $300M          | ≥ HK$300M        | 始終                   | 始終           |
-| 價格                   | ≥ $20            | ≥ HK$50          | 始終                   | 始終           |
+| 價格                   | ≥ $10            | ≥ HK$50          | 始終                   | 始終           |
 | 日均量 / Dollar Volume | ≥ 500K / ≥ $100M | ≥ 1M / ≥ HK$100M | 首日起,按已有日線     | ≥ 20 天        |
 | ADR%                   | ≥ 4.0%           | ≥ 4.0%           | 首日起,按已有日線     | ≥ 20 天        |
 | 4 週漲幅               | > 20%            | > 20%            | 21–63 天               | < 64 天        |
@@ -291,7 +291,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 | 過濾       | 閾值                                          |
 | ---------- | --------------------------------------------- |
-| 市值、價格 | ≥ $300M、≥ $20                                |
+| 市值、價格 | ≥ $300M、≥ $10                                |
 | Gap(盤前)  | `pre_change_rate` ≥ 3%,且盤前有成交           |
 | Gap(開盤後)  | `(last_price − prev_close) / prev_close` ≥ 3% |
 

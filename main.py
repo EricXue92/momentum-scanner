@@ -1414,7 +1414,7 @@ def run_morning_gap(
     discovery = discover_morning_gap_candidates(
         min_gap_pct=min_gap_pct,
         min_market_cap=config.get("min_market_cap", 300_000_000),
-        min_price=config.get("min_price", 20.0),
+        min_price=config.get("min_price", 10.0),
         pre_market=pre_market,
         exchanges=config.get(
             "exchanges", ["US_NASDAQ", "US_NYSE", "US_AMEX"]
@@ -2794,7 +2794,7 @@ def _us_ipo_kept(
                     found = discover_us_recent_listings(
                         int(ipo_cfg.get("max_listing_age_days", 365)),
                         float(settings.get("min_market_cap", 300_000_000)),
-                        float(settings.get("min_price", 20.0)),
+                        float(settings.get("min_price", 10.0)),
                         ipo_cfg.get("exchanges") or ["US_NASDAQ", "US_NYSE", "US_AMEX"],
                         today_et,
                         host=host,

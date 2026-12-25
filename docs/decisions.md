@@ -1342,3 +1342,25 @@ holiday on it is not caught (2027-01-01 if the 2027 calendar is still
 missing then). Not changed: hk-eod and us-eod on a holiday (not looked at
 here), and the `run_morning_gap` / `run_hk_morning_gap` functions
 themselves — the guard sits in `main()`. — Scheduling.
+
+### 2026-12-25 — US price floor $20 → $10, every scan that had it
+User: "现在所有筛选的价格是>=20, 现在要全部改成>=10". No incident behind it —
+a wider net, back to the value used before 2026-10-03.
+→ Finviz `sh_price_o20` → `sh_price_o10` in all 6 `[[longs]]` groups, the 5
+`[[leaders]]` windows, `[rs]` and the `[us_ipo]` screen; `min_price` 20 → 10
+in `[settings]` (US IPO ladder + Futu listing leg), `[morning_gap]`,
+`[etf_rs.leaders]` (entry and retention floor, set on 2026-11-01) and
+`[us_short_setups]` (still strict `>`); the code-side fallbacks for an unset
+key with them (`main.py` ×2, `us_ipo.py`, `SetupParams`,
+`etf_rs_leaders.DEFAULT_MIN_PRICE`).
+
+Not changed: US Shorts ($5, `sh_price_o5`) and HK (HK$50; HK Shorts none) —
+neither was at 20. Every other floor (cap, avg volume, dollar volume $100M,
+ADR% 4.0, RS tiers) is as before, so a $10–20 name still needs ≥ 5–10M
+shares a day to clear the dollar-volume floor.
+
+Open points: the short-setup backtest (2026-12-16) was run on names above
+$20; nothing was re-measured for $10–20. `[us_short_setups]` is read
+cloud-side, so its new floor applies from the first cloud run after the
+push. The masters are untouched: a $10–20 name that fired before today and
+was never listed simply enters as new. — Header, `.claude/rules/etf-rs.md`.
