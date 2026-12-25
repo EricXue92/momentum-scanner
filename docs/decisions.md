@@ -1308,3 +1308,37 @@ truncated daily, so there is no record of how many 3–4% names the other
 gates would have passed). The EOD gap screens (`ta_gap_u5` EarningsGap,
 `ta_gap_u3` GapUp, HK `[[hk_longs]]`) are untouched. — Invariants /
 morning-gap bullet.
+
+### 2026-12-25 — morning-gap: exit on a day the market is closed
+HKEX was closed on 12-25 and the hk-morning-gap slots fired as on any
+weekday. The Futu snapshot still carried the 12-24 session, so the +10 and
++30 scans (the others were frozen by sleep) "discovered" 17 gappers, kept
+`HKEX:2723` — the same name as every 12-24 scan — pushed "HK Morning Gap
++10min | 1 new" and replaced the US names in `🔥GappersToday` with it. The
+window check knows weekends only; the US scans have the same shape on an
+NYSE holiday. User: "给 morning-gap 加上休市日直接退出的判断".
+
+→ `_morning_gap_closed_today` in `main()`, for in-window fires: before the
+network gate and once more after it. US asks the local NYSE calendar
+(`us_rs_12m.is_trading_day`, the cloud job's own). HK has no local calendar
+and asks Futu (`futu_sync.market_open_on_futu` → `request_trading_days`);
+morning-gap needs OpenD anyway. Closed = one INFO line and exit 0, no push.
+Switch: `skip_closed_days` in `[morning_gap]` / `[hk_morning_gap]` (unset =
+on).
+
+**Unknown means scan.** Checked live the same day: Futu lists 12-24 as
+`MORNING`, skips 12-25 for both markets — and returns RET_OK with an empty
+list for every 2027 date, 01-04 included. Read as "closed", that would have
+switched every HK scan off in the new year until Futu loads the calendar.
+So the request covers `day … day + 14` and a missing day is closed only
+when a later trading day is listed; otherwise, and on any failure (OpenD
+down, request error, calendar raising), the scan runs as before. The second
+check after the gate exists because OpenD may not be back yet on a cold
+wake. Half days count as open — the opening bell is what the scans use.
+
+Limits: unscheduled closures (typhoon, black rain, a US day of mourning)
+are in neither calendar; and while Futu has no calendar for a date, an HK
+holiday on it is not caught (2027-01-01 if the 2027 calendar is still
+missing then). Not changed: hk-eod and us-eod on a holiday (not looked at
+here), and the `run_morning_gap` / `run_hk_morning_gap` functions
+themselves — the guard sits in `main()`. — Scheduling.

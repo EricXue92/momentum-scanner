@@ -540,7 +540,7 @@ macOS launchd + pmset;时间均为 HKT。plist 源文件在 `scripts/`,安装到
 | 唤醒重排         | 周日 18:00 及开机时(root)             | `schedule_morning_gap_wakes.py` | `schedule-wakes.plist`          |
 
 - 每个 EOD wrapper 在 watchdog 下跑扫描(美股 150 分钟,足够覆盖 12M 表最长 120 分钟的新鲜度等待加一次完整运行;港股 45 分钟),再以 soft 步骤跑 `--dry-run` rs-line 审计。美股 wrapper 最后还会触发 ETF 页面重建。退出码只反映 EOD 扫描。
-- Morning Gap **每次触发都自检时间窗口,窗口外干净退出**,所以多触发或漏唤醒都无害。
+- Morning Gap **每次触发都自检时间窗口,窗口外干净退出**,所以多触发或漏唤醒都无害。休市日同样直接退出(`skip_closed_days`):美股查内置的 NYSE 日历,港股查 Futu 交易日历;日历查不到时照常扫描。半日市照常扫;临时休市(台风)识别不了。
 - 运行开始前有一道网络闸,等待(最多 300 秒)该模式要用的主机:morning-gap 探测 Yahoo,`hk-eod` 探测 GitHub raw + Yahoo,`us-eod` 再加 finviz.com。
 - RS 触发器在每次 EOD 之前主动触发云端 workflow,因为 GitHub 自己的 cron 可能晚几小时甚至直接不跑;重复运行无害。运行失败会推 ntfy 告警,EOD 回退到前一份表。
 - 10:00 在美股收盘(EDT 与 EST)之后,也晚于 08:45 的云端任务(约 10 分钟);20:00 距港股收盘留了 4 小时让数据稳定。

@@ -542,7 +542,7 @@ macOS launchd + pmset; all times HKT. Plists are in `scripts/`; they install to 
 | Wake reschedule | Sundays 18:00 and at boot (root)      | `schedule_morning_gap_wakes.py` | `schedule-wakes.plist`           |
 
 - Each EOD wrapper runs the scan under a watchdog (150 min US, which covers the 120-minute 12M freshness wait plus a full run; 45 min HK), then the `--dry-run` rs-line audit as a soft step. The US wrapper also triggers the ETF page rebuild. The exit code reflects only the EOD scan.
-- Morning-gap runs **self-validate their time window and clean-exit outside it**, so extra or missed wakes are harmless.
+- Morning-gap runs **self-validate their time window and clean-exit outside it**, so extra or missed wakes are harmless. They also exit on a day the market is closed (`skip_closed_days`): the US asks the built-in NYSE calendar, HK asks Futu's trading calendar. When the calendar cannot answer, the scan runs. Half days are scanned; unscheduled closures (typhoon) are not detected.
 - Before a run starts, a network gate waits (≤ 300 s) for the hosts that mode uses: morning-gap probes Yahoo, `hk-eod` GitHub raw + Yahoo, `us-eod` adds finviz.com.
 - The RS triggers dispatch the cloud workflows ahead of each EOD because GitHub's own cron can be hours late or skipped; a double run is harmless. If a run fails, an ntfy alert goes out and the EOD falls back to the previous table.
 - 10:00 is after the US close (EDT and EST) and after the 08:45 cloud job (about 10 minutes). 20:00 leaves 4 hours after the HK close for data to settle.

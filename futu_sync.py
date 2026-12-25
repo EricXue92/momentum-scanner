@@ -45,6 +45,68 @@ def _opend_reachable(host: str, port: int, timeout: float = 1.5) -> bool:
         return False
 
 
+# How far past `day` the calendar request looks. The window has to reach the
+# next trading day across the longest closure (HK Lunar New Year + weekend).
+_CALENDAR_LOOKAHEAD_DAYS = 14
+
+
+def market_open_on_futu(
+    market: Literal["US", "HK"],
+    day: date,
+    host: str = "127.0.0.1",
+    port: int = 11111,
+) -> bool | None:
+    """Whether ``market`` trades on ``day`` per Futu's trading calendar
+    (a half day counts as open).
+
+    ``None`` = unknown, and the caller must then treat the day as open:
+    futu-api missing, OpenD unreachable, the request failing, or an answer
+    with no trading day at all from ``day`` on. The last one is real — on
+    2026-12-25 Futu returned RET_OK and an empty list for every 2027 date —
+    so a missing ``day`` only means "closed" when the same answer lists a
+    later trading day, i.e. the calendar demonstrably covers the date.
+    Unscheduled closures (typhoon, black rain) are not in the calendar.
+    """
+    try:
+        from futu import OpenQuoteContext, RET_OK, TradeDateMarket
+    except ImportError:
+        logger.warning("  Futu calendar: futu-api not installed")
+        return None
+
+    if not _opend_reachable(host, port):
+        logger.warning(f"  Futu calendar: OpenD not reachable at {host}:{port}")
+        return None
+
+    ctx = None
+    try:
+        ctx = OpenQuoteContext(host=host, port=port)
+        ret, data = ctx.request_trading_days(
+            market=getattr(TradeDateMarket, market),
+            start=day.isoformat(),
+            end=(day + timedelta(days=_CALENDAR_LOOKAHEAD_DAYS)).isoformat(),
+        )
+        if ret != RET_OK:
+            logger.warning(f"  Futu calendar: request_trading_days failed — {data}")
+            return None
+        sessions = {row["time"] for row in data or []}
+        if not sessions:
+            logger.warning(
+                f"  Futu calendar: no {market} trading day listed from {day} on "
+                "— calendar not loaded for this date, treating as unknown"
+            )
+            return None
+        return day.isoformat() in sessions
+    except Exception as e:
+        logger.warning(f"  Futu calendar: {e}")
+        return None
+    finally:
+        if ctx is not None:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
 def _to_futu_code(ticker: str, market: Literal["US", "HK"]) -> str | None:
     """Convert internal ticker to Futu market.code format.
 

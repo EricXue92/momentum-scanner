@@ -321,7 +321,14 @@ keeps a broken single-ticker path green.
   paying the 20s settle — or, offline, the 300s wait plus a false
   "scan skipped" ntfy. The network gate probes only the hosts the mode uses
   (`_network_gate_hosts`: morning-gap = Yahoo; hk-eod = GitHub raw + Yahoo;
-  us-eod adds finviz.com).
+  us-eod adds finviz.com). **A closed market is the same clean exit**
+  (`_morning_gap_closed_today`, in-window fires only, before the gate and
+  again after it; `skip_closed_days`, → decisions 2026-12-25): US = the
+  local NYSE calendar, HK = Futu's trading calendar
+  (`futu_sync.market_open_on_futu`). **Unknown means scan** — Futu returns
+  RET_OK and an empty list for dates it has no calendar for (next year,
+  until it loads), so a missing day counts as closed only when the same
+  answer lists a later trading day. Never turn "unknown" into an exit.
 - Every scheduled job holds a `caffeinate -i -s` assertion. Do not remove it.
 - Keep every Finviz Screener call inside `run_screener`.
 - **The ntfy topic is not in git** (public repo): `NTFY_TOPIC` in `.env`,

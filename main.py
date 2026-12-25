@@ -2647,6 +2647,54 @@ def _morning_gap_in_window(mode: str, config: dict) -> bool:
     return offset is not None
 
 
+def _morning_gap_market_open(
+    mode: str, config: dict, day: date | None = None
+) -> bool | None:
+    """Whether the mode's market trades today, per its trading calendar.
+
+    US: the local NYSE calendar (`us_rs_12m.is_trading_day`, ET date). HK:
+    Futu's trading calendar (`futu_sync.market_open_on_futu`, HKT date) —
+    there is no local HKEX calendar. ``None`` = unknown (the calendar
+    raised, OpenD down, Futu has no calendar for the date): the caller scans,
+    as it did before this check existed. `skip_closed_days = false` in the
+    mode's section, or a missing section, answers True without a lookup.
+    A half day is open — the opening bell is what the scans care about."""
+    hk = mode == "hk-morning-gap"
+    cfg = config.get("hk_morning_gap" if hk else "morning_gap")
+    if not cfg or not cfg.get("skip_closed_days", True):
+        return True
+    try:
+        if hk:
+            import futu_sync
+
+            futu_cfg = config.get("futu") or {}
+            return futu_sync.market_open_on_futu(
+                "HK",
+                day or datetime.now(ZoneInfo("Asia/Hong_Kong")).date(),
+                futu_cfg.get("host", "127.0.0.1"),
+                futu_cfg.get("port", 11111),
+            )
+        import us_rs_12m  # lazy: pandas holiday calendar
+
+        return us_rs_12m.is_trading_day(
+            day or datetime.now(ZoneInfo("America/New_York")).date()
+        )
+    except Exception as e:
+        logger.warning(f"[{mode}] trading-calendar check failed: {e}")
+        return None
+
+
+def _morning_gap_closed_today(mode: str, config: dict) -> bool:
+    """True (and one INFO line) only when the calendar positively says the
+    market is closed today; an unknown answer scans. A clean exit like the
+    out-of-window one — never an error path, never an alert."""
+    if _morning_gap_market_open(mode, config) is not False:
+        return False
+    prefix = "[HK Morning Gap]" if mode == "hk-morning-gap" else "[Morning Gap]"
+    logger.info(f"{prefix} Market closed today, exiting")
+    return True
+
+
 def _gap_scan_stem(offset_min: int, *, hk: bool = False) -> str:
     """Per-scan morning-gap file stem: each offset gets its own dated file
     (`MorningGapPre20`, `MorningGap5`, `HKMorningGap10`) so every scan's
@@ -2994,6 +3042,13 @@ def main() -> int:
         prefix = "[HK Morning Gap]" if args.mode == "hk-morning-gap" else "[Morning Gap]"
         logger.info(f"{prefix} Not in scan window, exiting")
         return 0
+    # Holiday guard, in-window fires only (→ decisions 2026-12-25): on a
+    # closed day the Futu snapshot still carries the previous session, and
+    # yesterday's gappers went out as new. Before the network gate so a
+    # holiday fire costs no settle; asked again after it because the HK
+    # answer comes from OpenD, which may not be back yet on a cold wake.
+    if args.mode in morning_modes and _morning_gap_closed_today(args.mode, config):
+        return 0
     if args.mode in eod_modes or args.mode in morning_modes:
         # finviz is the heaviest US dep; raw.githubusercontent.com hosts both
         # US/HK RS cloud CSVs; query1.finance.yahoo.com is the yfinance endpoint
@@ -3017,6 +3072,8 @@ def main() -> int:
                 )
                 return 0
             return 1
+        if args.mode in morning_modes and _morning_gap_closed_today(args.mode, config):
+            return 0
 
     if args.mode == "hk-eod":
         # HK-only EOD path: skip the entire US pipeline (Finviz screeners, IBD
