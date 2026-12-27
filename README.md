@@ -42,8 +42,8 @@ A scheduled momentum scanner for US and HK stocks. Every day it screens long and
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Finviz                   | US screener discovery (all scans add `ind_stocksonly`, so no ETFs/ETNs)                                                                          |
 | yfinance                 | daily bars — dollar volume, ADR%, Rel Vol, SMA, performance; HK k-lines + HSI history; the ETF ranking                                           |
-| Futu OpenD               | morning-gap snapshots (US + HK), exact market caps, HSI day change, watchlist-group sync                                                         |
-| GitHub Actions → `data/` | RS percentile tables (US and HK, 12M + 3M), the HK metrics frame and the Wedge Drop / EMA Crossback table — computed in the cloud because yfinance throttles home IPs; local only fetches |
+| Futu OpenD               | morning-gap snapshots (US + HK), exact market caps, US listing dates (IPO list), HSI day change, watchlist-group sync                                                         |
+| GitHub Actions → `data/` | RS percentile tables (US and HK, 12M + 3M), the HK metrics frame and the Wedge Drop / EMA Crossback table — computed in the cloud because yfinance throttles home IPs; the local run downloads them |
 | nasdaqtrader.com         | US RS universe (`nasdaqtraded.txt`, filtered to common equity by security name)                                                                  |
 | HKEX stock list          | HK main-board universe (~2,400 names)                                                                                                            |
 | stockanalysis.com        | ETF constituents for the `Strongest holdings` line (fallback: yfinance top 10)                                                                   |
@@ -70,20 +70,20 @@ uv run pytest tests/ -v                              # tests
 
 ### Shared Gates
 
-Applied to every candidate, on yfinance daily bars. `[settings]` holds the defaults; Shorts and Morning Gap set their own values (see their sections).
+Two gates computed from yfinance daily bars. `[settings]` holds the defaults; Shorts, Morning Gap and the Wedge Drop lists set their own values (see their sections).
 
 | Gate          | Threshold                                                        | Applies to                                   |
 | ------------- | ---------------------------------------------------------------- | -------------------------------------------- |
 | Dollar Volume | price × 20-day avg volume ≥ $100M (Shorts: ≥ $20M)               | Longs, Leaders, RS, Shorts, IPO, Morning Gap |
 | ADR%          | mean(`(High − Low) / Close`) × 100 over 20 completed bars ≥ 4.0% | same                                         |
 
-ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floor is 4.0% in every scan — US and HK, EOD and Morning Gap. The ETF leaders watchlist uses 4.0% as well. The one thing at 3.5% is the big-gap bypass (below, and in both Morning Gap scans).
+ADR% (Kristjan Kullamägi-style) measures how much a stock moves _now_. The floor is 4.0% everywhere — US and HK, EOD and Morning Gap, and the ETF leaders watchlist. The one exception is the 3.5% big-gap bypass (below, and in both Morning Gap scans).
 
 **Big-gap bypass (EOD: TheSetup / EarningsGap only):** when the day's opening gap is ≥ 10%, the ADR% floor relaxes to 3.5%, so a low-volatility large cap's earnings gap can still surface. TheSetup itself requires a gap ≥ 10%, so its effective floor is always 3.5%. Per-group keys in `[[longs]]`: `adr_bypass_gap_percent` / `adr_bypass_min_percent`; remove them to disable.
 
 ### RS Gates by Group
 
-Doctrine: **event groups check long-term strength (12M ≥ 85); everything else checks recent strength (3M ≥ 90).** Each 12M tier has its own key; the 3M tier is one shared key. `0` disables a tier.
+Doctrine: **event groups check long-term strength (12M ≥ 85); Leaders, conditional RS, Shorts and IPO check recent strength (3M ≥ 90).** Each 12M tier has its own key; the 3M tier is one shared key. `0` disables a tier.
 
 | Group                                                             | 12M gate                                | 3M gate                         |
 | ----------------------------------------------------------------- | --------------------------------------- | ------------------------------- |
@@ -97,21 +97,21 @@ Doctrine: **event groups check long-term strength (12M ≥ 85); everything else 
 | Wedge Drop / EMA Crossback, Morning Gap, ETF ranking              | —                                       | —                               |
 
 - Tickers **missing** from an RS table are kept, not dropped.
-- A failed table fetch walks back ≤ 3 days of cache, then passes through ungated with a warning — never a hard failure.
+- A failed table fetch walks back ≤ 3 days, then passes through ungated with a warning — never a hard failure.
 - `min_rs_percentile_rs` / `_shorts` inherit the Longs value when **unset**; keep them explicitly `0` to stay off.
 
 ### Longs
 
-Oliver Kell's momentum/breakout setups. Six mutually exclusive groups — the earlier group wins, so a ticker lands in at most one Longs file per day. All share: Small Cap+, Avg Vol ≥ 500K, above SMA50 & SMA200, plus the shared gates.
+Oliver Kell's momentum/breakout setups. Six mutually exclusive groups — the earlier group wins, so a ticker lands in at most one Longs file per day. All share: Small Cap+, Price > $10, Avg Vol ≥ 500K, above SMA50 & SMA200, plus the shared gates.
 
 | Priority | Group         | Additional filters                                                                                                |
 | -------- | ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 0        | `TheSetup`    | Price > $10, Gap Up 10%+, Rel Vol ≥ 2× 20-day avg (yfinance). **No RS gate** — the heavy-volume gap is the signal |
-| 1        | `EarningsGap` | Price > $10, Earnings today or yesterday after the close (two screens, unioned), Rel Vol > 1.5, Gap Up 5%+        |
-| 2        | `NewHigh52W`  | Price > $10, New 52-week High                                                                                     |
-| 3        | `HighVolume`  | Price > $10, Day Up, Rel Vol ≥ 3× 20-day avg (yfinance)                                                           |
-| 4        | `GapUp`       | Price > $10, Gap Up 3%+                                                                                           |
-| 5        | `TopGainers`  | Price > $10, Finviz signal Top Gainers                                                                            |
+| 0        | `TheSetup`    | Gap Up 10%+, Rel Vol ≥ 2× 20-day avg (yfinance). **No RS gate** — the heavy-volume gap is the signal |
+| 1        | `EarningsGap` | Earnings today or yesterday after the close (two screens, unioned), Rel Vol > 1.5, Gap Up 5%+        |
+| 2        | `NewHigh52W`  | New 52-week High                                                                                     |
+| 3        | `HighVolume`  | Day Up, Rel Vol ≥ 3× 20-day avg (yfinance)                                                           |
+| 4        | `GapUp`       | Gap Up 3%+                                                                                           |
+| 5        | `TopGainers`  | Finviz signal Top Gainers                                                                            |
 
 ### Leaders
 
@@ -133,7 +133,7 @@ Kristjan Kullamägi's parabolic blow-off setup: strong names that have run too f
 
 Shorts have their **own floors**, lower than the long side's: price > $5, cap > $50M, dollar volume ≥ $20M. Average volume (500K) and ADR% (4.0%) are the same.
 
-1. **Finviz** (`[shorts].filters`): stocks only, price 20%+ above SMA20, above SMA50, Avg Vol > 500K, price > $5, Cap > $50M.
+1. **Finviz** (`[shorts].filters`): price 20%+ above SMA20, above SMA50, plus the price, cap and average-volume floors above.
 2. **RS:** 3M ≥ 90 (the 12M tier is off; tickers missing from the table are kept).
 3. **yfinance daily bars + market cap**, in order:
 
@@ -158,7 +158,7 @@ A name can go through the stages more than once: in the backtest about half of t
 
 Floors: price > $10, cap ≥ $300M, Avg Vol ≥ 500K, ADR% ≥ 4.0%, 20-day mean of close × volume ≥ $50M. No RS gate.
 
-Computed by the US RS cloud job and published to `data/us_short_setups/`; `us-eod` writes the lists only when the file is for the latest completed session. Backtest and caveats: `docs/decisions.md`, 2026-12-16. Config: `[us_short_setups]` — the thresholds are read by the cloud job, so a change takes effect once pushed; `enabled` and `min_market_cap` apply locally.
+Computed by the US RS cloud job and published to `data/us_short_setups/`; `us-eod` writes the lists only when the file is for the latest completed session. Backtest and caveats: `docs/decisions.md`, 2026-12-16. Config: `[us_short_setups]` — the thresholds are read by the cloud job, so a change takes effect once pushed; `enabled` and `min_market_cap` apply locally (cap from Futu; a name with no cap on record is kept).
 
 ### US IPO
 
@@ -185,7 +185,7 @@ A candidate whose last daily bar is more than one session old is dropped before 
 | Above SMA200               | ✓                | ✓                | ≥ 200 days                     | ≥ 200 days       |
 
 - **First 20 days (US):** only the floors apply. There is no 4-week gain yet and the listing's direction is not judged — a first day that closes below its open still qualifies. If Yahoo has not published the first day's bar when `us-eod` runs, the bar comes from the Futu snapshot.
-- **Direction gate:** a listing without a 3M RS must have a 4-week gain strictly above 20% (`ipo_min_perf_4w`, in `[settings]` for US and `[hk_settings]` for HK; remove the key to disable). In HK a 20-day listing has no 4-week gain yet and is not emitted that day.
+- **Direction gate:** a listing too young for a 3M RS (US: 21–63 days; HK: under 64) must have a 4-week gain strictly above 20% (`ipo_min_perf_4w`, in `[settings]` for US and `[hk_settings]` for HK; remove the key to disable). In HK a 20-day listing has no 4-week gain yet and is not emitted that day.
 - **Emitted once:** own master `eod_seen_IPO.txt`. The later gates therefore only matter for a listing that did not clear the floors in its first 20 days. The regular groups are unaffected — a new listing that passes a Longs screen still enters its group.
 - A US candidate's 3M score is computed locally from its own k-lines and ranked into the cloud table's `raw_score` distribution.
 - A long-side drop found in the 12M RS table (≥ 120 daily bars) is not a new issue and is left out (transient yfinance gap).
@@ -228,7 +228,7 @@ The status comes from today's ranks and the 3M rank's change over the last 10 se
 | **Flat**     | not leading; 3M rank moved less than 3 places in 10 sessions                     | —                |
 
 - The day count is also drawn as a thin bar (full = 63 days); on equal days, the lower sum of today's 3M and 6M ranks comes first.
-- ETFs with no day inside both top 10s in the last 63 sessions sit unranked at the end of the table, and only Emerging is shown there — a name that has just climbed into the 3M top 10 usually has 0 days, because its 6M rank lags (SHLD above), and so does a big climber that is still outside both top 10s (e.g. 3M rank 35 after ▲22).
+- ETFs with no day inside both top 10s in the last 63 sessions sit unranked at the end of the table, and only Emerging is shown there — a fresh climber usually has 0 days because its 6M rank lags (SHLD above).
 - Clicking a row jumps to that ETF in the daily ranking and highlights it.
 
 **Daily ranking** (right) is sorted by RS on the window picked in its header — `3M RS` (default), `6M RS` or `12M RS`, remembered in the browser.
@@ -309,7 +309,7 @@ Eleven scans per day: **pre-market** at −20/−10/−5 min → `MorningGapPre{
 | Intraday volume      | cumulative volume since 09:30 ET ≥ 20-day avg daily volume × minutes since the open ÷ 390 × 2 (`cumulative_volume_pace`): 0.5% at +1 min, 2.6% at +5, 15.4% at +30 | —   | ✓    |
 
 - The averages always come from completed daily bars; only the comparison uses the live price.
-- **Daily bars are downloaded once a day per ticker.** Everything built from them (dollar volume, ADR%, SMA50 / SMA200, the 20-day average volume) is fixed before the open, so a scan asks Yahoo only for names no earlier scan of the day has seen (`output/state/gap_daily_bars_{US,HK}_<date>.pkl`). Live price and volume come from Futu on every scan and are never cached. Yahoo finalizes a session's daily bar over the hours after the close; a ticker whose latest completed bar still has no close is used by that scan but not cached, so the next scan downloads it again. `cache_daily_bars = false` turns the cache off.
+- **Daily bars are downloaded once a day per ticker** (`output/state/gap_daily_bars_{US,HK}_<date>.pkl`): everything built from them is fixed before the open, so a scan asks Yahoo only for names no earlier scan of the day has seen. Live price and volume come from Futu on every scan and are never cached. A ticker whose latest completed bar has no close yet (Yahoo finalizes it over the hours after the close) is used but not cached, and the next scan downloads it again. `cache_daily_bars = false` turns the cache off.
 - A recent IPO with 50–199 completed bars has no SMA200 yet, so it is gated on SMA50 alone and the gap waiver does not apply; under 50 bars it is dropped.
 - Requires FutuOpenD with US Lv1 quotes — there is no Finviz fallback.
 - Config: `[morning_gap]` — it affects the US morning-gap scans only (`adr_days` is inherited from `[settings]`).
@@ -409,7 +409,7 @@ Two pruners remove weakened names from the master so they can re-qualify later; 
 
 **EMA20 first-break list (US, read-only):** right before the SMA50 prune, `us-eod` lists the master names that closed below EMA20 for the first time today (the prior close was still at or above it) in `output/TV/US/<date>_EMA20Break.txt`. A same-day rerun overwrites it; only the newest 3 files are kept. It never changes the master. Config: `[ema20_break]`.
 
-**Master line order:** every `us-eod` / `hk-eod` re-sorts `eod_seen_US.txt` / `eod_seen_HK.txt` by **3M RS, strongest first**; names without a score go last. The order is cosmetic — dedup reads the file as a set. If the 3M table is unavailable the order is left as is. The IPO / HKIPO masters stay alphabetical.
+**Master line order:** every `us-eod` / `hk-eod` re-sorts `eod_seen_US.txt` / `eod_seen_HK.txt` by **3M RS, strongest first**; names without a score go last. The order is cosmetic — dedup reads the file as a set. Without a 3M table there is no re-sort, and a run that added names leaves the file alphabetical. The IPO / HKIPO masters stay alphabetical.
 
 Old names that re-fire an event group are surfaced separately in [EOD Repeat](#eod-repeat).
 
@@ -429,7 +429,7 @@ output/
 ├── Webull/{US,HK}/<date>_*.txt   # newline-separated mirror, for Webull "Upload as File"
 ├── hk_rs_<date>.txt           # daily strongest-RS top 10 (HK)
 ├── rs-audit/                  # rs-line audit report + _drop / _keep_ranked sidecars
-├── Reports/                   # HTML: PostMarket/<date>_us.html, PreMarket/<date>_us_premarket.html (manual runs); ETF/etf_rs_trend.html (every us-eod)
+├── Reports/                   # HTML: ETF/etf_rs_trend.html (every us-eod); PostMarket/<date>_us.html (manual runs); PreMarket/<date>_us_premarket.html (only while the catalyst report is enabled)
 ├── state/                     # eod_seen_* masters, RS / metrics caches, morning-gap daily seen + daily-bar cache, EDGAR cache
 └── launchd_*.log              # per-slot logs
 ```
@@ -438,7 +438,7 @@ output/
 - **Ticker format** — US: bare tickers, no exchange prefix (`AAPL`, `WMT`). HK: `HKEX:NNN` **without leading zeros** (`HKEX:700`, `HKEX:9988`) — TradingView silently rejects `HKEX:0700`.
 - **Webull** must be newline-separated; its upload silently truncates comma lists.
 - **Importing** — TradingView: Watchlist → "Import list..." → a file from `output/TV/`. Webull: Watchlist → "Upload as File" → the matching file from `output/Webull/`.
-- **Retention** (auto-cleanup, soft-fail): TV / Webull and rs-audit 5 days (EMA20Break: newest 3 files) · RS top-10 snapshots 4 days · Reports 7 days · state caches 2–8 days. Never removed: the masters (`eod_seen_*`, `ETF_rs_leaders.txt`), the ETF page (overwritten in place), `ntfy_last_seen.txt`, `edgar_cache/` and logs.
+- **Retention** (auto-cleanup, soft-fail): TV / Webull and rs-audit 5 days (EMA20Break: also at most the newest 3 files) · RS top-10 snapshots 4 days · Reports 7 days · state caches 2–8 days. Never removed: the masters (`eod_seen_*`, `ETF_rs_leaders.txt`), the ETF page (overwritten in place), `ntfy_last_seen.txt`, `edgar_cache/` and logs.
 
 ## Sync and Notifications
 
@@ -446,7 +446,7 @@ output/
 
 **Currently off** (`[futu].sync_watchlists = false`): scans no longer add names to the Futu groups, and what is already in them is left alone. Set it to `true` to turn it back on — do not use `enabled = false` for this, which also turns off the Futu data paths (morning-gap snapshots, market caps).
 
-When on, it fires after every watchlist write (`[futu]`). Soft-fail: a failure logs a warning and never blocks `.txt` output; an empty result never wipes a group.
+When on, it fires each time a list mapped in `[futu.groups]` is written. Soft-fail: a failure logs a warning and never blocks `.txt` output; an empty result never wipes a group.
 
 1. Start [FutuOpenD](https://openapi.futunn.com/futu-api-doc/intro/intro.html) and log in (default `127.0.0.1:11111`).
 2. Create the 18 custom groups by hand in the Futu client (the API cannot create groups):
@@ -473,7 +473,7 @@ Uses TradingView's unofficial REST API with your `sessionid` cookie: env `TV_SES
 
 The companion chart indicator used when working through the imported watchlists lives in [`docs/tradingview/adaptive_ma_pack_alerts.md`](docs/tradingview/adaptive_ma_pack_alerts.md) (Pine Script v6, overlay). Paste the code block into TradingView's Pine Editor and add it to the chart.
 
-- **Adaptive MA pack** — EMA 5 / 10 / 20 and SMA 50 / 200 follow the chart's timeframe (daily, weekly or monthly); 15m / 30m / 65m charts also draw a true 65-minute EMA 20.
+- **Adaptive MA pack** — EMA 5 / 10 / 20 and SMA 50 / 200 follow the chart's timeframe (daily, weekly or monthly), and intraday charts show the daily values; 15m / 30m / 65m charts also draw a true 65-minute EMA 20.
 - **Close-confirmed alerts** (30m / 65m charts) — bar close reclaims the Daily EMA20, previous-day low, previous-week low or previous-day high from below (wick-break-and-recover included); at most one alert per level per day.
 - **Live alerts** (any intraday chart) — price crosses up through the previous-day low / previous-week low / previous-day high / prior day's Daily EMA20 without waiting for the bar to close.
 - **Level lines** — previous-day low / high and previous-week low extended to the right with price labels; optional "gap-down day only" filter for every alert.
@@ -485,7 +485,7 @@ One "Any alert() function call" alert covers all eight conditions; the file's ta
 
 Enable `[notify]`, put the topic in `.env` as `NTFY_TOPIC=<long random string>` and subscribe to it in the [ntfy](https://ntfy.sh) app; a launchd subscriber bridges the same topic to macOS Notification Center.
 
-> **Never commit the topic.** This repository is public, and anyone who knows the topic name can read the alerts or push fake ones. Keep `ntfy_topic = ""` in `config.toml` (a non-empty value there overrides `.env`). After changing the topic, restart the subscriber: `launchctl kickstart -k gui/$(id -u)/com.xue.finviz-to-tv.ntfy-subscriber`.
+> **Never commit the topic.** This repository is public, and anyone who knows the topic name can read the alerts or push fake ones. Keep `ntfy_topic = ""` in `config.toml`: a value there is used by the Python alerts only, while the subscriber and the shell alerts read `.env`, so the two would split. After changing the topic, restart the subscriber: `launchctl kickstart -k gui/$(id -u)/com.xue.finviz-to-tv.ntfy-subscriber`.
 
 | Notification          | Sent when                                                                                           |
 | --------------------- | --------------------------------------------------------------------------------------------------- |
@@ -493,10 +493,10 @@ Enable `[notify]`, put the topic in `.env` as `NTFY_TOPIC=<long random string>` 
 | **PROMOTED** (high)   | a pre-market gapper first passes the post-open cumulative-volume gate                               |
 | **SKIPPED** (high)    | a morning-gap scan exits because the network never came up                                          |
 | **EOD killed** (high) | the watchdog stops an EOD run that exceeded its time limit                                          |
-| RS workflow failure   | a launchd RS-workflow trigger fails, or the cloud run it dispatched fails / is cancelled; also when the outcome can't be confirmed, or a retry succeeds |
+| **RS workflow failure** (high) | a launchd RS trigger cannot dispatch the cloud workflow, or the run fails / is cancelled — it is re-dispatched, and a second push reports the outcome. Normal priority when the outcome can't be confirmed or a retry succeeded |
 | **OpenD down** (high) | Futu OpenD is unreachable at the start of an EOD run or an in-window morning-gap scan; once per day |
 | **Battery low** (high) | a scheduled run starts on battery below 20% (a plain battery run with the lid open is fine and silent); once per day |
-| Scan delayed          | a run was frozen ≥ 3 min by system sleep (checked once, early in the run) — on battery a closed lid stops every scheduled scan until it is opened |
+| Scan delayed          | a run was frozen ≥ 3 min by system sleep (checked once, early in the run) — on battery a closed lid stops every scheduled scan until it is opened or the Mac is plugged in |
 | **Finviz broken** (high) | a US EOD run's Finviz screens all return 0 rows or a filter code is rejected; once per day       |
 | **TV sync failed** (high) | the `🔥GappersToday` sync still fails after one retry; once per day per market                      |
 | Catalyst Report Ready | the pre-market catalyst report is written (only when that report is enabled)                        |
@@ -544,10 +544,10 @@ macOS launchd + pmset; all times HKT. Plists are in `scripts/`; they install to 
 - Each EOD wrapper runs the scan under a watchdog (150 min US, which covers the 120-minute 12M freshness wait plus a full run; 45 min HK), then the `--dry-run` rs-line audit as a soft step. The US wrapper also triggers the ETF page rebuild. The exit code reflects only the EOD scan.
 - Morning-gap runs **self-validate their time window and clean-exit outside it**, so extra or missed wakes are harmless. They also exit on a day the market is closed (`skip_closed_days`): the US asks the built-in NYSE calendar, HK asks Futu's trading calendar. When the calendar cannot answer, the scan runs. Half days are scanned; unscheduled closures (typhoon) are not detected.
 - Before a run starts, a network gate waits (≤ 300 s) for the hosts that mode uses: morning-gap probes Yahoo, `hk-eod` GitHub raw + Yahoo, `us-eod` adds finviz.com.
-- The RS triggers dispatch the cloud workflows ahead of each EOD because GitHub's own cron can be hours late or skipped; a double run is harmless. If a run fails, an ntfy alert goes out and the EOD falls back to the previous table.
+- The RS triggers dispatch the cloud workflows ahead of each EOD because GitHub's own cron can be hours late or skipped; a double run is harmless. A failed run is re-dispatched (US up to 5 times, HK 3, 15 minutes apart) and pushes an ntfy alert; if no fresh table arrives, the EOD gates on the previous one.
 - 10:00 is after the US close (EDT and EST) and after the 08:45 cloud job (about 10 minutes). 20:00 leaves 4 hours after the HK close for data to settle.
 
-**Install** — the plists and wrapper scripts hard-code `/Users/xue/momentum-scanner`, `uv` at `/Users/xue/.local/bin/uv`, and Homebrew's `gh` and `ntfy` under `/opt/homebrew/bin`; change the paths first on another machine. `gh` must be logged in (the RS triggers and the ETF page rebuild use it).
+**Install** — the plists and wrapper scripts hard-code `/Users/xue/momentum-scanner`, `uv` at `/Users/xue/.local/bin/uv`, and Homebrew's `gh` and `ntfy` under `/opt/homebrew/bin`; on another machine change those paths first, and for a fork also the repo name `EricXue92/momentum-scanner` in `trigger_rs_workflow.sh` and `run_eod.sh`. `gh` must be logged in (the RS triggers and the ETF page rebuild use it).
 
 ```bash
 # user agents: the EOD, morning-gap, RS-trigger and ntfy jobs
