@@ -141,7 +141,7 @@ def filter_hk_shorts(
 
     # Phase 1: Download in batches, apply SMA20 +20%, SMA50, and volume filter.
     # Period bumped to 3mo so SMA50 has >= 50 trading days; downstream filters
-    # only use up to 22 days so the wider window is harmless.
+    # only use up to 21 bars so the wider window is harmless.
     # Store per-ticker data to avoid re-downloading later
     logger.info("[HK Shorts] Downloading price data and filtering (this may take several minutes)...")
     batch_size = 500
@@ -253,17 +253,17 @@ def filter_hk_shorts(
     if not phase3:
         return universe_size, []
 
-    # Phase 4: Cap-conditional performance over 2, 3, 4 week windows
+    # Phase 4: Cap-conditional performance over the last 10 / 15 / 20 trading
+    # days (2 / 3 / 4 weeks): latest close vs the close that many sessions earlier
     large_cap_thr = config.get("large_cap_threshold", 80_000_000_000)
     mid_cap_thr = config.get("mid_cap_threshold", 16_000_000_000)
     perf_large = config.get("perf_large_cap", 50)
     perf_mid = config.get("perf_mid_cap", 200)
     perf_small = config.get("perf_small_cap", 300)
-    perf_weeks = [2, 3, 4]  # trading days: 10, 15, 22
+    perf_sessions = [10, 15, 20]
 
     phase4: set[str] = set()
-    for weeks in perf_weeks:
-        trading_days = weeks * 5 + (2 if weeks == 4 else 0)  # 10, 15, 22
+    for trading_days in perf_sessions:
         week_hits = 0
         for ticker in phase3:
             if ticker in phase4:
@@ -272,7 +272,8 @@ def filter_hk_shorts(
                 closes = ticker_closes[ticker]
                 if len(closes) < trading_days + 1:
                     continue
-                perf = (closes.iloc[-1] - closes.iloc[-trading_days]) / closes.iloc[-trading_days] * 100
+                base = closes.iloc[-(trading_days + 1)]
+                perf = (closes.iloc[-1] - base) / base * 100
                 cap = market_caps[ticker]
                 if cap >= large_cap_thr:
                     threshold = perf_large
@@ -285,9 +286,9 @@ def filter_hk_shorts(
                     week_hits += 1
             except (KeyError, TypeError, ZeroDivisionError):
                 continue
-        logger.info(f"  {weeks}-week window: {week_hits} new hits")
+        logger.info(f"  {trading_days}-session window: {week_hits} new hits")
 
-    logger.info(f"  {len(phase4)} after performance filter (2/3/4 week combined)")
+    logger.info(f"  {len(phase4)} after performance filter (10/15/20 sessions combined)")
     if not phase4:
         return universe_size, []
 

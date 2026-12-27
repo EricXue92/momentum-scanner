@@ -139,7 +139,7 @@ Shorts have their **own floors**, lower than the long side's: price > $5, cap > 
 
 | Filter              | Threshold                                                                                                |
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
-| Performance         | up over any of the last 2, 3 or 4 weeks: **50%+** (cap ≥ $10B) / **200%+** ($2B–$10B) / **300%+** (< $2B) |
+| Performance         | up over any of the last 10, 15 or 20 trading days (2, 3 or 4 weeks): **50%+** (cap ≥ $10B) / **200%+** ($2B–$10B) / **300%+** (< $2B) |
 | Dollar Volume       | price × 20-day avg volume ≥ **$20M** (`[shorts].min_dollar_volume`)                                      |
 | ADR%                | ≥ 4.0% over 20 bars (inherits `[settings].min_adr_percent`)                                              |
 | Consecutive up days | ≥ 3 higher closes in a row                                                                               |

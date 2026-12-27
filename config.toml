@@ -702,6 +702,7 @@ min_consecutive_up_days = 3
 perf_large_cap = 50     # ≥ $10B
 perf_mid_cap = 200      # $2B–$10B
 perf_small_cap = 300    # $50M–$2B
+# 涨幅窗口: 最新收盘对比 10 / 15 / 20 个交易日前的收盘 (2 / 3 / 4 周), 任一窗口达标即可; 港股 Shorts 相同。
 
 # 美股 IPO 名单的候选池 (2026-12-24): 近一年上市的票, 第一次通过 ladder 的那天进
 # <date>_IPO.txt, 最早是上市首日。候选 = 三路并集:

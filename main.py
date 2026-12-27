@@ -1293,11 +1293,12 @@ def filter_shorts(
 
     single = _is_flat_frame(data)
 
-    # 1. Performance filter (cap-conditional, 2/3/4-week windows)
-    perf_weeks = [2, 3, 4]
+    # 1. Performance filter (cap-conditional): gain over the last 10 / 15 /
+    # 20 trading days (2 / 3 / 4 weeks), i.e. latest close vs the close that
+    # many sessions earlier.
+    perf_sessions = [10, 15, 20]
     passed: set[str] = set()
-    for weeks in perf_weeks:
-        trading_days = weeks * 5 + (2 if weeks == 4 else 0)  # 10, 15, 22
+    for trading_days in perf_sessions:
         week_hits = 0
         for ticker in tickers:
             if ticker in passed:
@@ -1312,7 +1313,8 @@ def filter_shorts(
                 if len(closes) < trading_days + 1:
                     continue
 
-                perf = (closes.iloc[-1] - closes.iloc[-trading_days]) / closes.iloc[-trading_days] * 100
+                base = closes.iloc[-(trading_days + 1)]
+                perf = (closes.iloc[-1] - base) / base * 100
                 cap = market_caps[ticker]
 
                 if cap >= 10e9:
@@ -1327,10 +1329,10 @@ def filter_shorts(
                     week_hits += 1
             except (KeyError, ValueError, ZeroDivisionError):
                 continue
-        logger.info(f"  {weeks}-week window: {week_hits} new hits")
+        logger.info(f"  {trading_days}-session window: {week_hits} new hits")
 
     perf_passed = list(passed)
-    logger.info(f"  {len(perf_passed)} after performance filter (2/3/4 week combined)")
+    logger.info(f"  {len(perf_passed)} after performance filter (10/15/20 sessions combined)")
 
     # 2. Dollar volume filter (uses same data)
     if min_dollar_volume > 0 and perf_passed:

@@ -1364,3 +1364,15 @@ $20; nothing was re-measured for $10–20. `[us_short_setups]` is read
 cloud-side, so its new floor applies from the first cloud run after the
 push. The masters are untouched: a $10–20 name that fired before today and
 was never listed simply enters as new. — Header, `.claude/rules/etf-rs.md`.
+
+### 2026-12-27 — Shorts performance windows: exactly 10 / 15 / 20 sessions
+Found during a README accuracy pass: the "2 / 3 / 4-week" performance
+filter read `closes.iloc[-N]` with N = 10 / 15 / 22, which is the close
+9 / 14 / 21 sessions back — the 2- and 3-week windows one session short, the
+4-week one a session long. User: "按照10/15/20个交易日的价格".
+→ Both `main.filter_shorts` (US) and `hk_eod.filter_hk_shorts` (HK, same
+code shape) now compare the latest close with the close exactly 10, 15 and
+20 sessions earlier (`closes.iloc[-(N + 1)]`); the thresholds by cap tier
+and the "any window passes" rule are unchanged. The log lines read
+"N-session window". Not re-measured: how many names the one-session shift
+moves in or out on a normal day. — `tests/test_shorts_perf_windows.py`.
