@@ -16,8 +16,9 @@ Loaded only when working with the files above (moved out of the root
 
 **Currently OFF** (`[futu].sync_watchlists = false`, → decisions 2026-12-19):
 `_futu_sync` returns before any group write, every market and mode. The switch
-is its own key on purpose — `[futu].enabled` also gates the Futu *data* paths
-(morning-gap discovery, market caps), and `[futu.groups]` must stay mapped
+is its own key on purpose — `[futu].enabled` also gates Futu *data* paths
+(market caps, US listing dates for the IPO pool, the US post-open volume
+snapshot — morning-gap discovery does not read it), and `[futu.groups]` must stay mapped
 because the Longs `.txt` file stems are read from it. Key unset = sync on.
 
 Soft side-effect — logs a warning on failure, never raises. No-op when disabled /

@@ -93,7 +93,7 @@ ADR%(Kristjan Kullamägi 式)衡量一隻股票**當下**的波動幅度。門�
 | 條件 RS 組                                                        | `min_rs_percentile_rs` = 0(關)     | **90**                          |
 | 美股 Shorts                                                       | `min_rs_percentile_shorts` = 0(關) | **90**                          |
 | 美股 IPO(歷史 ≥ 64 天)                                            | —                                  | **90**                          |
-| 美股 IPO(21–63 天;更新的只過基本門檻)                             | —                                  | 無 RS——4 週漲幅 > 20%           |
+| 美股 IPO(21–63 天;不足 21 天的只過基本門檻)                             | —                                  | 無 RS——4 週漲幅 > 20%           |
 | Wedge Drop / EMA Crossback、Morning Gap、ETF 排名                 | —                                  | —                               |
 
 - RS 表裡**查不到**的 ticker 保留,不丟棄。
@@ -150,13 +150,13 @@ Shorts 有**自己的一套下限**,比多頭側低:價格 > $5、市值 > $50M�
 
 Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,不是進場信號。** 每天重新檢出(不參與任何去重),衝高幅度最大的排最前。
 
-- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`。破位前一步:衝高幅度和更低的高點兩個條件與 Wedge Drop(見下一條)相同,但還沒有同時跌破兩條 EMA,收盤至多高出 EMA20 0.25 ATR(`setup_max_pos_atr`,調大則更全但更長)。回測中約 40% 次日破位、75% 在五天內破位,適合用來提前設提醒。
+- **Wedge Drop Setup** → `<date>_WedgeDropSetup.txt`。破位前一步:衝高幅度和更低的高點兩個條件與 Wedge Drop(見下一條)相同(這裡的 5 日含今天),但還沒有同時跌破兩條 EMA,收盤至多高出 EMA20 0.25 ATR(`setup_max_pos_atr`,調大則更全但更長)。回測中約 40% 次日破位、75% 在五天內破位,適合用來提前設提醒。
 - **Wedge Drop** → `<date>_WedgeDrop.txt`。近 20 日收盤曾高出 EMA20 ≥ 10%;前 5 日最高價低於再往前 20 日的最高價(更低的高點);今天收盤同時低於 EMA10 和 EMA20,而昨天沒有。
-- **EMA Crossback** → `<date>_EMACrossback.txt`。近 30 個交易日內有過 Wedge Drop;EMA10 < EMA20 且 EMA20 向下,兩者相距 ≤ 1 ATR;收盤距 EMA20 在 −0.5 到 +0.2 ATR 之間;40 日內跌幅 ≥ 15%,之後縮量反彈 ≥ 3 天、收復 ≤ 50%。在被拒絕*之前*列出。
+- **EMA Crossback** → `<date>_EMACrossback.txt`。近 30 個交易日內有過 Wedge Drop;EMA10 < EMA20 且 EMA20 向下,兩者相距 ≤ 1 ATR;收盤距 EMA20 在 −0.5 到 +0.2 ATR 之間;40 日內跌幅 ≥ 15%,之後反彈 ≥ 3 天、收復 ≤ 50%,期間成交量低於 50 日均量。價格回到均線附近就列出,不等它受阻回落。
 
 同一隻票可以反覆經歷這三個階段:回測裡 Setup 名單約一半的票在近 30 個交易日內已經破位過一次、又彈了回來(再次破位的比例與首次相當),約十分之一當天同時出現在 EMACrossback。
 
-下限:價格 > $10、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日 收盤 × 成交量 的均值 ≥ $50M。沒有 RS 閘。
+下限:價格 > $10、市值 ≥ $300M、Avg Vol ≥ 500K、ADR% ≥ 4.0%、近 20 日「收盤 × 成交量」的均值 ≥ $50M。沒有 RS 閘。至少要有 90 根日線。
 
 由美股 RS 雲端任務計算並發布到 `data/us_short_setups/`;只有檔案對應最近一個已收盤交易日時,`us-eod` 才寫名單。回測與局限見 `docs/decisions.md` 2026-12-16。配置:`[us_short_setups]`——閾值由雲端任務讀取,改動 push 後才生效;`enabled` 和 `min_market_cap` 在本地生效(市值取自 Futu,查不到市值的票保留)。
 
@@ -168,7 +168,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 - **Futu 上市日期**——365 天內上市的全部 NASDAQ / NYSE / AMEX 個股。Futu 在上市當天就有該票,首日入選靠的就是這一路;需要 OpenD 在線。
 - **Finviz 上市日期篩選**(`ipodate_prevyear`)——OpenD 不在線時名單不至於全空。
-- **長線篩選裡 yfinance 評估不了的候選**(日線太少,或當天數據缺失)。
+- **長線篩選裡 yfinance 評估不了的候選**(日線太少,或數據有缺口)。
 
 最後一根日線落後超過一個交易日的候選,在進 ladder 之前就丟棄:它已經停止交易(被收購、退市),不丟的話最後幾根日線會被當成上市首日。
 
@@ -265,7 +265,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 - 3M 與個股的 3M RS 是同一條公式,12M 用的是個股 12M 表的季度權重。6M 和 12M 只在頁面上有,不進任何檔案或篩選。
 - 日線不夠的 ETF 在那個週期沒有名次。不足 64 根(上市不滿約三個月)的完全不進排名,運行日誌會列出,所以頁面上的 ETF 可能比名單少。
 - **歷史是回算的:** 每次運行拉 2 年日線,用同一批 K 線重算每個歷史交易日的分數(頁面保留約 250 個交易日,無狀態檔案),兩張表都由這份歷史在頁面裡算出。回算按當前名單和復權價,過去某天可能與當天頁面上看到的排名差一兩位。
-- **同名即同一品種:** 中文名完全相同的 ticker 只顯示最強的一隻(當前名單裡沒有同名對);被隱藏的會列在日誌裡。
+- **同名即同一品種:** 中文名完全相同的 ticker 只顯示最強的一隻(當前名單裡沒有重名的);被隱藏的會列在日誌裡。
 
 #### 何時更新
 
@@ -309,7 +309,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 | 盤中累計量          | 09:30 ET 起的累計成交量 ≥ 20 日均量 × 已開盤分鐘 ÷ 390 × 2(`cumulative_volume_pace`):+1 分鐘要 0.5%,+5 分鐘要 2.6%,+30 分鐘要 15.4% | —    | ✓    |
 
 - 均線始終用已完成的日線計算;只有比較基準用實時價。
-- **日線每隻票每天只下載一次**(`output/state/gap_daily_bars_{US,HK}_<date>.pkl`):用日線算出來的東西開盤前就定了,所以每次掃描只向 Yahoo 要當天還沒見過的新名字。實時價和成交量每次都取自 Futu,不緩存。最新一根已收盤日線還沒有收盤價的票(Yahoo 要在收盤後幾個小時內才陸續定稿),當次掃描照用但不寫入緩存,下次掃描重新下載。`cache_daily_bars = false` 可關閉緩存。
+- **日線每隻票每天只下載一次**(`output/state/gap_daily_bars_{US,HK}_<date>.pkl`):用日線算出來的東西開盤前就定了,所以每次掃描只向 Yahoo 要當天還沒見過的新名字。實時價和成交量每次都取自 Futu,不緩存。`cache_daily_bars = false` 可關閉緩存。
 - 已完成日線只有 50–199 根的新股還沒有 SMA200,只按 SMA50 過閘,gap 豁免對它無效;不足 50 根直接丟棄。
 - 需要 FutuOpenD 在線並有美股 Lv1 行情——沒有 Finviz 兜底。
 - 配置:`[morning_gap]`,只影響美股 Morning Gap(`adr_days` 繼承自 `[settings]`)。
@@ -347,7 +347,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 - **日漲幅**指收盤價相對前一日收盤價的漲幅(配置鍵 `min_gap_percent`),不是開盤缺口。
 - **數據:** metrics frame 與 RS 表從雲端拉取(`data/hk_metrics/`、`data/hk_rs/`)。metrics frame 取不到時回退到本地 yfinance 抓取;RS 表取不到(往回找 ≤ 3 天仍沒有)時 RS 閘放行。
 - **數據日規則:** 雲端 metrics(約 19:00 HKT 發布)用的總是已定稿的收盤。回退到本地抓取且早於 20:00 的運行,會裁掉當天未走完的 bar,並跳過 HSI 觸發的 RS 組。週末補跑映射到上週五。
-- **OpenD:** 市值和 HSI 觸發來自 Futu。OpenD 不在線時(僅雲端數據路徑),通過價格和 dollar volume 門檻的票改用 yfinance 取市值——較慢,超過 400 隻則不兜底。完全拿不到市值時,所有長線組和 IPO 名單都會為空,日誌會明確寫出。
+- **OpenD:** 市值和 HSI 觸發來自 Futu。OpenD 不在線時 HK RS 組不運行;通過價格和 dollar volume 門檻的票改用 yfinance 取市值——較慢,超過 400 隻則不兜底,且只在 metrics frame 來自雲端時才有這一步。完全拿不到市值時,所有長線組和 IPO 名單都會為空,日誌會明確寫出。
 
 ### 港股 Shorts
 
@@ -359,7 +359,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 ### 港股 Morning Gap
 
-僅開盤後(Futu 沒有港股盤前數據):09:30 HKT 開盤後 +1 / +2 / +5 / +10 / +15 / +20 / +30 分鐘共 7 次掃描 → `HKMorningGap{1..30}.txt`;掃出的票同時進 TradingView 的 `🔥GappersToday` 列表(見 TradingView 同步)。Gap ≥ 3%,市值、價格、均量、dollar volume、ADR% 的門檻與港股基線相同。實時價趨勢閘、SMA50 豁免、ADR% 3.5% 旁路和累計量閘都與美股相同(累計量按港股全天 330 分鐘折算);沒有 dollar volume 旁路。配置:`[hk_morning_gap]`。
+僅開盤後(Futu 沒有港股盤前數據):09:30 HKT 開盤後 +1 / +2 / +5 / +10 / +15 / +20 / +30 分鐘共 7 次掃描 → `HKMorningGap{1..30}.txt`;掃出的票同時進 TradingView 的 `🔥GappersToday` 列表(見 TradingView 同步)。Gap ≥ 3%,市值、價格、均量、dollar volume、ADR% 的門檻與港股基線相同。實時價趨勢閘、SMA50 豁免、ADR% 3.5% 旁路和累計量閘都與美股相同(累計量按港股全天 330 分鐘折算);沒有 dollar volume 旁路。Futu 的成交量快照取不到時,名單不過累計量閘直接寫出。配置:`[hk_morning_gap]`。
 
 ## RS 數據
 
@@ -376,9 +376,9 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 **美股 12M 表:**
 
 - **來源:** 與 3M 表由同一個雲端任務計算,只下載一次約 18 個月的日線(`us_rs_12m.py`,公式來自 Fred6725/rs-log)。文件按*運行*日期命名,`Session` 列記錄收盤價所屬的交易日。
-- **發佈條件:** SPY 的最新 K 線是最近一個已收盤交易日,且重拉一次後缺這根 K 線的股票不超過 10%;否則兩張美股表都不發佈,`us-eod` 使用前一份文件。
+- **發佈條件:** SPY 的最新 K 線是最近一個已收盤交易日,且重拉一次後缺這根 K 線的不超過已下載股票的 10%;否則兩張美股表都不發佈,`us-eod` 使用前一份文件。
 - **新鮮度等待:** 表的 `Session` 落後於最近已收盤交易日時,`us-eod` 每 5 分鐘重拉一次、最多等 120 分鐘,之後帶 WARNING 用舊表過閘。之後手動重跑會拿到新表。
-- **影響:** 只有 Longs 事件組過 12M 閘,所以舊表只影響 RS 85 線附近的票。
+- **影響:** 只有 Longs 事件組過 12M 閘,所以舊的 12M 表只影響 RS 85 線附近的票。當天沒發佈時 3M 表同樣是上一個交易日的,而且不會等它:Leaders、條件 RS 組、Shorts 和 IPO 按上一交易日的排名過閘。
 
 ### RS-line 標註
 
@@ -386,10 +386,10 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 ### RS-line 審計與每日 Top 10
 
-`uv run main.py --mode rs-line-audit [--market us|hk|both] [--dry-run|--yes]` 按 RS-line 趨勢給跨日 master 裡的每隻票打分,把報告和 `_drop` / `_keep_ranked` sidecar 寫到 `output/rs-audit/`。
+`uv run main.py --mode rs-line-audit [--market us|hk|both] [--dry-run|--yes]` 按 RS line 的 EMA21 近 5 個交易日的變化給跨日 master 裡的每隻票打分,把報告和 `_drop` / `_keep_ranked` sidecar 寫到 `output/rs-audit/`。
 
-- **裁剪是手動的:** 命令會先詢問 y/N,確認後才把要裁的票從 `eod_seen_{US,HK}.txt` 移除(先備份為 `.bak.<stamp>`),被裁的票日後可重新入選。`--yes` 跳過詢問;`--dry-run` 絕不動 master。
-- **每日 Top 10:** 每個 EOD wrapper 都以 soft 步驟追加跑一次 `--dry-run` 審計,把最強的 `[rs_line].top_n`(10)隻票寫到 `output/TV/US/rs_us_<date>.txt`(可直接導入 TradingView)和 `output/hk_rs_<date>.txt`。為空、或 master 裡有 K 線的票不足一半時不寫;同日重跑直接覆蓋。
+- **裁剪是手動的:** 這個變化低於 −0.5%、且 5 日漲幅不到 1 倍 ADR% 的票列為待裁(`[rs_line]` 的 `tolerance`、`adr_mult`)。命令會先詢問 y/N,確認後才把要裁的票從 `eod_seen_{US,HK}.txt` 移除(先備份為 `.bak.<stamp>`),被裁的票日後可重新入選。`--yes` 跳過詢問;`--dry-run` 絕不動 master。
+- **每日 Top 10:** 每個 EOD wrapper 都以 soft 步驟追加跑一次 `--dry-run` 審計,把 RS line 上升最快的 `[rs_line].top_n`(10)隻票寫到 `output/TV/US/rs_us_<date>.txt`(可直接導入 TradingView)和 `output/hk_rs_<date>.txt`。為空、或 master 裡有 K 線的票不足一半時不寫;同日重跑直接覆蓋。
 
 ## 去重與裁剪
 
@@ -411,7 +411,7 @@ Oliver Kell 下跌週期裡先後出現的三個階段。**這是看圖名單,�
 
 **master 的行序:** 每次 `us-eod` / `hk-eod` 會把 `eod_seen_US.txt` / `eod_seen_HK.txt` 按 **3M RS 從強到弱**重排,沒有分數的票排在最後。行序只為方便查看——去重把文件當集合讀。3M 表拉不到時不重排,當次有新票加入的話文件會停在字母序。IPO / HKIPO 的 master 保持字母序。
 
-再次命中事件組的老票另行彙總在 [EOD Repeat](#eod-repeat)。
+再次命中事件組的美股老票另行彙總在 [EOD Repeat](#eod-repeat)。
 
 ## 輸出文件
 
@@ -431,20 +431,20 @@ output/
 ├── rs-audit/                  # rs-line 審計報告 + _drop / _keep_ranked sidecar
 ├── Reports/                   # HTML: ETF/etf_rs_trend.html (每次 us-eod 覆蓋); PostMarket/<date>_us.html (手動運行); PreMarket/<date>_us_premarket.html (僅在啟用 catalyst 報告時)
 ├── state/                     # eod_seen_* master、RS / metrics 緩存、Morning Gap 當日 seen 與日線緩存、EDGAR 緩存
-└── launchd_*.log              # 各計劃槽的日誌
+└── launchd_*.log              # 各定時任務的日誌
 ```
 
-- **只有帶日期的文件**——沒有 "latest" 副本。結果為空就**不寫文件**,重跑也絕不刪除之前的文件;0 結果的掃描以日誌為準。
+- **只有帶日期的文件**——沒有 "latest" 副本。掃描結果為空就**不寫文件**,重跑也絕不刪除之前的文件;0 結果的掃描以當天的日誌為準。
 - **Ticker 格式**——美股:不帶交易所前綴的代碼(`AAPL`、`WMT`)。港股:`HKEX:NNN`,**不帶前導零**(`HKEX:700`、`HKEX:9988`)——TradingView 會靜默拒絕 `HKEX:0700`。
-- **Webull** 必須換行分隔;它的上傳功能會靜默截斷逗號列表。
+- **Webull** 必須換行分隔;它的上傳功能會靜默截斷逗號列表。只鏡像各掃描的自選列表——ETF、SMA50Pruned、EMA20Break 和 RS Top 10 這幾類文件沒有鏡像。
 - **導入**——TradingView:Watchlist → "Import list..." → 選 `output/TV/` 下的文件。Webull:Watchlist → "Upload as File" → 選 `output/Webull/` 下的對應文件。
-- **保留期**(自動清理,軟失敗):TV / Webull 和 rs-audit 5 天(EMA20Break 另外最多只留最新 3 份) · RS Top 10 快照 4 天 · Reports 7 天 · state 緩存 2–8 天。永不清理:master(`eod_seen_*`、`ETF_rs_leaders.txt`)、ETF 頁面(每次原地覆蓋)、`ntfy_last_seen.txt`、`edgar_cache/` 和日誌。
+- **保留期**(自動清理,軟失敗):TV / Webull 和 rs-audit 5 天(EMA20Break 另外最多只留最新 3 份) · RS Top 10 快照 4 天 · Reports 7 天 · state 緩存 2–8 天。永不清理:master(`eod_seen_*`、`ETF_rs_leaders.txt`)、ETF 頁面(每次原地覆蓋)、`ntfy_last_seen.txt`、`edgar_cache/` 和日誌(每個 wrapper 在新一天第一次運行時清空自己的日誌)。
 
 ## 同步與通知
 
 ### Futu 同步
 
-**目前已關閉**(`[futu].sync_watchlists = false`):掃描不再往 Futu 分組裡加票,分組裡已有的票不動。改回 `true` 即恢復——不要用 `enabled = false` 來關,它還會關掉 Futu 資料取得(Morning Gap 快照、市值)。
+**目前已關閉**(`[futu].sync_watchlists = false`):掃描不再往 Futu 分組裡加票,分組裡已有的票不動。改回 `true` 即恢復——不要用 `enabled = false` 來關,它還會關掉掃描要用的 Futu 資料(市值、美股上市日期、美股開盤後的成交量快照)。
 
 開啟時,每寫完一個在 `[futu.groups]` 裡有映射的名單就觸發一次。軟失敗:出錯只記 warning,絕不阻塞 `.txt` 輸出;空結果絕不清空分組。
 
@@ -467,7 +467,7 @@ output/
 - **替換式同步:** 每次掃描同步的是該市場當天各次掃描(美股盤前 + 開盤後;港股開盤後)的並集。
 - **兩個市場互相替換:** 早上港股第一次掃出票時清掉前一晚的美股票,晚上美股第一次掃出票時清掉早上的港股票;某個時段沒掃出票則列表保持原樣。
 - **手動加進去的票留不住:** 下一次同步會把它移除。
-- **失敗處理:** 同步緊跟在 ntfy 推送之後執行;失敗會重試一次,仍失敗則發一條高優先級 ntfy(每個市場每天一次)——通常是 cookie 過期。
+- **失敗處理:** 同步緊跟在 ntfy 推送之後執行;失敗會重試一次,仍失敗則發一條高優先級 ntfy(每個市場每天一次)——通常是 cookie 過期。只是刪除舊票失敗的話只記日誌,下一次掃描會再試。
 
 ### TradingView 指標
 
@@ -475,7 +475,7 @@ output/
 
 - **自適應均線組**——EMA 5 / 10 / 20 和 SMA 50 / 200 跟隨圖表週期(日 / 週 / 月),日內圖上顯示日線的值;15m / 30m / 65m 圖上額外畫真實的 65 分鐘 EMA 20。
 - **收盤確認提醒**(30m / 65m 圖)——K 線收盤從下往上站回日線 EMA20、前日低點、前週低點或前日高點(含影線跌破後收回);每條線每天最多提醒一次。
-- **實時提醒**(任意日內週期)——價格盤中從下往上穿過前日低點 / 前週低點 / 前日高點 / 昨日的日線 EMA20,不等收盤。
+- **實時提醒**(任意日內週期)——價格盤中從下往上穿過前日低點 / 前週低點 / 前日高點 / 昨日的日線 EMA20,不等收盤;預設每條線每天最多提醒 3 次。
 - **價位線**——前日低點 / 高點和前週低點延伸到右側並標註價格;所有提醒可選"只在 Gap Down 當天觸發"。
 - **RVOL(t)**——開盤以來的累計成交量 ÷ 過去 20 天同一分鐘的平均累計量,顯示在右下角。
 
@@ -503,13 +503,13 @@ output/
 
 ## LLM 報告
 
-> **每日 LLM 自動生成自 2026-09-17 起已關閉。** `run_eod.sh` 裡的報告步驟已註釋掉,`[morning_gap_catalyst].enabled = false`。代碼保留,可手動運行。
+> **每日 LLM 自動生成自 2026-09-17 起已關閉。** `run_eod.sh` 裡的報告步驟已註釋掉,`[morning_gap_catalyst].enabled = false`。CANSLIM 報告仍可手動運行;catalyst 報告要先把開關打開。
 
 ### CANSLIM 報告
 
-`uv run main.py --mode report --market us [--date YYYY-MM-DD]` 讀取某一天長線側的 `.txt` 文件(不帶 `--date` 時取最近一個有文件的日期;不含 Shorts 與 Morning Gap),按分組優先級最多取 30 隻,生成自包含的 `output/Reports/PostMarket/<date>_us.html`。`--market hk` 同樣可用。
+`uv run main.py --mode report --market us [--date YYYY-MM-DD]` 讀取某一天長線側的 `.txt` 文件(不帶 `--date` 時取最近一個有文件的日期;不含 Shorts、Repeat 與 Morning Gap),按分組優先級最多取 30 隻,生成自包含的 `output/Reports/PostMarket/<date>_us.html`。`--market hk` 同樣可用。
 
-- **結構化字段:** 優先 SEC EDGAR companyfacts,yfinance 兜底——市值、EPS / 營收及 YoY 軌跡、PE、ROE、機構持倉、財報日、RS 百分位。
+- **結構化字段:** EPS / 營收及 YoY 軌跡優先取 SEC EDGAR companyfacts(yfinance 兜底);市值、ROE、機構持倉、財報日取自 yfinance;RS 百分位取自本地 RS 表。
 - **證據包預取**(`[report.evidence]`):先為每隻票抓好 yfinance 新聞 / 分析師共識 / 財報日曆和近期 EDGAR 公告,然後**只調一次不帶工具的 LLM**;證據不足時才允許聯網搜索。
 - **語言:** 數據字段用英文,定性分析用簡體中文。
 - **軟失敗:** 缺 key 就跳過報告;`.txt` 輸出不受影響。
@@ -530,7 +530,7 @@ output/
 
 macOS launchd + pmset;時間均為 HKT。plist 源文件在 `scripts/`,安裝到 `~/Library/LaunchAgents/`;只有 `schedule-wakes` 裝到 `/Library/LaunchDaemons/`。
 
-| 計劃槽           | 觸發                                  | 運行                            | Plist(`com.xue.finviz-to-tv.*`) |
+| 任務             | 觸發                                  | 運行                            | Plist(`com.xue.finviz-to-tv.*`) |
 | ---------------- | ------------------------------------- | ------------------------------- | ------------------------------- |
 | 美股 EOD         | 週二至週六 10:00                      | `scripts/run_eod.sh`            | `plist`                         |
 | 港股 EOD         | 週一至週五 20:00                      | `scripts/run_hk_eod.sh`         | `hk-eod.plist`                  |
@@ -542,12 +542,12 @@ macOS launchd + pmset;時間均為 HKT。plist 源文件在 `scripts/`,安裝到
 | 喚醒重排         | 週日 18:00 及開機時(root)             | `schedule_morning_gap_wakes.py` | `schedule-wakes.plist`          |
 
 - 每個 EOD wrapper 在 watchdog 下跑掃描(美股 150 分鐘,足夠覆蓋 12M 表最長 120 分鐘的新鮮度等待加一次完整運行;港股 45 分鐘),再以 soft 步驟跑 `--dry-run` rs-line 審計。美股 wrapper 最後還會觸發 ETF 頁面重建。退出碼只反映 EOD 掃描。
-- Morning Gap **每次觸發都自檢時間窗口,窗口外乾淨退出**,所以多觸發或漏喚醒都無害。休市日同樣直接退出(`skip_closed_days`):美股查內建的 NYSE 日曆,港股查 Futu 交易日曆;日曆查不到時照常掃描。半日市照常掃;臨時休市(颱風)識別不了。
+- Morning Gap **每次觸發都自檢時間窗口,窗口外乾淨退出**,所以多觸發或漏喚醒都無害。休市日同樣直接退出(`skip_closed_days`):美股查內建的 NYSE 日曆,港股查 Futu 交易日曆;日曆查不到時照常掃描。半日市照常掃;臨時休市識別不了。
 - 運行開始前有一道網絡閘,等待(最多 300 秒)該模式要用的主機:morning-gap 探測 Yahoo,`hk-eod` 探測 GitHub raw + Yahoo,`us-eod` 再加 finviz.com。
 - RS 觸發器在每次 EOD 之前主動觸發雲端 workflow,因為 GitHub 自己的 cron 可能晚幾小時甚至直接不跑;重複運行無害。運行失敗會自動重新觸發(美股最多 5 次、港股 3 次,間隔 15 分鐘)並推 ntfy 告警;始終拿不到新表時,EOD 用前一份表過閘。
 - 10:00 在美股收盤(EDT 與 EST)之後,也晚於 08:45 的雲端任務(約 10 分鐘);20:00 距港股收盤留了 4 小時讓數據穩定。
 
-**安裝**——plist 和 wrapper 腳本裡寫死了 `/Users/xue/momentum-scanner`、`/Users/xue/.local/bin/uv`,以及 Homebrew 裝在 `/opt/homebrew/bin` 下的 `gh` 和 `ntfy`;換機器要先改這些路徑,fork 的話還要改 `trigger_rs_workflow.sh` 和 `run_eod.sh` 裡的倉庫名 `EricXue92/momentum-scanner`。`gh` 需已登入(RS 觸發和 ETF 頁面重建都靠它)。
+**安裝**——plist 和 wrapper 腳本裡寫死了 `/Users/xue/momentum-scanner`、`/Users/xue/.local/bin/uv`,以及 Homebrew 裝在 `/opt/homebrew/bin` 下的 `gh` 和 `ntfy`;換機器要先改這些路徑,fork 的話還要改倉庫名 `EricXue92/momentum-scanner`:`trigger_rs_workflow.sh`、`run_eod.sh`,以及下載 `data/` 的地址(`rs_rating.py`、`us_rs_3m.py`、`hk_rs.py`、`hk_metrics.py`、`us_short_setups.py`)。`gh` 需已登入(RS 觸發和 ETF 頁面重建都靠它)。
 
 ```bash
 # 用戶級任務: EOD、Morning Gap、RS 觸發器、ntfy 訂閱器
@@ -602,7 +602,7 @@ Python ≥ 3.12 — [finviz](https://github.com/mariostoev/finviz)、[yfinance](
 - [SMB Capital](https://www.youtube.com/@smbcapital)(YouTuber)
 - [Qullamaggie](https://www.youtube.com/@Qullamaggie)(YouTuber)
 
-**YouTube videos:**
+**YouTube 影片:**
 
 - [The Simple Trading Setup That Made Lance Breitstein Millions](https://youtu.be/R215f4fj7V8)(TraderLion)
 - [Trading Super-performance. Trade Like Market Wizard David Ryan](https://youtu.be/ZK5cnVQ2V3Q)(TraderLion)
@@ -619,6 +619,6 @@ Python ≥ 3.12 — [finviz](https://github.com/mariostoev/finviz)、[yfinance](
 - [Why 20% Pullbacks Build the Next Monster Run | Oliver Kell](https://youtu.be/XXZ0fLwydXU)(TraderLionClip)
 - [Trading Lessons from 60+ Years in the Market | Exclusive with Stan Weinstein](https://youtu.be/PRRNI5SrUWY)(TraderLion)
 
-**Podcast:**
+**播客:**
 
 - [Stock Market Today With IBD](https://podcasts.apple.com/us/podcast/stock-market-today-with-ibd/id1685322096)

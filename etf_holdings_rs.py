@@ -34,8 +34,8 @@ displayed as ``BRK.B``.
 
 Soft by design: ``etf_rs.run_etf_rs`` wraps ``compute_extras`` in a
 try/except — any failure here costs only the continuation lines, never the
-ranking files or the EOD exit code. The cloud Pages build passes
-``holdings_rs=False`` and never runs this module.
+ranking files or the EOD exit code. The cloud Pages build runs this module
+too, on a cold cache every time (it has no persistent state directory).
 Spec: docs/superpowers/specs/2026-10-31-etf-holdings-1m-rs-design.md
 """
 

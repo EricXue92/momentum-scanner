@@ -353,8 +353,8 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
     failed) — or None when disabled, unconfigured, or nothing could be scored. Never
     raises on data problems (a fetch that returns nothing is a warning).
     ``holdings_rs=False`` skips the per-ETF strongest-holdings line
-    (``etf_holdings_rs``) — the cloud Pages build passes it, so GitHub
-    Actions never scrapes stockanalysis or downloads ~1000 constituents."""
+    (``etf_holdings_rs``). Only tests pass it: us-eod and the cloud Pages
+    build (``scripts/build_etf_rs_page.py``) both run the step."""
     if not cfg.get("enabled", True):
         logger.info(f"[{_LABEL}] disabled in config; skipping")
         return None
