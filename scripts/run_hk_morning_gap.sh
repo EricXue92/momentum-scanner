@@ -17,6 +17,12 @@ fi
 
 exec >> "$LOG" 2>&1
 
+# Route the scan through the local proxy when it is listening (launchd
+# inherits no proxy variables; see scripts/lib/proxy_env.sh, 2026-12-29).
+# shellcheck source=lib/proxy_env.sh
+source /Users/xue/momentum-scanner/scripts/lib/proxy_env.sh
+use_local_proxy
+
 UV=/Users/xue/.local/bin/uv
 PROJECT=/Users/xue/momentum-scanner
 

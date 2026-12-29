@@ -331,6 +331,12 @@ keeps a broken single-ticker path green.
   until it loads), so a missing day counts as closed only when the same
   answer lists a later trading day. Never turn "unknown" into an exit.
 - Every scheduled job holds a `caffeinate -i -s` assertion. Do not remove it.
+- **Scheduled jobs set their own proxy** (→ decisions 2026-12-29): launchd
+  inherits no `HTTP(S)_PROXY`, so the five network wrappers source
+  `scripts/lib/proxy_env.sh` (`use_local_proxy`) and export it **only when
+  the port is listening** — a closed proxy must leave the run direct, never
+  fail it. The network gate probes through the same proxy
+  (`net_ready._env_proxy`); a new wrapper that skips the helper runs direct.
 - Keep every Finviz Screener call inside `run_screener`.
 - **The ntfy topic is not in git** (public repo): `NTFY_TOPIC` in `.env`,
   resolved by `notify._topic` and read by the ntfy shell scripts (the

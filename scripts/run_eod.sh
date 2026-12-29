@@ -42,6 +42,13 @@ if [[ -f "$ENV_FILE" ]]; then
     set +a
 fi
 
+# Route the scan through the local proxy when it is listening (launchd
+# inherits no proxy variables; see scripts/lib/proxy_env.sh, 2026-12-29).
+# After .env, so a SCANNER_PROXY set there is already in the environment.
+# shellcheck source=lib/proxy_env.sh
+source /Users/xue/momentum-scanner/scripts/lib/proxy_env.sh
+use_local_proxy
+
 UV=/Users/xue/.local/bin/uv
 PROJECT=/Users/xue/momentum-scanner
 

@@ -49,6 +49,26 @@ window rule and the caffeinate prohibition stay in the root file.
   `TRIGGER_*` env overrides exist
   only for `tests/test_trigger_rs_workflow.py`. The US morning-gap plist
   runs `run_morning_gap.sh` (log rotated daily like the other wrappers).
+- **Proxy for scheduled jobs** (→ decisions 2026-12-29): `run_eod.sh` /
+  `run_hk_eod.sh` / `run_morning_gap.sh` / `run_hk_morning_gap.sh` /
+  `trigger_rs_workflow.sh` source `scripts/lib/proxy_env.sh` and call
+  `use_local_proxy` after the log redirect and before the job
+  (`tests/test_proxy_env.py` checks all five). It exports `HTTP(S)_PROXY`
+  in both cases plus `NO_PROXY` for loopback, **only when the port accepts
+  a connection**; otherwise one `[WARNING] [proxy]` line and the run goes
+  direct as before. Value: `SCANNER_PROXY` from the environment, else the
+  `SCANNER_PROXY=` line of `.env` (read by the helper — the morning-gap
+  wrappers load no `.env`), else `http://127.0.0.1:7897`; empty = off. The
+  URL may carry credentials, so only host:port is ever logged. Silent on
+  success (most fires are out-of-window no-ops); the gate logs
+  `[net-ready] Probing through proxy …` for runs that get that far.
+  `net_ready._host_reachable` follows the environment's proxy: CONNECT,
+  then on 443 a TLS handshake through the tunnel — Clash answers CONNECT
+  with 200 before it dials out, so the 200 alone proves nothing. It reads
+  the environment only (`getproxies_environment`), not the macOS system
+  proxy, which yfinance / httpx do not follow either. Not proxied: Futu
+  OpenD (raw TCP) and the ntfy subscriber (long-lived, works direct).
+  A manual run from a shell that already has proxy variables is unchanged.
 - **RS workflow self-trigger:** GH Actions' scheduled cron is unreliable
   (delayed hours, sometimes skipped; → decisions 2026-06-16). Launchd
   dispatches the workflow via `gh workflow run` 75 min before EOD:

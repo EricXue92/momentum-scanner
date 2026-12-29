@@ -41,6 +41,12 @@ ts() { date '+%Y-%m-%d %H:%M:%S'; }
 source "$(dirname "${BASH_SOURCE[0]}")/lib/hold_awake.sh"
 hold_awake "$CAFFEINATE"
 
+# gh (api.github.com) and the ntfy curl go through the local proxy when it
+# is listening (see scripts/lib/proxy_env.sh, 2026-12-29).
+# shellcheck source=lib/proxy_env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/proxy_env.sh"
+use_local_proxy
+
 # launchd inherits no PATH; gh shells out to git which expects a usable PATH.
 export PATH="/opt/homebrew/bin:/usr/bin:/bin"
 

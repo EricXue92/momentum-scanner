@@ -1376,3 +1376,38 @@ code shape) now compare the latest close with the close exactly 10, 15 and
 and the "any window passes" rule are unchanged. The log lines read
 "N-session window". Not re-measured: how many names the one-session shift
 moves in or out on a normal day. — `tests/test_shorts_perf_windows.py`.
+
+### 2026-12-29 — scheduled jobs set their own proxy; the gate probes through it
+User asked whether morning-gap names still reach `🔥GappersToday` after a
+TradingView re-login. The cookie was fine (index read: 20 lists, the list
+present). The list was empty because nothing had been found: from the
+2026-12-28 20:00 hk-eod on, every scheduled run lost Yahoo — all 9 US
+morning-gap scans that night and the HK scans the next morning ended in
+"Daily yfinance download failed" with 18–31 Futu candidates each, and the
+12-29 us-eod ran with empty batches. Reproduced: without proxy variables
+(the launchd environment) the egress was CN, Yahoo answered 403 /
+`YFRateLimitError` and TradingView timed out; through the local proxy
+(127.0.0.1:7897) the same downloads worked. The 12-28 morning HK scan still
+had Yahoo data, and on 2026-12-19 the launchd environment reached TV direct
+in 0.4s — so something outside the repo had been carrying the scheduled
+path (the proxy client's TUN mode, or the network itself; not established
+which) and stopped. No alert fired: 0 tickers is not a sync failure, and
+the gate's direct TCP probe to Yahoo passed while HTTP was refused.
+User chose explicit proxy variables in the wrappers over relying on TUN.
+→ `scripts/lib/proxy_env.sh` (`use_local_proxy`), sourced by the five
+network wrappers. It exports the proxy only when the port is listening, so
+closing the proxy client leaves the old direct run instead of failing every
+job — the downside named when the option was offered. `net_ready`'s probe
+now follows the environment's proxy (CONNECT + a TLS handshake on 443):
+left direct, the gate would test a route the fetchers no longer use and,
+on a day the direct TCP connect fails too (12-28 20:00), skip a morning-gap
+scan that would have worked. Checked in an `env -i` shell: Yahoo 200,
+yfinance rows, TV list index, gate True; out-of-window fires of both
+morning-gap wrappers still exit 0.
+Not changed: the ntfy subscriber (long-lived, works direct). Not measured:
+whether Yahoo throttles the proxy's shared exit IP under a full us-eod, or
+how Finviz treats it over time — the 12-29 manual us-eod rerun through the
+same proxy is the only full run so far. A proxy that listens but has no
+working upstream now fails the gate (EOD proceeds after 300s as before,
+morning-gap skips with the "scan skipped" ntfy).
+— `tests/test_proxy_env.py`, `tests/test_net_ready.py`, `.claude/rules/scheduling.md`.

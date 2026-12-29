@@ -544,6 +544,7 @@ macOS launchd + pmset;時間均為 HKT。plist 源文件在 `scripts/`,安裝到
 - 每個 EOD wrapper 在 watchdog 下跑掃描(美股 150 分鐘,足夠覆蓋 12M 表最長 120 分鐘的新鮮度等待加一次完整運行;港股 45 分鐘),再以 soft 步驟跑 `--dry-run` rs-line 審計。美股 wrapper 最後還會觸發 ETF 頁面重建。退出碼只反映 EOD 掃描。
 - Morning Gap **每次觸發都自檢時間窗口,窗口外乾淨退出**,所以多觸發或漏喚醒都無害。休市日同樣直接退出(`skip_closed_days`):美股查內建的 NYSE 日曆,港股查 Futu 交易日曆;日曆查不到時照常掃描。半日市照常掃;臨時休市識別不了。
 - 運行開始前有一道網絡閘,等待(最多 300 秒)該模式要用的主機:morning-gap 探測 Yahoo,`hk-eod` 探測 GitHub raw + Yahoo,`us-eod` 再加 finviz.com。
+- **代理:** launchd 任務不繼承任何代理變量,所以掃描和 RS 觸發的 wrapper 自己設置(`scripts/lib/proxy_env.sh`),前提是本機代理端口在監聽——默認 `http://127.0.0.1:7897`;在 `.env` 裡寫 `SCANNER_PROXY` 可換地址,留空則關閉。代理沒開時照舊直連,並記一條 warning。網絡閘也經同一個代理探測。ntfy 訂閱器不走代理。
 - RS 觸發器在每次 EOD 之前主動觸發雲端 workflow,因為 GitHub 自己的 cron 可能晚幾小時甚至直接不跑;重複運行無害。運行失敗會自動重新觸發(美股最多 5 次、港股 3 次,間隔 15 分鐘)並推 ntfy 告警;始終拿不到新表時,EOD 用前一份表過閘。
 - 10:00 在美股收盤(EDT 與 EST)之後,也晚於 08:45 的雲端任務(約 10 分鐘);20:00 距港股收盤留了 4 小時讓數據穩定。
 
