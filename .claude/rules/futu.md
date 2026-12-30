@@ -84,6 +84,19 @@ account has hand-kept lists with those very names; without the allowlist
   leaves the list alone. Do not merge the two unions — "latest session
   only" is the user's choice. Passing the single scan instead would drop
   the pre-market names at +1.
+- **ETF sections** (`[tv_sync].etf_section_lists = ["🔥GappersToday"]`, →
+  decisions 2026-12-30): a TV section is a `###NAME` entry in the list's
+  symbols array, so a sectioned list is an **ordered** write —
+  `_tv_sync(…, output_dir)` builds the layout (`_tv_etf_layout` →
+  `etf_sections.layout_for`) and `sync_to_tv(layout=)` compares it with the
+  list as it reads now (headers verbatim, symbols bare) and, when they
+  differ, sends the whole array in one `POST …/replace/?unsafe=true`.
+  Unchanged → no request. A refused replace falls through to the
+  unordered diff: it may cost the sections, never the names, and is not a
+  sync failure. Only the morning-gap path passes `output_dir`; HK sessions
+  get the flat sorted layout (which also clears the US headers), and a
+  layout exception means the old unordered sync. Append-only lists ignore
+  a layout. Rules of the grouping itself: `.claude/rules/etf-rs.md`.
 - `sync_to_tv` diffs on the **bare** symbol (`_bare`): TV stores
   `NASDAQ:MU`, the scanner sends `MU`. A plain set diff makes a replacing
   sync empty and refill the list every scan.

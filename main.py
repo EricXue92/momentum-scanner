@@ -95,7 +95,32 @@ def _futu_sync(config: dict, key: str, tickers: list[str], market: str) -> None:
     )
 
 
-def _tv_sync(config: dict, key: str, tickers: list[str], market: str) -> bool | None:
+def _tv_etf_layout(
+    tickers: list[str], market: str, output_dir: Path
+) -> list[str] | None:
+    """`tickers` laid out in ETF sections for a TradingView list
+    (`etf_sections`): US names under the strongest ETF that holds them, HK
+    names as the plain sorted list (no ETF of the list holds an HK code —
+    and writing the flat layout clears the US session's headers). None on
+    any failure: the caller then does the ordinary unordered sync."""
+    try:
+        import etf_sections
+
+        if market != "US":
+            return etf_sections.build_layout(tickers, [])
+        return etf_sections.layout_for(tickers, output_dir, date.today())
+    except Exception as e:
+        logger.warning(f"  TV sync: ETF sections failed, syncing without them: {e}")
+        return None
+
+
+def _tv_sync(
+    config: dict,
+    key: str,
+    tickers: list[str],
+    market: str,
+    output_dir: Path | None = None,
+) -> bool | None:
     """Sync to TradingView if [tv_sync] is enabled — silent no-op otherwise.
     Same empty-list contract as _futu_sync (don't clobber the existing list).
     Independent from Futu sync: TV failure does not affect Futu and vice
@@ -103,7 +128,11 @@ def _tv_sync(config: dict, key: str, tickers: list[str], market: str) -> bool | 
 
     Returns True / False for a sync that was attempted (False = the list was
     not updated, reason in `tv_sync.last_failure`), None when there was
-    nothing to do (off, unmapped, outside `only_lists`, empty)."""
+    nothing to do (off, unmapped, outside `only_lists`, empty).
+
+    A list named in `[tv_sync].etf_section_lists` is written in ETF sections
+    (`_tv_etf_layout`); that needs `output_dir`, which only the morning-gap
+    path passes."""
     if not tickers:
         return None
     tv_cfg = config.get("tv_sync") or {}
@@ -119,11 +148,27 @@ def _tv_sync(config: dict, key: str, tickers: list[str], market: str) -> bool | 
     if only_lists and list_name not in only_lists:
         return None
     append_only_lists = set(tv_cfg.get("append_only_lists") or [])
+    append_only = list_name in append_only_lists
+    layout = None
+    if (
+        output_dir is not None
+        and not append_only
+        and list_name in set(tv_cfg.get("etf_section_lists") or [])
+    ):
+        layout = _tv_etf_layout(tickers, market, output_dir)
+    if layout is None:
+        return sync_to_tv(
+            tickers,
+            list_name,
+            market,  # type: ignore[arg-type]
+            append_only=append_only,
+        )
     return sync_to_tv(
         tickers,
         list_name,
         market,  # type: ignore[arg-type]
-        append_only=list_name in append_only_lists,
+        append_only=append_only,
+        layout=layout,
     )
 
 
@@ -152,11 +197,11 @@ def _tv_sync_morning_gap(
     hk = market == "HK"
     try:
         day = _morning_gap_day_tickers(scan_dir, today, tickers, hk=hk)
-        ok = _tv_sync(config, key, day, market)
+        ok = _tv_sync(config, key, day, market, output_dir)
         if ok is False:
             time.sleep(_TV_SYNC_RETRY_DELAY_SEC)
             day = _morning_gap_day_tickers(scan_dir, today, tickers, hk=hk)
-            ok = _tv_sync(config, key, day, market)
+            ok = _tv_sync(config, key, day, market, output_dir)
         if ok is False:
             list_name = ((config.get("tv_sync") or {}).get("lists") or {}).get(key)
             notify_tv_sync_failed(

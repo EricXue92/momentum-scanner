@@ -14,6 +14,10 @@ pre-create the target lists on TradingView with the exact names mapped in
 TradingView accepts bare US tickers (``AAPL``) and ``HKEX:NNNN`` for HK in
 the symbols payload — same formats this project's .txt files use — so no
 ticker conversion is needed.
+
+A list's **sections** are ``###NAME`` entries inside that same symbols
+array, so a sectioned list is an *ordered* write: ``sync_to_tv(layout=)``
+sends the whole array to ``/replace/`` instead of diffing a set.
 """
 
 import json
@@ -177,11 +181,48 @@ def _bare(symbol: str) -> str:
     return symbol.rsplit(":", 1)[-1]
 
 
+SECTION_PREFIX = "###"
+
+
+def _is_section(entry: str) -> bool:
+    return entry.startswith(SECTION_PREFIX)
+
+
+def _layout_key(entries: list[str]) -> list[str]:
+    """A symbols array reduced to what a layout comparison cares about:
+    section headers as they are, symbols by their bare ticker."""
+    return [e if _is_section(e) else _bare(e) for e in entries]
+
+
+def _replace_list(c: httpx.Client, list_id: int, list_name: str, layout: list[str]) -> bool:
+    """Write ``layout`` as the list's whole content, order and ``###``
+    headers included (one POST). False on any failure — the caller then
+    falls back to the unordered diff, so a refused replace costs the
+    sections, never the names. Not a `_fail`: the sync has not failed yet."""
+    try:
+        r = c.post(
+            f"/api/v1/symbols_list/custom/{list_id}/replace/",
+            params={"unsafe": "true"},
+            json=layout,
+        )
+    except httpx.HTTPError as e:
+        logger.warning(_redact(f"  TV sync ({list_name}): replace error — {e}"))
+        return False
+    if r.status_code != 200:
+        logger.warning(_redact(
+            f"  TV sync ({list_name}): replace failed "
+            f"{r.status_code} — {r.text[:200]}"
+        ))
+        return False
+    return True
+
+
 def sync_to_tv(
     tickers: list[str],
     list_name: str,
     market: Literal["US", "HK"],
     append_only: bool = False,
+    layout: list[str] | None = None,
 ) -> bool:
     """Sync `tickers` into a TradingView custom watchlist `list_name`.
 
@@ -197,6 +238,12 @@ def sync_to_tv(
     The ``market`` arg is accepted for signature parity with
     ``sync_to_futu`` but unused — TV accepts the .txt's native ticker
     format (bare US, ``HKEX:NNNN`` HK) without conversion.
+
+    ``layout`` (replacing lists only; ignored with ``append_only``) is the
+    list as it should read top to bottom: the same tickers in order, with
+    ``###NAME`` section headers between them. A list that already reads
+    that way is left alone; otherwise the whole array goes out in one
+    ``/replace/``. If that is refused, the plain diff below still runs.
     """
     global last_failure
     last_failure = None
@@ -248,7 +295,26 @@ def sync_to_tv(
             return _fail(
                 f"  TV sync ({list_name}): GET list returned {r.status_code}"
             )
-        current = set(r.json().get("symbols") or [])
+        current_list = [s for s in (r.json().get("symbols") or []) if isinstance(s, str)]
+        current = set(current_list)
+
+        if layout is not None and not append_only:
+            if _layout_key(current_list) == _layout_key(layout):
+                logger.info(
+                    f"  TV sync ({list_name}): unchanged "
+                    f"({len(desired)} symbols in list)"
+                )
+                return True
+            if _replace_list(c, list_id, list_name, layout):
+                sections = sum(1 for e in layout if _is_section(e))
+                logger.info(
+                    f"  TV sync ({list_name}): replaced "
+                    f"({len(desired)} symbols in {sections} sections)"
+                )
+                return True
+            logger.warning(
+                f"  TV sync ({list_name}): falling back to the unordered sync"
+            )
 
         # Compare on the bare symbol: TV stores `NASDAQ:MU`, the scanner
         # sends `MU`. A plain set diff would see every name as both missing

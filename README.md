@@ -466,6 +466,7 @@ Uses TradingView's unofficial REST API with your `sessionid` cookie: env `TV_SES
 
 - **Replacing sync:** each scan syncs the union of that market's scans of the day (US pre-market and post-open; HK post-open).
 - **The two markets replace each other:** the first HK scan of the morning that finds something drops last night's US names, and the first US scan of the evening that finds something drops the morning's HK names. A session with no hits leaves the list as it was.
+- **Grouped by ETF (US sessions):** the list is written in sections, one per ETF of the ETF RS list — `BUG 网络安全`, then the names under it — in order of the ETFs' 3M strength. A stock held by several ETFs goes under the strongest one; a stock in no ETF's top 25 holdings goes under `OTHER` at the end. HK sessions stay a plain list. The stock → ETF table (`output/state/etf_sections.json`) is rewritten by every US EOD run; `etf_section_lists = []` turns the grouping off.
 - **Hand-added symbols do not stay:** the next sync removes them.
 - **Failures:** the sync runs right after the ntfy push; a failed sync is retried once, and if it still fails a high-priority ntfy says so (once a day per market) — typically an expired cookie. When only the removal of old names fails, it is just logged and the next scan tries again.
 

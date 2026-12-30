@@ -142,6 +142,24 @@ file keeps the cross-cutting pieces: the undated-file exceptions under
   the entry-only gates.
   Test files that run `run_etf_rs` stub `etf_rs_leaders._fetch_daily_bars`
   (autouse) or the step goes online.
+- **ETF sections state** (`etf_sections.py`, → decisions 2026-12-30):
+  `run_etf_rs` writes `output/state/etf_sections.json` right before the
+  leaders step (soft) — the ranked ETFs, **strongest 3M first** (unscored
+  ones after them), each with its US constituents from the
+  `etf_holdings_<date>.json` caches (today's, else per ETF the latest ≤ 7
+  days back; top 25 by weight, so a stock outside every top 25 has no
+  ETF). **Undated, overwritten, atomic**; a run with no constituents at
+  all leaves the previous file alone, and no cleanup rule matches it. The
+  morning-gap TV sync reads it (`layout_for`, no network; a file older
+  than 7 days is ignored) to write `🔥GappersToday` in sections: a stock
+  goes under the **first** section that holds it — i.e. the strongest ETF
+  (user decision; not the largest weight, not a hand-kept priority) —
+  section name `TICKER 中文名` from `[etf_rs.tickers]` (commas dropped: TV's
+  export is comma-separated), sections in ETF order, tickers alphabetical
+  inside, the unmatched under `OTHER` last; no match at all → a flat list
+  with no header. `BRK-B` = `BRK.B` for the lookup, the ticker is written
+  as the scan spelled it. The write side lives in `tv_sync` (rules:
+  `.claude/rules/futu.md`).
 - **RS tables page** (`etf_rs_chart.py`; file and module names are
   historical): the same run writes `output/Reports/ETF/etf_rs_trend.html` —
   **undated, overwritten** (it carries its own history; no

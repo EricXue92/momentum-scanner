@@ -1036,6 +1036,12 @@ enabled = true
 # 2026-12-19 起只开 🔥GappersToday: 下面的映射里有 Leaders / IPO 这些名字, 而 TV 账号上
 # 有同名的手工列表, 不加白名单会被扫描结果写进去。留空 / 删掉 = 同步全部映射。
 only_lists = ["🔥GappersToday"]
+# etf_section_lists (2026-12-30): 这些列表按所属 ETF 分 section —— section 名 = "代码 中文名"
+# (如 "BUG 网络安全", 名单即 [etf_rs.tickers]), 按 ETF 的 3M 强度从上到下排; 一只股票在多只 ETF 里
+# 时归 3M 最强的那只; 不在任何 ETF 前 25 大持仓里的进末尾的 OTHER; 一只都归不上 (港股时段) 就不分。
+# 归属表 output/state/etf_sections.json 由 us-eod 的 ETF 步骤每天重写, 超过 7 天不用。
+# 只对替换式列表有效 (append_only_lists 里的不分)。留空 / 删掉 = 不分 section。
+etf_section_lists = ["🔥GappersToday"]
 # append_only_lists: 跟 [futu].append_only_groups 同语义 — 只 ADD 不 DEL,
 # 跨日累积。建议跟 Futu 那边保持一致避免行为分裂。
 append_only_lists = [

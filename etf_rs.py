@@ -424,6 +424,15 @@ def run_etf_rs(cfg: dict, output_dir: Path, today: date,
     _log_table(table, names, prev_ranks)
     logger.info(f"[{_LABEL}] {len(table)} ETFs ranked"
                 + (f" -> {out}" if write_txt else " (write_txt = false, no ranking file)"))
+    # ETF sections for the TradingView GappersToday list (etf_sections): the
+    # ranked ETFs, strongest first, with their constituents from the caches
+    # the holdings step just filled; unscored ETFs follow so their holdings
+    # still find a section. Read by the morning-gap TV sync. Soft.
+    try:
+        import etf_sections
+        etf_sections.write_state(output_dir, today, list(table.index) + missing, names)
+    except Exception as e:
+        logger.warning(f"[{_LABEL}] ETF sections state failed, ranking unaffected: {e}")
     # Cumulative watchlist of the top ETFs' strongest constituents
     # (etf_rs_leaders): reads the ranking file just written, or the same text
     # from memory when there is no file. Soft.

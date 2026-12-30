@@ -1411,3 +1411,35 @@ same proxy is the only full run so far. A proxy that listens but has no
 working upstream now fails the gate (EOD proceeds after 300s as before,
 morning-gap skips with the "scan skipped" ntfy).
 — `tests/test_proxy_env.py`, `tests/test_net_ready.py`, `.claude/rules/scheduling.md`.
+
+### 2026-12-30 — GappersToday grouped into ETF sections
+User request: the morning-gap names on the TradingView `🔥GappersToday` list
+should sort themselves into sections by the ETF they belong to ("OKTA under
+BUG"), the ETFs being the list of the Pages site (`[etf_rs.tickers]`). User
+decisions: a stock held by several ETFs goes under **the ETF that is
+strongest on 3M that day** (221 of the 838 cached US constituents sit in
+more than one — OKTA in BUG / BAI / WCLD, NVDA in eight); offered and not
+taken: the ETF where the stock ranks highest by weight (meaningless for
+equal-weight funds — OKTA is 2nd in WCLD) and a hand-kept priority table.
+My calls: section name `TICKER 中文名`; sections in ETF strength order,
+tickers alphabetical inside; names in no ETF under `OTHER` at the end; an
+HK session, or a day where nothing matches, stays a flat list (one lone
+`OTHER` header says nothing); the membership comes from the constituent
+caches the holdings step already keeps — stockanalysis, **top 25 by
+weight**, so a gapper outside every top 25 lands in `OTHER` (2 of the 7
+names of 2026-12-29: ARQQ, YOU). The ranking and the membership are
+written by us-eod into one undated state file
+(`output/state/etf_sections.json`) so the scan path adds no network call;
+"that day" is therefore the ranking of the last US close, and the file is
+ignored once it is more than 7 days old. Consequence of the chosen rule: a
+stock's section moves with the ranking (MRNA sat under XLV, not XBI, on the
+first run), and a re-ranking rewrites the list even when its names did not
+change. Mechanism: a TV section is a `###NAME` entry in the list's symbols
+array (read off the user's own lists), so the sync became an ordered write
+— one `POST …/replace/?unsafe=true` when the list does not already read
+that way, with the old unordered diff as the fallback. Checked against the
+live list the same day: 7 names → 6 sections, a second sync changed
+nothing. Not measured: how TradingView treats that endpoint over time — it
+is as undocumented as the two the sync already used. Off switch:
+`[tv_sync].etf_section_lists = []`. — `etf_sections.py`,
+`.claude/rules/etf-rs.md`, `.claude/rules/futu.md`.

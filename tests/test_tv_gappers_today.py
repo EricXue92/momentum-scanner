@@ -87,6 +87,7 @@ class _FakeClient:
     def __init__(self, symbols):
         self.symbols = symbols
         self.posts = []
+        self.status = {}          # op -> HTTP status (default 200)
         self.headers = {}
         self.cookies = {}
 
@@ -101,9 +102,10 @@ class _FakeClient:
             return _Resp([{"name": "GappersToday", "id": 7}])
         return _Resp({"symbols": list(self.symbols)})
 
-    def post(self, url, json=None):
-        self.posts.append((url.rstrip("/").rsplit("/", 1)[-1], list(json)))
-        return _Resp({})
+    def post(self, url, json=None, params=None):
+        op = url.rstrip("/").rsplit("/", 1)[-1]
+        self.posts.append((op, list(json)))
+        return _Resp({}, self.status.get(op, 200))
 
 
 def _fake_tv(monkeypatch, symbols):
@@ -483,3 +485,133 @@ def test_shipped_config_sends_hk_morning_gap_to_the_same_replacing_list():
     assert name == tv["lists"]["morning_gap"] == tv["lists"]["morning_gap_pre"]
     assert name in tv["only_lists"]
     assert name not in tv["append_only_lists"]     # 替换式, 不是只增不减
+
+
+# --- 按 ETF 分 section (2026-12-30): 整表按顺序写入, section 是数组里的 "###名字" ---
+
+_LAYOUT = ["###BUG 网络安全", "OKTA", "###OTHER", "YOU"]
+
+
+def test_layout_sync_writes_the_whole_ordered_list_in_one_replace(monkeypatch):
+    client = _fake_tv(monkeypatch, ["NYSE:OLD", "NASDAQ:OKTA"])
+    assert tv_sync.sync_to_tv(["OKTA", "YOU"], "GappersToday", "US", layout=_LAYOUT) is True
+    assert client.posts == [("replace", _LAYOUT)]
+
+
+def test_layout_already_on_the_list_posts_nothing(monkeypatch):
+    """TV 存的是 NASDAQ:OKTA, 布局里是 OKTA: 按裸代码比, 不要每次扫描都重写。"""
+    client = _fake_tv(
+        monkeypatch, ["###BUG 网络安全", "NASDAQ:OKTA", "###OTHER", "NYSE:YOU"])
+    assert tv_sync.sync_to_tv(["OKTA", "YOU"], "GappersToday", "US", layout=_LAYOUT) is True
+    assert client.posts == []
+
+
+def test_same_names_in_a_different_order_are_rewritten(monkeypatch):
+    """ETF 排名变了 / 之前是平铺的: 名字一样, 分组不一样, 也要重写。"""
+    client = _fake_tv(monkeypatch, ["NASDAQ:OKTA", "NYSE:YOU"])
+    assert tv_sync.sync_to_tv(["OKTA", "YOU"], "GappersToday", "US", layout=_LAYOUT) is True
+    assert client.posts == [("replace", _LAYOUT)]
+
+
+def test_refused_replace_falls_back_to_the_unordered_sync(monkeypatch):
+    """replace 接口不认: 宁可没有 section, 名字不能丢。"""
+    client = _fake_tv(monkeypatch, ["NYSE:OLD", "NASDAQ:OKTA"])
+    client.status["replace"] = 404
+    assert tv_sync.sync_to_tv(["OKTA", "YOU"], "GappersToday", "US", layout=_LAYOUT) is True
+    assert client.posts == [
+        ("replace", _LAYOUT), ("remove", ["NYSE:OLD"]), ("append", ["YOU"])]
+    assert tv_sync.last_failure is None
+
+
+def test_flat_layout_clears_the_previous_sessions_headers(monkeypatch):
+    """港股早上换掉前一晚的美股票: 平铺布局一次写入, 旧的 section 标题一起没了。"""
+    client = _fake_tv(monkeypatch, ["###BUG 网络安全", "NASDAQ:OKTA"])
+    flat = ["HKEX:522", "HKEX:9988"]
+    assert tv_sync.sync_to_tv(flat, "GappersToday", "HK", layout=flat) is True
+    assert client.posts == [("replace", flat)]
+
+
+def test_append_only_list_ignores_a_layout(monkeypatch):
+    client = _fake_tv(monkeypatch, ["NASDAQ:OKTA"])
+    assert tv_sync.sync_to_tv(
+        ["OKTA", "YOU"], "GappersToday", "US", append_only=True, layout=_LAYOUT) is True
+    assert client.posts == [("append", ["YOU"])]
+
+
+def _capture_layout(monkeypatch):
+    calls = []
+
+    def fake_sync(tickers, list_name, market, append_only=False, layout=None):
+        calls.append((list(tickers), list_name, market, layout))
+        return True
+
+    monkeypatch.setattr(main, "sync_to_tv", fake_sync)
+    return calls
+
+
+def _sections_state(tmp_path):
+    import etf_holdings_rs
+    import etf_sections
+
+    today = date.today()
+    etf_holdings_rs.save_cache(tmp_path, today, {
+        "BUG": etf_holdings_rs.Constituents(["OKTA"], "stockanalysis", ["OKTA"])})
+    etf_sections.write_state(tmp_path, today, ["BUG"], {"BUG": "网络安全"})
+
+
+def test_tv_sync_lays_a_section_list_out_by_etf(monkeypatch, tmp_path):
+    _sections_state(tmp_path)
+    calls = _capture_layout(monkeypatch)
+    cfg = _tv_cfg(etf_section_lists=["GappersToday"])
+    main._tv_sync(cfg, "morning_gap", ["YOU", "OKTA"], "US", tmp_path)
+    assert calls == [(["YOU", "OKTA"], "GappersToday", "US", _LAYOUT)]
+
+
+def test_tv_sync_hk_session_is_flat_even_with_a_state_file(monkeypatch, tmp_path):
+    _sections_state(tmp_path)
+    calls = _capture_layout(monkeypatch)
+    cfg = _tv_cfg(etf_section_lists=["GappersToday"])
+    main._tv_sync(cfg, "morning_gap", ["HKEX:9988", "HKEX:522"], "HK", tmp_path)
+    assert calls[0][3] == ["HKEX:522", "HKEX:9988"]
+
+
+def test_tv_sync_without_the_key_or_the_dir_sends_no_layout(monkeypatch, tmp_path):
+    """没配 etf_section_lists / EOD 路径不传 output_dir: 和以前一样的无序同步。"""
+    _sections_state(tmp_path)
+    calls = _capture_tv(monkeypatch)            # 这个假函数不接受 layout=
+    main._tv_sync(_tv_cfg(), "morning_gap", ["OKTA"], "US", tmp_path)
+    main._tv_sync(_tv_cfg(etf_section_lists=["GappersToday"]), "morning_gap", ["OKTA"], "US")
+    main._tv_sync(_tv_cfg(etf_section_lists=["Leaders"]), "leaders", ["OKTA"], "US", tmp_path)
+    assert [c[1] for c in calls] == ["GappersToday", "GappersToday", "Leaders"]
+
+
+def test_tv_sync_sections_failure_still_syncs_the_names(monkeypatch, tmp_path):
+    import etf_sections
+
+    def boom(*a, **k):
+        raise RuntimeError("bad state")
+
+    monkeypatch.setattr(etf_sections, "layout_for", boom)
+    calls = _capture_tv(monkeypatch)
+    cfg = _tv_cfg(etf_section_lists=["GappersToday"])
+    assert main._tv_sync(cfg, "morning_gap", ["OKTA"], "US", tmp_path) is True
+    assert calls == [(["OKTA"], "GappersToday", False)]
+
+
+def test_morning_gap_path_passes_the_output_dir_so_sections_apply(monkeypatch, tmp_path):
+    _sections_state(tmp_path)
+    calls = _capture_layout(monkeypatch)
+    cfg = _tv_cfg(etf_section_lists=["GappersToday"])
+    scan_dir = tmp_path / "TV" / "US"
+    scan_dir.mkdir(parents=True)
+    main._tv_sync_morning_gap(cfg, "morning_gap", scan_dir, _TODAY, ["OKTA", "YOU"], tmp_path)
+    assert calls == [(["OKTA", "YOU"], "GappersToday", "US", _LAYOUT)]
+
+
+def test_live_config_sections_only_the_gappers_list():
+    import tomllib
+
+    with open(Path(main.__file__).with_name("config.toml"), "rb") as f:
+        tv = tomllib.load(f)["tv_sync"]
+    assert tv["etf_section_lists"] == ["🔥GappersToday"]
+    assert not set(tv["etf_section_lists"]) & set(tv["append_only_lists"])
