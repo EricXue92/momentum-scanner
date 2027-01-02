@@ -1,0 +1,23 @@
+# session=2026-12-31
+ticker,setup,extension_pct,close,adr_pct,dollar_volume,tight_atr,sma50_down,gap_down
+AVAV,wedge_drop_setup,29.42,127.37,6.2,230795199,1.1,False,False
+SHAZ,wedge_drop,27.59,26.82,10.84,77491640,0.97,True,True
+TWST,wedge_drop,19.29,118.5,7.18,270553323,0.49,True,True
+ORKA,wedge_drop,18.28,111.8,5.78,197479730,1.11,False,False
+RIOT,ema_crossback,18.18,17.0,6.41,246708399,1.02,False,False
+KRMN,wedge_drop,18.08,35.05,6.57,85394366,0.85,False,False
+BE,wedge_drop_setup,17.38,205.54,5.65,2024191319,0.71,True,True
+MWH,wedge_drop,15.29,27.94,4.25,58872746,0.42,False,False
+SANM,wedge_drop,15.03,166.32,4.24,112597192,0.77,True,False
+MPWR,wedge_drop,14.78,1383.47,4.55,1035460727,0.55,False,False
+VCYT,wedge_drop_setup,14.62,33.12,4.35,51510453,1.12,True,True
+TEM,wedge_drop_setup,14.06,64.15,5.38,238780290,0.66,True,False
+SPHR,wedge_drop_setup,12.52,139.14,4.5,110845984,0.43,False,False
+AMD,wedge_drop,12.14,466.37,5.0,10283546679,0.53,True,False
+ZETA,wedge_drop_setup,11.62,36.48,5.01,147326794,0.47,False,False
+MANE,wedge_drop_setup,11.55,142.96,4.4,74083114,1.27,False,False
+ORCL,wedge_drop,11.33,111.04,4.34,3878062628,1.16,True,False
+INIO,wedge_drop,11.28,14.65,5.76,59242111,0.86,True,False
+CORT,wedge_drop_setup,10.97,78.33,4.68,79501303,0.72,True,False
+CLS,wedge_drop,10.75,224.5,5.09,501994056,0.28,True,False
+XMTR,wedge_drop,10.58,114.67,5.22,66883039,0.96,False,False
